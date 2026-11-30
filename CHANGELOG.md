@@ -2,12 +2,17 @@
 
 ## Unreleased
 
+### New
+
+- **The status dashboard says which exams were already in an earlier check.** A query rule finds the same exams again at every check, and a tile only gave the total. Each run now records how many of its matches were already in the results of an earlier check. A tile shows "1 new · 3 already in an earlier check", and for a rule with a status key how many of each status are new ("All new", or "1 new, the rest already in an earlier check"); a run's own page says "4 matched · 1 new · 3 already in an earlier check". Older history entries have no such counts, so their tiles say nothing instead of calling everything new. Only counts are kept.
+
 ### Security
 
 - **Passwords are hashed with Argon2id.** The OWASP first choice (and the winner of the Password Hashing Competition, RFC 9106) in place of scrypt: 128 MiB of memory, 2 passes, 1 lane, about 0.3 s per check, a random salt each, stored in the standard `$argon2id$v=19$m=131072,t=2,p=1$…` form. OWASP's minimum is 19 MiB, so guessing a stolen hash is far more expensive than with the earlier scrypt setting (32 MiB, about 90 ms). An account with an scrypt hash is still accepted and is re-hashed with Argon2id the first time its owner signs in; until then it is made to answer as slowly as the others (and an unknown or disabled username too), so the answer time does not show which usernames exist. At most four checks run at once (about 512 MiB at the most), and a check runs in a worker thread, so a sign-in no longer stops the app from answering other requests while it hashes. A sign-in now takes about 0.3 s instead of a tenth of a second. This adds the `argon2-cffi` package (a small compiled library; the installers and the image bundle it).
 
 ### Fixes
 
+- **A series level Router rule handled the same series again at every check.** The check for an exam that was seen before compared its study UID with a list that holds series UIDs for a series level rule, so nothing was ever recognised: each check took every series as new, and a rule with destinations retrieved and forwarded them again each time. A series is now recognised, an exam counts as seen when all of its series were handled, and a series added later to a seen exam is new.
 - **Signing in as an unknown username took 8 times less time than as a known one.** The check that is meant to make both answer equally fast used a cheaper hash than a real password, so the answer time showed whether a username exists. It now has the same cost as a real check (about 90 ms on a normal computer), and a test pins it.
 
 ### Changes

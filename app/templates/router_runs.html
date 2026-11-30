@@ -98,7 +98,7 @@
         {% elif run.status == 'interrupted' %}<span class="badge">Interrupted</span>
         {% else %}<span class="badge ok">Completed</span>{% endif %}
         {{ run.started_at.strftime('%Y-%m-%d %H:%M:%S') }} UTC ·
-        {% if rule.is_folder_watch %}{{ run.matched_count }} {{ 'PDF' if rule.kind == 'pdf_folder' else 'item' }}{% if run.matched_count != 1 %}s{% endif %}{% else %}{{ run.matched_count }} matched · {{ run.new_count }} new{% endif %}
+        {% if rule.is_folder_watch %}{{ run.matched_count }} {{ 'PDF' if rule.kind == 'pdf_folder' else 'item' }}{% if run.matched_count != 1 %}s{% endif %}{% else %}{% if run.seen_count is not none %}{{ run.matched_count }} matched · {{ run.matched_count - run.seen_count }} new · {{ run.seen_count }} already in an earlier check{% else %}{{ run.matched_count }} matched · {{ run.new_count }} new{% endif %}{% endif %}
       </h3>
       <span class="muted small">{{ "%.0f"|format(run.duration_ms) }} ms</span>
     </header>
