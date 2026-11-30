@@ -15,7 +15,7 @@ from pynetdicom.sop_class import (
     StudyRootQueryRetrieveInformationModelMove,
 )
 
-from app.models import LocalAE, RemoteNode, RouteRule
+from app.models import LocalAE, RemoteNode, RouteRule, RouteRun
 from app.mwl_scp import WorklistSCP
 from app.router_scheduler import RouterScheduler, compute_next_run
 from app.store import ConfigStore
@@ -823,3 +823,46 @@ def test_the_status_counts_say_how_many_of_each_status_are_new(store: ConfigStor
         assert old_tile["seen"] is None and old_tile["new"] is None
     finally:
         server.shutdown()
+
+
+def test_single_file_export_accumulates_without_duplicates(tmp_path) -> None:
+    import json
+
+    from app.models import RouteMatch
+    from app.router_scheduler import export_run_matches
+
+    rule = RouteRule(name="Daily Report", source_remote_id="x", export_dir=str(tmp_path), export_mode="single")
+
+    def run_with(*items):
+        return RouteRun(rule_id=rule.id, matches=[
+            RouteMatch(study_instance_uid=uid, status=status) for uid, status in items
+        ])
+
+    t1 = datetime(2026, 3, 15, 12, 0, tzinfo=timezone.utc)
+    t2 = datetime(2026, 3, 16, 12, 0, tzinfo=timezone.utc)
+    export_run_matches(rule, run_with(("1.1", "found"), ("1.2", "found")), t1)
+    export_run_matches(rule, run_with(("1.2", "forwarded"), ("1.3", "found")), t2)
+
+    assert [p.name for p in tmp_path.glob("*")] == ["daily-report.json"]
+    payload = json.loads((tmp_path / "daily-report.json").read_text())
+    assert payload["count"] == 3
+    by_uid = {s["study_instance_uid"]: s for s in payload["studies"]}
+    assert set(by_uid) == {"1.1", "1.2", "1.3"}
+    assert by_uid["1.2"]["status"] == "forwarded"
+    assert by_uid["1.2"]["first_seen"] == t1.isoformat()
+    assert by_uid["1.2"]["last_seen"] == t2.isoformat()
+    assert by_uid["1.1"]["last_seen"] == t1.isoformat()
+    assert "patient_name" not in by_uid["1.1"]
+
+
+def test_single_file_export_survives_a_damaged_file(tmp_path) -> None:
+    import json
+
+    from app.models import RouteMatch
+    from app.router_scheduler import export_run_matches
+
+    rule = RouteRule(name="R", source_remote_id="x", export_dir=str(tmp_path), export_mode="single")
+    (tmp_path / "r.json").write_text("{not json")
+    run = RouteRun(rule_id=rule.id, matches=[RouteMatch(study_instance_uid="1.1")])
+    export_run_matches(rule, run, datetime(2026, 3, 15, tzinfo=timezone.utc))
+    assert json.loads((tmp_path / "r.json").read_text())["count"] == 1
