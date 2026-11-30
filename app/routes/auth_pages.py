@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
@@ -85,8 +87,9 @@ async def login(request: Request):
     ok = False
     if user is not None and not user.disabled:
         # Hashing is slow on purpose, so it runs in a worker thread and does not stop the app from answering others.
+        started = time.perf_counter()
         ok = await run_in_threadpool(verify_password, password, user.password_hash)
-        await run_in_threadpool(pad_to_current_cost, password, user.password_hash)
+        await run_in_threadpool(pad_to_current_cost, password, user.password_hash, started)
     else:
         # An unknown or disabled name takes as long to answer as a known one.
         await run_in_threadpool(burn_time, password)

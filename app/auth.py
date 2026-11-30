@@ -37,6 +37,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError
+
 VIEWER, OPERATOR, ADMIN = "viewer", "operator", "admin"
 ROLES = (VIEWER, OPERATOR, ADMIN)
 RANK = {VIEWER: 1, OPERATOR: 2, ADMIN: 3}
@@ -47,11 +50,16 @@ IDLE_SECONDS = 30 * 60
 ABSOLUTE_SECONDS = 12 * 60 * 60
 MIN_PASSWORD = 12
 MAX_PASSWORD = 256
-# OWASP's current scrypt setting: N=2^17 (128 MiB of memory), r=8, p=1, about 0.3 to 0.5 s on a normal computer.
-# Tests lower SCRYPT_N so the suite stays fast; SCRYPT_N_DEFAULT is the real value.
-SCRYPT_N_DEFAULT = 2**17
-SCRYPT_N, SCRYPT_R, SCRYPT_P = SCRYPT_N_DEFAULT, 8, 1
-SCRYPT_MAXMEM = 256 * 1024 * 1024  # N=2^17, r=8 needs 128 MiB; a little more than that is needed to allow it
+# Passwords are hashed with Argon2id (the OWASP first choice, winner of the Password Hashing Competition, RFC 9106):
+# 128 MiB of memory, 2 passes, one lane, about 0.3 s on a normal computer. That is 6.7 times OWASP's minimum
+# memory (19 MiB). Tests lower these so the suite stays fast; the *_DEFAULT values are the real ones.
+ARGON2_MEMORY_KIB_DEFAULT = 128 * 1024
+ARGON2_TIME_DEFAULT = 2
+ARGON2_MEMORY_KIB, ARGON2_TIME, ARGON2_PARALLELISM = ARGON2_MEMORY_KIB_DEFAULT, ARGON2_TIME_DEFAULT, 1
+# Accounts made before 0.15.8 have scrypt hashes. They are still accepted and are replaced by an Argon2id hash
+# the first time their owner signs in. SCRYPT_* is only the cost of the scrypt hashes that are still being read.
+SCRYPT_R, SCRYPT_P = 8, 1
+SCRYPT_MAXMEM = 256 * 1024 * 1024
 # At most this many hashes run at once, so a flood of sign-in attempts cannot use gigabytes of memory.
 _HASH_SLOTS = threading.BoundedSemaphore(4)
 LOCK_AFTER = 5
@@ -67,76 +75,109 @@ class AuthError(Exception):
 # --- passwords -----------------------------------------------------------------
 
 
-def _scrypt(password: str, salt: bytes, n: int, r: int, p: int, dklen: int) -> bytes:
+def _hasher() -> PasswordHasher:
+    # Built per call, so the settings above are read when they are used. The cost of a stored hash is part of
+    # the hash itself; these settings only apply to new ones.
+    return PasswordHasher(time_cost=ARGON2_TIME, memory_cost=ARGON2_MEMORY_KIB, parallelism=ARGON2_PARALLELISM)
+
+
+def hash_password(password: str) -> str:
+    """An Argon2id hash in the standard PHC form: ``$argon2id$v=19$m=...,t=...,p=...$salt$hash``, random salt each."""
     with _HASH_SLOTS:
-        return hashlib.scrypt(password.encode("utf-8"), salt=salt, n=n, r=r, p=p, maxmem=SCRYPT_MAXMEM, dklen=dklen)
+        return _hasher().hash(password)
 
 
-def hash_password(password: str, *, n: int | None = None) -> str:
-    n = SCRYPT_N if n is None else n
+def hash_scrypt(password: str, *, n: int) -> str:
+    """The earlier hash form. Only used to make old-style hashes for tests and for the upgrade path's checks."""
     salt = secrets.token_bytes(16)
-    digest = _scrypt(password, salt, n, SCRYPT_R, SCRYPT_P, 32)
+    with _HASH_SLOTS:
+        digest = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=n, r=SCRYPT_R, p=SCRYPT_P, maxmem=SCRYPT_MAXMEM, dklen=32)
     return "scrypt${}${}${}${}${}".format(n, SCRYPT_R, SCRYPT_P, base64.b64encode(salt).decode(), base64.b64encode(digest).decode())
 
 
-def _parameters(stored: str) -> tuple[int, int, int] | None:
-    try:
-        scheme, n, r, p, _salt, _digest = stored.split("$")
-        return (int(n), int(r), int(p)) if scheme == "scrypt" else None
-    except ValueError:
-        return None
+def _is_argon2id(stored: str) -> bool:
+    return stored.startswith("$argon2id$")
 
 
 def needs_rehash(stored: str) -> bool:
-    """True if this hash was made with a weaker setting than the current one (it is upgraded at the next sign-in)."""
-    found = _parameters(stored)
-    return found is None or found != (SCRYPT_N, SCRYPT_R, SCRYPT_P)
+    """True for a scrypt hash, or an Argon2id hash made with weaker settings than the current ones (re-hashed at sign-in)."""
+    if not _is_argon2id(stored):
+        return True
+    try:
+        return _hasher().check_needs_rehash(stored)
+    except InvalidHashError:
+        return True
 
 
 def verify_password(password: str, stored: str) -> bool:
+    if _is_argon2id(stored):
+        try:
+            with _HASH_SLOTS:
+                return _hasher().verify(stored, password)
+        except (VerificationError, InvalidHashError):
+            return False
     try:
         scheme, n, r, p, salt, digest = stored.split("$")
         if scheme != "scrypt":
             return False
         expected = base64.b64decode(digest)
-        actual = _scrypt(password, base64.b64decode(salt), int(n), int(r), int(p), len(expected))
+        with _HASH_SLOTS:
+            actual = hashlib.scrypt(
+                password.encode("utf-8"), salt=base64.b64decode(salt), n=int(n), r=int(r), p=int(p), maxmem=SCRYPT_MAXMEM, dklen=len(expected)
+            )
     except (ValueError, TypeError):
         return False
     return hmac.compare_digest(actual, expected)
 
 
-# The same cost as a real hash: a cheaper one would make an unknown username answer measurably faster than a known one.
-_DUMMY_HASHES: dict[int, str] = {}
+# A throwaway Argon2id hash with the current cost, made once. A cheaper one would make an unknown username answer
+# measurably faster than a known one.
+_DUMMY: list[str] = []
 _DUMMY_LOCK = threading.Lock()
+_COST_SECONDS: list[float] = []
 
 
-def _dummy_hash(n: int) -> str:
-    """A throwaway hash with a given cost, made once. Its only use is to spend the time a real check takes."""
+def _dummy_hash() -> str:
     with _DUMMY_LOCK:
-        if n not in _DUMMY_HASHES:
-            _DUMMY_HASHES[n] = hash_password("not a real password, used to keep timing the same", n=n)
-        return _DUMMY_HASHES[n]
+        if not _DUMMY:
+            _DUMMY.append(hash_password("not a real password, used to keep timing the same"))
+        return _DUMMY[0]
 
 
 def burn_time(password: str) -> None:
     """Spend the time a real check takes, so an unknown (or disabled) username answers no faster."""
-    verify_password(password, _dummy_hash(SCRYPT_N))
+    verify_password(password, _dummy_hash())
 
 
-def pad_to_current_cost(password: str, stored: str) -> None:
-    """After checking an older, cheaper hash, spend the rest of the time a current one takes.
+def _current_cost_seconds() -> float:
+    """How long one current-cost check takes on this computer, measured once (the faster of two tries)."""
+    with _DUMMY_LOCK:
+        known = _COST_SECONDS[0] if _COST_SECONDS else None
+    if known is None:
+        timings = []
+        for _ in range(2):
+            start = time.perf_counter()
+            verify_password("measuring how long a check takes", _dummy_hash())
+            timings.append(time.perf_counter() - start)
+        known = min(timings)
+        with _DUMMY_LOCK:
+            _COST_SECONDS[:] = [known]
+    return known
 
-    Scrypt's cost grows in step with N, so a hash with N/4 plus three more checks at that cost takes as long as a
-    current one. Without this, an account that still has an old hash would answer faster than the others until its
-    owner signs in once (which upgrades it), and the answer time would show which usernames exist.
+
+def pad_to_current_cost(password: str, stored: str, started: float | None = None) -> None:
+    """After checking an older (scrypt) hash, wait for the rest of the time an Argon2id check takes.
+
+    Without this an account that still has an older hash would answer at a different speed from the others until its
+    owner signs in once (which upgrades it), and the answer time would show which usernames exist. ``started`` is when
+    the check began; by default the wait is measured from now.
     """
-    found = _parameters(stored)
-    if found is None or (found[1], found[2]) != (SCRYPT_R, SCRYPT_P) or found[0] <= 0 or found[0] >= SCRYPT_N:
+    if _is_argon2id(stored):
         return
-    if SCRYPT_N % found[0]:
-        return
-    for _ in range(SCRYPT_N // found[0] - 1):
-        verify_password(password, _dummy_hash(found[0]))
+    spent = time.perf_counter() - started if started is not None else 0.0
+    left = _current_cost_seconds() - spent
+    if left > 0:
+        time.sleep(left)
 
 
 def check_password_rules(password: str, username: str = "") -> None:

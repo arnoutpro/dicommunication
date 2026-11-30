@@ -17,10 +17,13 @@ GOOD = "correct horse battery"
 
 
 def test_a_password_is_hashed_with_a_salt_and_verified() -> None:
-    first, second = auth.hash_password(GOOD, n=2**10), auth.hash_password(GOOD, n=2**10)
-    assert first != second and first.startswith("scrypt$1024$") and GOOD not in first
+    first, second = auth.hash_password(GOOD), auth.hash_password(GOOD)
+    assert first != second and first.startswith("$argon2id$v=19$") and GOOD not in first  # a different random salt each time
     assert auth.verify_password(GOOD, first) and not auth.verify_password(GOOD + "x", first)
     assert not auth.verify_password(GOOD, "not a hash") and not auth.verify_password(GOOD, "md5$1$2$3$4$5")
+    assert not auth.verify_password(GOOD, "$argon2id$v=19$m=8,t=1,p=1$bm90IGEgaGFzaA$bm90IGEgaGFzaA")  # damaged: no answer, no crash
+    old = auth.hash_scrypt(GOOD, n=2**10)  # an account made before Argon2id
+    assert old.startswith("scrypt$1024$") and auth.verify_password(GOOD, old) and not auth.verify_password(GOOD + "x", old)
 
 
 @pytest.mark.parametrize(
@@ -227,46 +230,59 @@ def test_landing_page_depends_on_the_role() -> None:
     assert auth.landing_for(VIEWER) == "/lite" and auth.landing_for(OPERATOR) == "/" and auth.landing_for(ADMIN) == "/"
 
 
-def test_the_real_scrypt_cost_is_the_owasp_setting_and_a_hash_at_that_cost_works() -> None:
+def test_the_real_argon2id_setting_works_and_has_more_memory_than_owasps_minimum() -> None:
+    from argon2 import PasswordHasher
+
     from app import auth
 
-    assert (auth.SCRYPT_N_DEFAULT, auth.SCRYPT_R, auth.SCRYPT_P) == (2**17, 8, 1)
-    stored = auth.hash_password("correct horse battery staple", n=auth.SCRYPT_N_DEFAULT)  # 128 MiB: needs the larger maxmem
-    assert stored.split("$")[1:4] == [str(2**17), "8", "1"]
+    assert (auth.ARGON2_MEMORY_KIB_DEFAULT, auth.ARGON2_TIME_DEFAULT) == (128 * 1024, 2)
+    assert auth.ARGON2_MEMORY_KIB_DEFAULT >= 19 * 1024 and auth.ARGON2_TIME_DEFAULT >= 2  # OWASP's minimum: 19 MiB, 2 passes, 1 lane
+    real = PasswordHasher(time_cost=auth.ARGON2_TIME_DEFAULT, memory_cost=auth.ARGON2_MEMORY_KIB_DEFAULT, parallelism=1)
+    stored = real.hash("correct horse battery staple")
+    assert "$argon2id$v=19$m=131072,t=2,p=1$" in stored
     assert auth.verify_password("correct horse battery staple", stored) and not auth.verify_password("another password!!", stored)
 
 
 def test_an_unknown_username_costs_as_much_as_a_known_one() -> None:
     from app import auth
 
-    # The throwaway hash for an unknown (or disabled) name has the current cost, so the answer takes as long.
-    assert auth._dummy_hash(auth.SCRYPT_N).split("$")[1:4] == [str(auth.SCRYPT_N), str(auth.SCRYPT_R), str(auth.SCRYPT_P)]
-    assert auth.hash_password("correct horse battery staple").split("$")[1:4] == auth._dummy_hash(auth.SCRYPT_N).split("$")[1:4]
+    # The throwaway hash for an unknown (or disabled) name has the current cost (and is Argon2id), so the answer takes as long.
+    dummy = auth._dummy_hash()
+    assert dummy.startswith("$argon2id$") and not auth.needs_rehash(dummy)
+    assert dummy.split("$")[3] == auth.hash_password("correct horse battery staple").split("$")[3]  # the same m, t and p
 
 
-def test_an_older_hash_is_recognised_padded_in_time_and_upgraded_at_sign_in(tmp_path) -> None:
+def test_a_scrypt_hash_is_recognised_waited_for_and_upgraded_at_sign_in(tmp_path) -> None:
     import time
 
     from app import auth
 
-    old = auth.hash_password("correct horse battery staple", n=2**8)  # an account made with the earlier, cheaper setting
+    old = auth.hash_scrypt("correct horse battery staple", n=2**8)  # an account made with the earlier hash
     assert auth.needs_rehash(old) and not auth.needs_rehash(auth.hash_password("correct horse battery staple"))
+    assert auth.needs_rehash("$argon2id$not a valid hash") is True  # damaged: treated as needing a new one, no crash
+    # An Argon2id hash made with other settings than the current ones is upgraded too (the tests' settings: 8 KiB, 1 pass).
+    from argon2 import PasswordHasher
+
+    assert auth.needs_rehash(PasswordHasher(time_cost=1, memory_cost=8, parallelism=1).hash("x" * 14)) is False
+    assert auth.needs_rehash(PasswordHasher(time_cost=1, memory_cost=16, parallelism=1).hash("x" * 14)) is True
+    # The wait for an old hash: the rest of the time one current check takes (a current hash has none).
+    auth._COST_SECONDS[:] = [0.2]
     start = time.perf_counter()
-    auth.pad_to_current_cost("wrong", old)  # N is 2^10 here, so this is 4 extra checks at 2^8
-    assert time.perf_counter() - start > 0
-    assert len(auth._DUMMY_HASHES) == 1 and next(iter(auth._DUMMY_HASHES)) == 2**8
+    auth.pad_to_current_cost("wrong", old)
+    assert time.perf_counter() - start >= 0.19
+    start = time.perf_counter()
+    auth.pad_to_current_cost("wrong", auth.hash_password("correct horse battery staple"))
+    assert time.perf_counter() - start < 0.1
     store = auth.UserStore(tmp_path)
     user = store.add("alice", "correct horse battery staple", "admin")
     assert store.upgrade_hash(user.id, "correct horse battery staple", old) is False  # not the hash that is stored: left alone
-    current = store.get(user.id).password_hash
     store._change(user.id, lambda u, _all: setattr(u, "password_hash", old))
     assert store.upgrade_hash(user.id, "correct horse battery staple", old) is True
     upgraded = store.get(user.id).password_hash
-    assert upgraded != old and not auth.needs_rehash(upgraded) and auth.verify_password("correct horse battery staple", upgraded)
-    assert current != upgraded
+    assert upgraded.startswith("$argon2id$") and not auth.needs_rehash(upgraded) and auth.verify_password("correct horse battery staple", upgraded)
 
 
-def test_signing_in_with_an_older_hash_works_and_upgrades_it(tmp_path) -> None:
+def test_signing_in_with_a_scrypt_hash_works_and_upgrades_it(tmp_path) -> None:
     from fastapi.testclient import TestClient
 
     from app import auth
@@ -277,11 +293,13 @@ def test_signing_in_with_an_older_hash_works_and_upgrades_it(tmp_path) -> None:
     app = create_app(store)
     users = app.state.auth.users
     user = users.add("alice", "correct horse battery staple", "admin")
-    old = auth.hash_password("correct horse battery staple", n=2**8)
+    old = auth.hash_scrypt("correct horse battery staple", n=2**8)
     users._change(user.id, lambda u, _all: setattr(u, "password_hash", old))
+    auth._COST_SECONDS[:] = [0.01]
     with TestClient(app, base_url="http://localhost") as client:
         wrong = client.post("/login", data={"username": "alice", "password": "wrong wrong wrong"}, follow_redirects=False)
         assert wrong.status_code == 401 and users.get(user.id).password_hash == old  # a wrong password changes nothing
         right = client.post("/login", data={"username": "alice", "password": "correct horse battery staple"}, follow_redirects=False)
         assert right.status_code == 303
-    assert users.get(user.id).password_hash != old and not auth.needs_rehash(users.get(user.id).password_hash)
+    now = users.get(user.id).password_hash
+    assert now != old and now.startswith("$argon2id$") and not auth.needs_rehash(now)

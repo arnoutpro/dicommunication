@@ -19,6 +19,8 @@ hiddenimports = (
     + collect_submodules("pynetdicom", filter=_not_test_module)
     + collect_submodules("pydicom", filter=_not_test_module)
     + collect_submodules("uvicorn")
+    + collect_submodules("argon2")  # password hashes
+    + collect_submodules("_argon2_cffi_bindings")
     + [
         "anyio",
         "h11",

@@ -19,11 +19,14 @@ from app.store import ConfigStore
 
 @pytest.fixture(autouse=True)
 def _fast_scrypt(monkeypatch):
-    """The real cost (N=2^17, 128 MiB, about half a second) would make every test that makes an account slow."""
-    monkeypatch.setattr(_auth, "SCRYPT_N", 2**10)
-    _auth._DUMMY_HASHES.clear()
+    """The real cost (Argon2id, 128 MiB, about 0.3 s) would make every test that makes an account slow."""
+    monkeypatch.setattr(_auth, "ARGON2_MEMORY_KIB", 8)
+    monkeypatch.setattr(_auth, "ARGON2_TIME", 1)
+    for cache in (_auth._DUMMY, _auth._COST_SECONDS):
+        cache.clear()
     yield
-    _auth._DUMMY_HASHES.clear()
+    for cache in (_auth._DUMMY, _auth._COST_SECONDS):
+        cache.clear()
 
 
 @pytest.fixture
