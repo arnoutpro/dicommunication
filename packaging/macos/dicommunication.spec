@@ -34,6 +34,8 @@ hiddenimports = (
     + collect_submodules("pydicom", filter=_not_test_module)
     + collect_submodules("uvicorn")
     + collect_submodules("py7zr")  # Dicom Import reads .7z files
+    + collect_submodules("argon2")  # password hashes
+    + collect_submodules("_argon2_cffi_bindings")
     + [
         "anyio",
         "h11",

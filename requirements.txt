@@ -9,5 +9,6 @@ numpy>=2.5.5
 pylibjpeg>=2.1.0
 pylibjpeg-libjpeg>=2.5.0
 py7zr>=1.0.0
+argon2-cffi>=23.1.0
 pylibjpeg-openjpeg>=2.6.0
 cryptography>=50.0.2

@@ -41,11 +41,13 @@ exists, resets it to an enabled administrator with that password), and prints th
 result. Delete the file afterwards. This is also the way back in after losing the
 last administrator's password.
 
-**Accounts.** Passwords are at least 12 characters and stored only as scrypt hashes
-in `users.json` (N=2^17, r=8, p=1: OWASP's current setting, 128 MiB of memory and about half a
-second per check, a random 16-byte salt each; at most four checks run at once so a flood of
-sign-in attempts cannot use up the memory; an account made with an older, cheaper setting is
-re-hashed the next time its owner signs in, and answers as slowly as the others until then). Five wrong passwords for a name, or from an address, lock that name
+**Accounts.** Passwords are at least 12 characters and stored only as Argon2id hashes
+in `users.json` (the OWASP first choice and the winner of the Password Hashing Competition:
+128 MiB of memory, 2 passes, 1 lane, about 0.3 s per check, a random salt each; OWASP's
+minimum is 19 MiB; at most four checks run at once so a flood of sign-in attempts cannot use
+up the memory). An account made before that, with an scrypt hash, is still accepted and is
+re-hashed with Argon2id the next time its owner signs in; until then it is made to answer as
+slowly as the others. Five wrong passwords for a name, or from an address, lock that name
 or address for five minutes; the answer is the same for a wrong name and a wrong
 password. A session ends after 30 minutes idle or 12 hours in all, is kept in memory
 (restarting the app signs everyone out), and uses an `HttpOnly`, `SameSite=Strict`
