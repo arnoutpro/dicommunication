@@ -227,10 +227,61 @@ def test_landing_page_depends_on_the_role() -> None:
     assert auth.landing_for(VIEWER) == "/lite" and auth.landing_for(OPERATOR) == "/" and auth.landing_for(ADMIN) == "/"
 
 
+def test_the_real_scrypt_cost_is_the_owasp_setting_and_a_hash_at_that_cost_works() -> None:
+    from app import auth
+
+    assert (auth.SCRYPT_N_DEFAULT, auth.SCRYPT_R, auth.SCRYPT_P) == (2**17, 8, 1)
+    stored = auth.hash_password("correct horse battery staple", n=auth.SCRYPT_N_DEFAULT)  # 128 MiB: needs the larger maxmem
+    assert stored.split("$")[1:4] == [str(2**17), "8", "1"]
+    assert auth.verify_password("correct horse battery staple", stored) and not auth.verify_password("another password!!", stored)
+
+
 def test_an_unknown_username_costs_as_much_as_a_known_one() -> None:
     from app import auth
 
-    # The dummy hash used for an unknown name has the real cost, so the answer takes as long (not 8x less).
-    assert auth._DUMMY_HASH.split("$")[1:4] == [str(auth.SCRYPT_N), str(auth.SCRYPT_R), str(auth.SCRYPT_P)]
-    real = auth.hash_password("correct horse battery staple")
-    assert real.split("$")[1:4] == auth._DUMMY_HASH.split("$")[1:4]
+    # The throwaway hash for an unknown (or disabled) name has the current cost, so the answer takes as long.
+    assert auth._dummy_hash(auth.SCRYPT_N).split("$")[1:4] == [str(auth.SCRYPT_N), str(auth.SCRYPT_R), str(auth.SCRYPT_P)]
+    assert auth.hash_password("correct horse battery staple").split("$")[1:4] == auth._dummy_hash(auth.SCRYPT_N).split("$")[1:4]
+
+
+def test_an_older_hash_is_recognised_padded_in_time_and_upgraded_at_sign_in(tmp_path) -> None:
+    import time
+
+    from app import auth
+
+    old = auth.hash_password("correct horse battery staple", n=2**8)  # an account made with the earlier, cheaper setting
+    assert auth.needs_rehash(old) and not auth.needs_rehash(auth.hash_password("correct horse battery staple"))
+    start = time.perf_counter()
+    auth.pad_to_current_cost("wrong", old)  # N is 2^10 here, so this is 4 extra checks at 2^8
+    assert time.perf_counter() - start > 0
+    assert len(auth._DUMMY_HASHES) == 1 and next(iter(auth._DUMMY_HASHES)) == 2**8
+    store = auth.UserStore(tmp_path)
+    user = store.add("alice", "correct horse battery staple", "admin")
+    assert store.upgrade_hash(user.id, "correct horse battery staple", old) is False  # not the hash that is stored: left alone
+    current = store.get(user.id).password_hash
+    store._change(user.id, lambda u, _all: setattr(u, "password_hash", old))
+    assert store.upgrade_hash(user.id, "correct horse battery staple", old) is True
+    upgraded = store.get(user.id).password_hash
+    assert upgraded != old and not auth.needs_rehash(upgraded) and auth.verify_password("correct horse battery staple", upgraded)
+    assert current != upgraded
+
+
+def test_signing_in_with_an_older_hash_works_and_upgrades_it(tmp_path) -> None:
+    from fastapi.testclient import TestClient
+
+    from app import auth
+    from app.main import create_app
+    from app.store import ConfigStore
+
+    store = ConfigStore(tmp_path)
+    app = create_app(store)
+    users = app.state.auth.users
+    user = users.add("alice", "correct horse battery staple", "admin")
+    old = auth.hash_password("correct horse battery staple", n=2**8)
+    users._change(user.id, lambda u, _all: setattr(u, "password_hash", old))
+    with TestClient(app, base_url="http://localhost") as client:
+        wrong = client.post("/login", data={"username": "alice", "password": "wrong wrong wrong"}, follow_redirects=False)
+        assert wrong.status_code == 401 and users.get(user.id).password_hash == old  # a wrong password changes nothing
+        right = client.post("/login", data={"username": "alice", "password": "correct horse battery staple"}, follow_redirects=False)
+        assert right.status_code == 303
+    assert users.get(user.id).password_hash != old and not auth.needs_rehash(users.get(user.id).password_hash)

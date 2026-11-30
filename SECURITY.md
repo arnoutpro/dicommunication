@@ -42,7 +42,10 @@ result. Delete the file afterwards. This is also the way back in after losing th
 last administrator's password.
 
 **Accounts.** Passwords are at least 12 characters and stored only as scrypt hashes
-in `users.json`. Five wrong passwords for a name, or from an address, lock that name
+in `users.json` (N=2^17, r=8, p=1: OWASP's current setting, 128 MiB of memory and about half a
+second per check, a random 16-byte salt each; at most four checks run at once so a flood of
+sign-in attempts cannot use up the memory; an account made with an older, cheaper setting is
+re-hashed the next time its owner signs in, and answers as slowly as the others until then). Five wrong passwords for a name, or from an address, lock that name
 or address for five minutes; the answer is the same for a wrong name and a wrong
 password. A session ends after 30 minutes idle or 12 hours in all, is kept in memory
 (restarting the app signs everyone out), and uses an `HttpOnly`, `SameSite=Strict`

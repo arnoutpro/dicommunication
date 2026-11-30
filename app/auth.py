@@ -47,7 +47,13 @@ IDLE_SECONDS = 30 * 60
 ABSOLUTE_SECONDS = 12 * 60 * 60
 MIN_PASSWORD = 12
 MAX_PASSWORD = 256
-SCRYPT_N, SCRYPT_R, SCRYPT_P = 2**15, 8, 1
+# OWASP's current scrypt setting: N=2^17 (128 MiB of memory), r=8, p=1, about 0.3 to 0.5 s on a normal computer.
+# Tests lower SCRYPT_N so the suite stays fast; SCRYPT_N_DEFAULT is the real value.
+SCRYPT_N_DEFAULT = 2**17
+SCRYPT_N, SCRYPT_R, SCRYPT_P = SCRYPT_N_DEFAULT, 8, 1
+SCRYPT_MAXMEM = 256 * 1024 * 1024  # N=2^17, r=8 needs 128 MiB; a little more than that is needed to allow it
+# At most this many hashes run at once, so a flood of sign-in attempts cannot use gigabytes of memory.
+_HASH_SLOTS = threading.BoundedSemaphore(4)
 LOCK_AFTER = 5
 LOCK_SECONDS = 5 * 60
 USERNAME = re.compile(r"^[A-Za-z0-9._-]{3,40}$")
@@ -61,10 +67,30 @@ class AuthError(Exception):
 # --- passwords -----------------------------------------------------------------
 
 
-def hash_password(password: str, *, n: int = SCRYPT_N) -> str:
+def _scrypt(password: str, salt: bytes, n: int, r: int, p: int, dklen: int) -> bytes:
+    with _HASH_SLOTS:
+        return hashlib.scrypt(password.encode("utf-8"), salt=salt, n=n, r=r, p=p, maxmem=SCRYPT_MAXMEM, dklen=dklen)
+
+
+def hash_password(password: str, *, n: int | None = None) -> str:
+    n = SCRYPT_N if n is None else n
     salt = secrets.token_bytes(16)
-    digest = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=n, r=SCRYPT_R, p=SCRYPT_P, maxmem=128 * 1024 * 1024, dklen=32)
+    digest = _scrypt(password, salt, n, SCRYPT_R, SCRYPT_P, 32)
     return "scrypt${}${}${}${}${}".format(n, SCRYPT_R, SCRYPT_P, base64.b64encode(salt).decode(), base64.b64encode(digest).decode())
+
+
+def _parameters(stored: str) -> tuple[int, int, int] | None:
+    try:
+        scheme, n, r, p, _salt, _digest = stored.split("$")
+        return (int(n), int(r), int(p)) if scheme == "scrypt" else None
+    except ValueError:
+        return None
+
+
+def needs_rehash(stored: str) -> bool:
+    """True if this hash was made with a weaker setting than the current one (it is upgraded at the next sign-in)."""
+    found = _parameters(stored)
+    return found is None or found != (SCRYPT_N, SCRYPT_R, SCRYPT_P)
 
 
 def verify_password(password: str, stored: str) -> bool:
@@ -73,21 +99,44 @@ def verify_password(password: str, stored: str) -> bool:
         if scheme != "scrypt":
             return False
         expected = base64.b64decode(digest)
-        actual = hashlib.scrypt(
-            password.encode("utf-8"), salt=base64.b64decode(salt), n=int(n), r=int(r), p=int(p), maxmem=128 * 1024 * 1024, dklen=len(expected)
-        )
+        actual = _scrypt(password, base64.b64decode(salt), int(n), int(r), int(p), len(expected))
     except (ValueError, TypeError):
         return False
     return hmac.compare_digest(actual, expected)
 
 
 # The same cost as a real hash: a cheaper one would make an unknown username answer measurably faster than a known one.
-_DUMMY_HASH = hash_password("not a real password, used to keep timing the same")
+_DUMMY_HASHES: dict[int, str] = {}
+_DUMMY_LOCK = threading.Lock()
+
+
+def _dummy_hash(n: int) -> str:
+    """A throwaway hash with a given cost, made once. Its only use is to spend the time a real check takes."""
+    with _DUMMY_LOCK:
+        if n not in _DUMMY_HASHES:
+            _DUMMY_HASHES[n] = hash_password("not a real password, used to keep timing the same", n=n)
+        return _DUMMY_HASHES[n]
 
 
 def burn_time(password: str) -> None:
-    """Spend the time a real check takes, so an unknown username answers no faster."""
-    verify_password(password, _DUMMY_HASH)
+    """Spend the time a real check takes, so an unknown (or disabled) username answers no faster."""
+    verify_password(password, _dummy_hash(SCRYPT_N))
+
+
+def pad_to_current_cost(password: str, stored: str) -> None:
+    """After checking an older, cheaper hash, spend the rest of the time a current one takes.
+
+    Scrypt's cost grows in step with N, so a hash with N/4 plus three more checks at that cost takes as long as a
+    current one. Without this, an account that still has an old hash would answer faster than the others until its
+    owner signs in once (which upgrades it), and the answer time would show which usernames exist.
+    """
+    found = _parameters(stored)
+    if found is None or (found[1], found[2]) != (SCRYPT_R, SCRYPT_P) or found[0] <= 0 or found[0] >= SCRYPT_N:
+        return
+    if SCRYPT_N % found[0]:
+        return
+    for _ in range(SCRYPT_N // found[0] - 1):
+        verify_password(password, _dummy_hash(found[0]))
 
 
 def check_password_rules(password: str, username: str = "") -> None:
@@ -212,6 +261,21 @@ class UserStore:
         check_password_rules(password, user.username)
         hashed = hash_password(password)
         return self._change(user_id, lambda u, _all: setattr(u, "password_hash", hashed))
+
+    def upgrade_hash(self, user_id: str, password: str, old_hash: str) -> bool:
+        """Re-hash a password that was just checked, at the current cost, unless the hash changed in the meantime."""
+        hashed = hash_password(password)
+
+        def change(user: User, _all: list[User]) -> None:
+            if user.password_hash != old_hash:
+                raise AuthError("changed")
+            user.password_hash = hashed
+
+        try:
+            self._change(user_id, change)
+        except AuthError:
+            return False
+        return True
 
     def set_role(self, user_id: str, role: str) -> User:
         if role not in ROLES:

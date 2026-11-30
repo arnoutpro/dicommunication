@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Security
+
+- **Passwords are hashed with a higher scrypt cost.** From `N=2^15` (32 MiB, about 90 ms) to OWASP's current `N=2^17` (128 MiB, about half a second), so guessing a stolen hash is four times as expensive. An account made with the earlier setting is re-hashed the first time its owner signs in, and until then it still answers as slowly as every other account (an unknown username too), so the answer time does not show which usernames exist. At most four checks run at once (about 512 MiB at the most), and a check runs in a worker thread, so a sign-in no longer stops the app from answering other requests for the length of the hash. A disabled account now takes as long to answer as the others. A sign-in now takes about half a second instead of a tenth; the first one after the upgrade, for an account that still has the older hash, takes about twice that because it also upgrades the hash.
+
 ### Fixes
 
 - **Signing in as an unknown username took 8 times less time than as a known one.** The check that is meant to make both answer equally fast used a cheaper hash than a real password, so the answer time showed whether a username exists. It now has the same cost as a real check (about 90 ms on a normal computer), and a test pins it.
