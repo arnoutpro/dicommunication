@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
 
 from app.applog import log
 from app.audit import AuditLog
@@ -14,6 +15,8 @@ from app.auth import (
     AuthError,
     AuthState,
     burn_time,
+    needs_rehash,
+    pad_to_current_cost,
     check_password_rules,
     landing_for,
     safe_next,
@@ -79,7 +82,17 @@ async def login(request: Request):
         minutes = max(1, round(wait / 60))
         return _login_page(request, error=f"Too many wrong passwords. Try again in {minutes} minute{'s' if minutes != 1 else ''}.", username=username, next_url=next_url, status_code=429)
     user = auth.users.by_username(username)
-    if user is not None and not user.disabled and verify_password(password, user.password_hash):
+    ok = False
+    if user is not None and not user.disabled:
+        # Hashing is slow on purpose, so it runs in a worker thread and does not stop the app from answering others.
+        ok = await run_in_threadpool(verify_password, password, user.password_hash)
+        await run_in_threadpool(pad_to_current_cost, password, user.password_hash)
+    else:
+        # An unknown or disabled name takes as long to answer as a known one.
+        await run_in_threadpool(burn_time, password)
+    if ok:
+        if needs_rehash(user.password_hash):
+            await run_in_threadpool(auth.users.upgrade_hash, user.id, password, user.password_hash)
         auth.limiter.succeeded(username, ip)
         token = auth.sessions.create(user.id)
         auth.users.record_login(user.id)
@@ -87,8 +100,6 @@ async def login(request: Request):
         response = RedirectResponse(next_url if next_url != "/" else landing_for(user.role), status_code=303)
         _set_cookie(request, response, token)
         return response
-    if user is None:
-        burn_time(password)  # an unknown name takes as long to answer as a known one
     auth.limiter.failed(username, ip)
     audit.record(user=user.username if user else "", ip=ip, action="Sign in failed", method="POST", path="/login", status=401, detail="" if user else "unknown user")
     return _login_page(request, error="Wrong username or password.", username=username, next_url=next_url, status_code=401)
@@ -141,7 +152,7 @@ async def setup(request: Request):
     if password != again:
         return _setup_page(request, error="The two passwords are not the same.", username=username, status_code=400)
     try:
-        user = auth.users.add(username, password, ADMIN)
+        user = await run_in_threadpool(auth.users.add, username, password, ADMIN)
     except AuthError as exc:
         return _setup_page(request, error=str(exc), username=username, status_code=400)
     _audit(request).record(user=user.username, role=user.role, ip=_ip(request), action="Created the first administrator", method="POST", path="/setup", status=303)
@@ -173,14 +184,14 @@ async def account_password(request: Request):
     form = await request.form()
     current, new, again = str(form.get("current") or ""), str(form.get("new") or ""), str(form.get("confirm") or "")
     auth = _state(request)
-    if not verify_password(current, user.password_hash):
+    if not await run_in_threadpool(verify_password, current, user.password_hash):
         _audit(request).record(user=user.username, role=user.role, ip=_ip(request), action="Password change refused", method="POST", path="/account/password", status=400)
         return _account_page(request, error="The current password is not right.", status_code=400)
     if new != again:
         return _account_page(request, error="The two new passwords are not the same.", status_code=400)
     try:
         check_password_rules(new, user.username)
-        auth.users.set_password(user.id, new)
+        await run_in_threadpool(auth.users.set_password, user.id, new)
     except AuthError as exc:
         return _account_page(request, error=str(exc), status_code=400)
     auth.sessions.delete_user(user.id, keep=request.cookies.get(SESSION_COOKIE, ""))  # other sign-ins end

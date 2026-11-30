@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
 from pydantic import ValidationError
 
 from app.auth import ADMIN, ROLE_LABELS, ROLES, AuthError, AuthState, network_exposed
@@ -55,7 +56,7 @@ async def users_add(request: Request):
     form = await request.form()
     username, password, role = str(form.get("username") or ""), str(form.get("password") or ""), str(form.get("role") or "")
     try:
-        user = _auth(request).users.add(username, password, role)
+        user = await run_in_threadpool(_auth(request).users.add, username, password, role)
     except AuthError as exc:
         return _users_page(request, flash=str(exc), status_code=400)
     _note(request, "User created", f"{user.username} ({user.role})")
@@ -94,7 +95,7 @@ async def users_password(request: Request, user_id: str):
     if user is None:
         return _users_page(request, flash="That user no longer exists.", status_code=404)
     try:
-        auth.users.set_password(user_id, str(form.get("password") or ""))
+        await run_in_threadpool(auth.users.set_password, user_id, str(form.get("password") or ""))
     except AuthError as exc:
         return _users_page(request, flash=str(exc), status_code=400)
     auth.sessions.delete_user(user_id)

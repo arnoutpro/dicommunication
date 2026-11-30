@@ -11,9 +11,19 @@ import pytest
 os.environ.setdefault("DICOMM_ALLOWED_HOSTS", "testserver")
 from fastapi.testclient import TestClient
 
+from app import auth as _auth
 from app.main import create_app
 from app.models import RemoteNode
 from app.store import ConfigStore
+
+
+@pytest.fixture(autouse=True)
+def _fast_scrypt(monkeypatch):
+    """The real cost (N=2^17, 128 MiB, about half a second) would make every test that makes an account slow."""
+    monkeypatch.setattr(_auth, "SCRYPT_N", 2**10)
+    _auth._DUMMY_HASHES.clear()
+    yield
+    _auth._DUMMY_HASHES.clear()
 
 
 @pytest.fixture
