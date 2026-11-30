@@ -81,7 +81,8 @@ def verify_password(password: str, stored: str) -> bool:
     return hmac.compare_digest(actual, expected)
 
 
-_DUMMY_HASH = hash_password("not a real password, used to keep timing the same", n=2**12)
+# The same cost as a real hash: a cheaper one would make an unknown username answer measurably faster than a known one.
+_DUMMY_HASH = hash_password("not a real password, used to keep timing the same")
 
 
 def burn_time(password: str) -> None:

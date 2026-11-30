@@ -225,3 +225,12 @@ def test_login_is_required_once_an_account_exists_or_when_exposed(tmp_path: Path
 
 def test_landing_page_depends_on_the_role() -> None:
     assert auth.landing_for(VIEWER) == "/lite" and auth.landing_for(OPERATOR) == "/" and auth.landing_for(ADMIN) == "/"
+
+
+def test_an_unknown_username_costs_as_much_as_a_known_one() -> None:
+    from app import auth
+
+    # The dummy hash used for an unknown name has the real cost, so the answer takes as long (not 8x less).
+    assert auth._DUMMY_HASH.split("$")[1:4] == [str(auth.SCRYPT_N), str(auth.SCRYPT_R), str(auth.SCRYPT_P)]
+    real = auth.hash_password("correct horse battery staple")
+    assert real.split("$")[1:4] == auth._DUMMY_HASH.split("$")[1:4]

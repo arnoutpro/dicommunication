@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixes
+
+- **Signing in as an unknown username took 8 times less time than as a known one.** The check that is meant to make both answer equally fast used a cheaper hash than a real password, so the answer time showed whether a username exists. It now has the same cost as a real check (about 90 ms on a normal computer), and a test pins it.
+
 ### Changes
 
 - **Dicom Send says that the receiving archive must know the calling AE.** A note in step 1 (under Send to) and one in step 4 say that the calling AE Title chosen under *Present as* must be registered as a known AE on the *Send to* archive, with this computer's address and port, and be allowed to store; otherwise the send fails. When the archive refuses the association, the result now names the archive and the AE Title to register.
