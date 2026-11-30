@@ -587,17 +587,34 @@ class RouterScheduler:
                     if day:
                         per_status = day_counts.setdefault(day, {})
                         per_status[study["status"]] = per_status.get(study["status"], 0) + 1
-                new_studies = [s for s in studies if not rule.has_seen(s["study_instance_uid"])]
-
                 destinations = [
                     node
                     for node in (config.get_remote(rid) for rid in rule.destination_remote_ids)
                     if node is not None
                 ]
+                # Which of the studies were already in the results of an earlier check (handled then), and which are
+                # new. A study level rule remembers study UIDs; a series level rule remembers series UIDs, so a study
+                # counts as seen when every one of its series was handled before.
                 targets: list[dict[str, str]] = []
-                for study in new_studies:
-                    targets.extend(self._expand_targets(local, remote, rule, study))
+                new_status_counts: dict[str, int] = {}
+                seen_studies = 0
+                for study in studies:
+                    if rule.level == "SERIES":
+                        fresh = [
+                            target
+                            for target in self._expand_targets(local, remote, rule, study)
+                            if target.get("_error") or not rule.has_seen(target["series_instance_uid"])
+                        ]
+                    else:
+                        fresh = [] if rule.has_seen(study["study_instance_uid"]) else [{**study, "series_instance_uid": ""}]
+                    if not fresh:
+                        seen_studies += 1
+                        continue
+                    targets.extend(fresh)
+                    new_status_counts[study["status"]] = new_status_counts.get(study["status"], 0) + 1
                 run.new_count = len(targets)
+                run.seen_count = seen_studies
+                run.new_status_counts = dict(sorted(new_status_counts.items())) if rule.status_key else {}
 
                 for target in targets[:ROUTE_RUN_MAX_MATCHES]:
                     if interrupt is not None and interrupt.is_set():

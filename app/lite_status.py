@@ -42,12 +42,17 @@ def tile_for_rule(rule: RouteRule, run: RouteRun | None, now: datetime | None = 
     else:
         by_status = {"Matched": run.matched_count}
         modalities = {"Matched": run.modality_counts.get("", {})}
+    seen = run.seen_count if not rule.is_folder_watch else None
     return {
         **base,
         "state": state,
         "checked_at": started.isoformat(),
         "age_seconds": int(age),
         "total": run.matched_count,
+        # Of the total: how many were already in an earlier check's results, and how many are new (None: not known).
+        "seen": seen,
+        "new": run.matched_count - seen if seen is not None else None,
+        "new_by_status": dict(run.new_status_counts) if seen is not None else {},
         "unit": unit,
         "by_status": by_status,
         "modalities": modalities,

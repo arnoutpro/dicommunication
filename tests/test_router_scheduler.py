@@ -733,3 +733,93 @@ def test_run_rule_counts_studies_per_study_date_and_keeps_the_days(store: Config
         assert "DOE" not in raw and "1001" not in raw and "ACC1" not in raw
     finally:
         server.shutdown()
+
+
+# --- which of the matches were already in an earlier check ---------------------------------------------------
+
+
+def _find_scp(studies: dict[str, list[str]]):
+    """A PACS that answers Study level with these studies and Series level with their series."""
+
+    def handle_find(event):
+        if str(event.identifier.QueryRetrieveLevel) == "SERIES":
+            for series_uid in studies.get(str(event.identifier.StudyInstanceUID), []):
+                ds = Dataset()
+                ds.QueryRetrieveLevel = "SERIES"
+                ds.SeriesInstanceUID = series_uid
+                ds.Modality = "CT"
+                ds.SeriesDescription = "Axial"
+                yield 0xFF00, ds
+        else:
+            for study_uid in list(studies):
+                yield 0xFF00, _study_ds(study_uid)
+        yield 0x0000, None
+
+    port = _free_port()
+    scp = AE(ae_title="QR_SCP")
+    scp.add_supported_context(StudyRootQueryRetrieveInformationModelFind)
+    server = scp.start_server(("127.0.0.1", port), block=False, evt_handlers=[(evt.EVT_C_FIND, handle_find)])
+    time.sleep(0.05)
+    return server, port
+
+
+def test_a_study_level_rule_says_how_many_of_the_matches_were_in_an_earlier_check(store: ConfigStore) -> None:
+    studies = {"1.2.3": []}
+    server, port = _find_scp(studies)
+    try:
+        remote = store.add_remote(RemoteNode(name="pacs", ae_title="QR_SCP", host="127.0.0.1", port=port)).remotes[-1]
+        rule = store.add_route_rule(RouteRule(name="Today", source_remote_id=remote.id, date_scope="all"))
+        scheduler = RouterScheduler(store, WorklistSCP(store))
+        first = scheduler.run_rule(rule)
+        assert (first.matched_count, first.seen_count) == (1, 0)
+        studies["1.2.4"] = []  # an exam arrives between two checks
+        second = scheduler.run_rule(store.get_route_rule(rule.id))
+        assert (second.matched_count, second.seen_count, second.new_count) == (2, 1, 1)
+        third = scheduler.run_rule(store.get_route_rule(rule.id))
+        assert (third.matched_count, third.seen_count, third.new_count) == (2, 2, 0)
+        # The stored history carries the counts, so the dashboard can say it.
+        assert [r.seen_count for r in store.list_route_runs(rule_id=rule.id)][:3] in ([2, 1, 0], [0, 1, 2])
+    finally:
+        server.shutdown()
+
+
+def test_a_series_level_rule_does_not_handle_the_same_series_again(store: ConfigStore) -> None:
+    studies = {"1.2.3": ["9.9.1", "9.9.2"]}
+    server, port = _find_scp(studies)
+    try:
+        remote = store.add_remote(RemoteNode(name="pacs", ae_title="QR_SCP", host="127.0.0.1", port=port)).remotes[-1]
+        rule = store.add_route_rule(RouteRule(name="Series", source_remote_id=remote.id, level="SERIES", date_scope="all"))
+        scheduler = RouterScheduler(store, WorklistSCP(store))
+        first = scheduler.run_rule(rule)
+        assert (first.matched_count, first.seen_count, first.new_count) == (1, 0, 2)
+        again = scheduler.run_rule(store.get_route_rule(rule.id))  # it used to take both series as new on every check
+        assert (again.matched_count, again.seen_count, again.new_count) == (1, 1, 0) and not again.matches
+        studies["1.2.3"].append("9.9.3")  # a series is added to an exam that was already seen
+        grown = scheduler.run_rule(store.get_route_rule(rule.id))
+        assert (grown.matched_count, grown.seen_count, grown.new_count) == (1, 0, 1)
+        assert [m.series_instance_uid for m in grown.matches] == ["9.9.3"]
+    finally:
+        server.shutdown()
+
+
+def test_the_status_counts_say_how_many_of_each_status_are_new(store: ConfigStore) -> None:
+    from app.lite_status import tile_for_rule
+
+    studies = {"1.2.3": []}
+    server, port = _find_scp(studies)
+    try:
+        remote = store.add_remote(RemoteNode(name="pacs", ae_title="QR_SCP", host="127.0.0.1", port=port)).remotes[-1]
+        rule = store.add_route_rule(RouteRule(name="Status", source_remote_id=remote.id, date_scope="all", status_key="StudyDescription"))
+        scheduler = RouterScheduler(store, WorklistSCP(store))
+        scheduler.run_rule(rule)
+        studies["1.2.4"] = []
+        run = scheduler.run_rule(store.get_route_rule(rule.id))
+        assert run.status_counts == {"CT CHEST": 2} and run.new_status_counts == {"CT CHEST": 1}
+        tile = tile_for_rule(store.get_route_rule(rule.id), run)
+        assert (tile["total"], tile["seen"], tile["new"], tile["new_by_status"]) == (2, 1, 1, {"CT CHEST": 1})
+        # An older history entry has no such counts: the tile says nothing about it instead of calling everything new.
+        old = run.model_copy(update={"seen_count": None, "new_status_counts": {}})
+        old_tile = tile_for_rule(store.get_route_rule(rule.id), old)
+        assert old_tile["seen"] is None and old_tile["new"] is None
+    finally:
+        server.shutdown()

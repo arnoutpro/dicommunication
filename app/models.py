@@ -483,6 +483,10 @@ class RouteRun(BaseModel):
     status: Literal["completed", "interrupted"] = "completed"
     matched_count: int = 0
     new_count: int = 0
+    # How many of the matched studies were already in the results of an earlier check (None: not recorded, as in an older
+    # history entry), and, for a rule with a status key, how many of the new ones had each status value. Counts only.
+    seen_count: int | None = None
+    new_status_counts: dict[str, int] = Field(default_factory=dict)
     # The studies found, with patient details. Used while the run is in memory (the
     # export file, forwarding) and never written to the history: exclude=True keeps
     # it out of every dump, so only the counts below are stored.
