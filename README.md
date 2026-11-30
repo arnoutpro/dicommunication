@@ -170,6 +170,7 @@ Earlier highlights, each with its details in the changelog:
 - [Tests](#tests)
 - [Security](#security)
 - [Troubleshooting](#troubleshooting)
+- [Credits](#credits)
 
 ## What this is (and is not)
 
@@ -848,3 +849,50 @@ This is a trusted-network admin tool, not something to publish on the internet. 
 | Nothing opens after installing on a Mac | It runs as a service with no window. Open `http://localhost:8080/`, run `sudo dicommunication service status`, and read `/var/log/dicommunication/service.log` and `/var/log/dicommunication-install.log`. |
 | Modality cannot C-FIND this tool | Enable the MWL SCP, publish/allow `11112` (Windows: inbound TCP for `dicommunication.exe`; macOS: allow incoming connections in the firewall), and put this workstation AE on the modality’s worklist node list. |
 | UI loads on the Docker host but not from another machine | Expected. Compose publishes `8080` on `127.0.0.1` so that, with no accounts yet, only this machine can open it. `docker compose logs` names the address it published on and how to change it. Start with `DICOMM_HTTP_BIND=0.0.0.0` to reach it from the network; sign-in and HTTPS are then on and you create the first administrator as described in [SECURITY.md](SECURITY.md). |
+
+## Credits
+
+Dicommunication stands on the work of many other people. Thank you.
+
+### The standards
+
+- **DICOM®** is the standard this whole tool is about: the network services (Verification, Storage, Query/Retrieve, Modality Worklist), the file format, the SOP Classes and the data dictionary. It is developed and published by **NEMA**, the National Electrical Manufacturers Association, and its Medical Imaging & Technology Alliance (MITA): [dicomstandard.org](https://www.dicomstandard.org/). DICOM® is the registered trademark of the National Electrical Manufacturers Association for its Standards publications relating to digital communications of medical information, all rights reserved. Dicommunication is not affiliated with, or endorsed by, NEMA.
+- **HL7®** v2 and the MLLP framing are the work of **Health Level Seven International** ([hl7.org](https://www.hl7.org/)). HL7® is the registered trademark of Health Level Seven International.
+- Other product and company names in this documentation (for example Philips Vue PACS and IS Link, Orthanc, Mirth Connect, MicroDicom) belong to their owners and are used only to say what the tool has been tried with or written for.
+
+### Software inside the program
+
+Each component stays under its own licence; the links lead to it. The licence is the one the package itself declares.
+
+| Component | What it does here | Made by | Licence |
+| --- | --- | --- | --- |
+| [pydicom](https://github.com/pydicom/pydicom) | Reads and writes DICOM data, the data dictionary, pixel data | Darcy Mason and the pydicom contributors | MIT |
+| [pynetdicom](https://github.com/pydicom/pynetdicom) | DICOM networking: associations, C-ECHO, C-FIND, C-MOVE, C-STORE and the local SCPs | The pynetdicom contributors (pydicom project) | MIT |
+| [pylibjpeg](https://github.com/pydicom/pylibjpeg) and [pylibjpeg-openjpeg](https://github.com/pydicom/pylibjpeg-openjpeg) | Decoding of compressed images (JPEG 2000) | The pydicom project | MIT |
+| [pylibjpeg-libjpeg](https://github.com/pydicom/pylibjpeg-libjpeg) | Decoding of other JPEG images | The pydicom project, around the libjpeg decoder | **GPL-3.0** |
+| [NumPy](https://numpy.org/) | Pixel arrays for the Cleaner and the image previews | The NumPy developers | BSD-3-Clause (and others for bundled parts) |
+| [FastAPI](https://fastapi.tiangolo.com/) | The web application and the JSON API | Sebastián Ramírez and contributors | MIT |
+| [Starlette](https://www.starlette.io/) and [Uvicorn](https://www.uvicorn.org/) | The web toolkit and the server under FastAPI | Encode and contributors | BSD-3-Clause |
+| [Pydantic](https://docs.pydantic.dev/) | The settings and data models | Samuel Colvin and contributors | MIT |
+| [Jinja](https://jinja.palletsprojects.com/) | The page templates | The Pallets Projects | BSD-3-Clause |
+| [python-multipart](https://github.com/Kludex/python-multipart) | Reading uploaded forms | The python-multipart contributors | Apache-2.0 |
+| [cryptography](https://cryptography.io/) | The self-made HTTPS certificate | The Python Cryptographic Authority | Apache-2.0 or BSD-3-Clause |
+| [py7zr](https://github.com/miurahr/py7zr) | Reading `.7z` files in Dicom Import and the Router, with the compression libraries it brings (pyppmd, pybcj, inflate64, multivolumefile, brotli and others) | Hiroshi Miura and contributors | LGPL-2.1 or later (the compression libraries are LGPL-2.1 or later, MIT and similar) |
+| [htmx](https://htmx.org/) | Updating parts of a page without a reload (shipped as `app/static/vendor/htmx-2.0.4.min.js`) | Carson Gross and contributors | 0BSD |
+| [WinSW](https://github.com/winsw/winsw) | Runs the program as a Windows service (its licence text is in `packaging/windows/WinSW-LICENSE.txt`) | Kohsuke Kawaguchi and contributors | MIT |
+| [pywebview](https://pywebview.flowrl.com/) and [pythonnet](https://github.com/pythonnet/pythonnet) | The optional desktop window of the Windows build | Their contributors | BSD-3-Clause and MIT |
+| [Python](https://www.python.org/) | The language the program runs on | The Python Software Foundation and contributors | PSF License |
+| [BusyBox](https://busybox.net/) | The `ping` program inside the Docker image | The BusyBox developers | GPL-2.0 |
+
+The look uses the operating system's own UI font (Segoe UI on Windows, San Francisco on a Mac); no font is bundled. The icons are drawn in the interface itself.
+
+### Used to build, package and test
+
+[PyInstaller](https://pyinstaller.org/) (freezes the program), [WiX Toolset](https://wixtoolset.org/) (the Windows installer), [.NET and NuGet](https://dotnet.microsoft.com/) (the package on GitHub Packages), [Docker](https://www.docker.com/), [GitHub Actions](https://github.com/features/actions) (the builds), [pytest](https://pytest.org/) and [HTTPX](https://www.python-httpx.org/) (the tests).
+
+### The people and the input
+
+- The app is made by Arnout van der Elst. What it does, and in which order, comes from real connectivity tickets and reading-room workflows in a hospital.
+- Everyone who reported a problem, asked for a feature, tried a build and gave feedback shaped it: the PACS administrators, imaging IT and biomedical engineering colleagues it is for. Their input is behind most of the changes in the [changelog](CHANGELOG.md), and the beta releases exist so that it can keep doing so.
+- The code is written with the help of AI, mainly **Claude** by [Anthropic](https://www.anthropic.com/) and **Cursor**, under the direction described in [How it's made](#how-its-made).
+- Thanks to the **pydicom** community, whose libraries make a tool like this possible for one person, and to the **Orthanc** project, whose free server makes testing against a real DICOM archive easy.
