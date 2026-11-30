@@ -256,6 +256,9 @@ class RouteRule(BaseModel):
     # only — no PatientName/PatientID) to a dated JSON file in this folder,
     # for an external reporting/graphing tool to read. See RouterScheduler.
     export_dir: str = ""
+    # "daily": one <rule>-YYYY-MM-DD.json per day. "single": one <rule>.json
+    # that keeps every study the rule has matched (deduplicated).
+    export_mode: Literal["daily", "single"] = "daily"
 
     # Status check: a find key (e.g. "TamarStudyStatus") to ask the PACS for and
     # count per value. With export_dir set, every run (even an empty or failed

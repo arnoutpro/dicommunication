@@ -44,6 +44,7 @@ from app.store import ConfigStore
 from app.tools.find_keys import _read_key, apply_key
 
 TICK_SECONDS = 20
+MAX_EXPORT_RECORDS = 5000
 PENDING = {0xFF00, 0xFF01}
 
 
@@ -52,37 +53,82 @@ def _export_slug(name: str) -> str:
     return slug or "rule"
 
 
+def _export_records(run: RouteRun) -> list[dict[str, Any]]:
+    return [
+        {
+            "study_instance_uid": match.study_instance_uid,
+            "series_instance_uid": match.series_instance_uid,
+            "study_date": match.study_date,
+            "accession_number": match.accession_number,
+            "modality": match.modality,
+            "study_description": match.study_description,
+            "status": match.status,
+        }
+        for match in run.matches
+    ]
+
+
+def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
+    tmp_path = path.with_suffix(".json.tmp")
+    tmp_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    os.replace(tmp_path, path)
+
+
+def _merge_export(existing: list[Any], records: list[dict[str, Any]], now: datetime) -> list[dict[str, Any]]:
+    """Add new records to the cumulative list, update the ones already there.
+
+    A record is identified by study UID plus series UID (empty for study-level
+    rules). A record keeps its ``first_seen`` time; everything else is taken
+    from the latest run. Oldest records drop out beyond MAX_EXPORT_RECORDS.
+    """
+    def key(rec: dict[str, Any]) -> tuple[str, str]:
+        return (str(rec.get("study_instance_uid") or ""), str(rec.get("series_instance_uid") or ""))
+
+    merged: dict[tuple[str, str], dict[str, Any]] = {}
+    for rec in existing:
+        if isinstance(rec, dict) and key(rec)[0]:
+            merged[key(rec)] = rec
+    stamp = now.isoformat()
+    for rec in records:
+        old = merged.pop(key(rec), None)  # re-inserted last: newest at the end
+        merged[key(rec)] = {**rec, "first_seen": (old or {}).get("first_seen") or stamp, "last_seen": stamp}
+    return list(merged.values())[-MAX_EXPORT_RECORDS:]
+
+
 def export_run_matches(rule: RouteRule, run: RouteRun, now: datetime) -> None:
-    """Write this run's matches to a dated JSON file for an external
+    """Write this run's matches to a JSON file for an external
     reporting/graphing tool to read — deliberately just a file drop, not a
-    feature of its own: no patient-identifying fields, no aggregation, no
-    UI to view it. One file per rule per calendar day; a second run on the
-    same day overwrites it rather than appending.
+    feature of its own: no patient-identifying fields, no UI to view it.
+
+    ``export_mode == "daily"``: one file per rule per calendar day; a second
+    run on the same day overwrites it. ``"single"``: one ``<rule>.json`` that
+    accumulates every study the rule has matched, each listed once.
     """
     try:
         out_dir = Path(rule.export_dir).expanduser()
         out_dir.mkdir(parents=True, exist_ok=True)
-        records = [
-            {
-                "study_instance_uid": match.study_instance_uid,
-                "series_instance_uid": match.series_instance_uid,
-                "study_date": match.study_date,
-                "accession_number": match.accession_number,
-                "modality": match.modality,
-                "study_description": match.study_description,
-                "status": match.status,
-            }
-            for match in run.matches
-        ]
+        records = _export_records(run)
+        if rule.export_mode == "single":
+            out_path = out_dir / f"{_export_slug(rule.name)}.json"
+            existing: list[Any] = []
+            if out_path.exists():
+                try:
+                    loaded = json.loads(out_path.read_text(encoding="utf-8"))
+                    existing = loaded.get("studies", []) if isinstance(loaded, dict) else []
+                except (ValueError, OSError):
+                    log.warning("Route rule %r: export file is unreadable; starting it again", rule.name)
+            studies = _merge_export(existing if isinstance(existing, list) else [], records, now)
+        else:
+            out_path = out_dir / f"{_export_slug(rule.name)}-{now.date().isoformat()}.json"
+            studies = records
         payload = {
             "rule_id": rule.id,
             "rule_name": rule.name,
             "exported_at": now.isoformat(),
-            "count": len(records),
-            "studies": records,
+            "count": len(studies),
+            "studies": studies,
         }
-        out_path = out_dir / f"{_export_slug(rule.name)}-{now.date().isoformat()}.json"
-        out_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        _write_json_atomic(out_path, payload)
     except OSError as exc:
         log.warning("Route rule %r: could not write export file: %s", rule.name, exc)
 

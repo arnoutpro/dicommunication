@@ -269,8 +269,14 @@
     <details class="advanced" {% if values and (values.export_dir or values.status_key) %}open{% endif %}>
       <summary>Export matches to a file (optional)</summary>
       <div class="fields">
-        {% call field("Export folder", "rule-export", "Each run writes (or overwrites) <rule-name>-YYYY-MM-DD.json here, with that run's matched studies: Study Instance UID, Study Date, Accession Number, Modality, Study Description, status. No Patient Name or Patient ID. Meant as a plain data drop for a separate reporting or graphing tool.") %}
+        {% call field("Export folder", "rule-export", "Where the file is written. With 'One file per day' each run writes (or overwrites) <rule-name>-YYYY-MM-DD.json with that run's matched studies; with 'One file per rule' a single <rule-name>.json keeps every study the rule has matched, each listed once. The fields are: Study Instance UID, Study Date, Accession Number, Modality, Study Description, status. No Patient Name or Patient ID. Meant as a plain data drop for a separate reporting or graphing tool.") %}
         <input id="rule-export" class="w-lg" name="export_dir" placeholder="/path/to/folder" value="{{ values.export_dir if values else '' }}">
+        {% endcall %}
+        {% call field("File layout", "rule-export-mode", "One file per rule is updated on every run: new studies are added, studies already in it get their latest status, and it keeps at most 5000 studies (the oldest drop out).") %}
+        <select id="rule-export-mode" class="w-md" name="export_mode">
+          <option value="daily"{% if not values or values.export_mode != 'single' %} selected{% endif %}>One file per day</option>
+          <option value="single"{% if values and values.export_mode == 'single' %} selected{% endif %}>One file per rule (cumulative)</option>
+        </select>
         {% endcall %}
         {% call field("Status check key", "rule-status-key", "Find key to ask the PACS for and count per value, e.g. TamarStudyStatus. The status dashboard shows these counts for the rule's latest run. With an export folder set, every run also rewrites <rule-name>.status.json there for other tools. Counts only, no patient data.") %}
         <input id="rule-status-key" class="w-md" name="status_key" placeholder="TamarStudyStatus" value="{{ values.status_key if values else '' }}">
