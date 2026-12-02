@@ -208,4 +208,6 @@ def test_workflow_builds_and_publishes_the_service_msi() -> None:
     assert "dicommunication-" in workflow and "dicommunication-service-" not in workflow
     # Only the service installer is built; the desktop one is gone, and nothing may still look for it.
     assert "Product.wxs" not in workflow and "dist/dicommunication-[0-9]*-win64.msi" not in workflow
-    assert 'dicommunication-*-win64.msi' in workflow  # also what the NuGet step and the release job pick up
+    assert "dist/dicommunication-*.msi" in workflow  # what the artifact upload picks up
+    assert "dist/*.msi" in workflow  # and the release step
+    assert "nupkg" not in workflow and "nuget_from_release" not in workflow  # the NuGet package is gone

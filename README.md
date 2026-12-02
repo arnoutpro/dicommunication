@@ -339,12 +339,7 @@ Python **is** required to *serve* that page and to speak DICOM (FastAPI, pynetdi
 
 There is **one Windows installer**, which installs the Windows service: CI builds `dicommunication-<version>-win64.msi` on `windows-latest` (workflow **Windows MSI**). It installs the program as a Windows service named Dicommunication that starts with Windows, has no window, and is opened in the browser at `http://localhost:<port>/` (`https://` when you tick the network option). Sign-in is always on. The desktop-window installer was dropped after 0.11.2; installing the current MSI over it replaces it, but its settings are not carried over, so export them first (Configuration > Import / export). See [`packaging/windows/README.md`](packaging/windows/README.md) for the wizard, the first administrator, the data folder (`C:\ProgramData\Dicommunication`) and unattended installs.
 
-The MSI is not built when a tag is pushed: start **Actions → Windows MSI → Run workflow** yourself, choose the `v*` tag under "Use workflow from" and leave `nuget_from_release` empty. The run attaches the MSI to the GitHub Release and also publishes **`dicommunication.msi`** on [GitHub Packages](https://github.com/arnoutpro/dicommunication/pkgs/nuget/dicommunication.msi) (NuGet). GitHub has no MSI registry; the nupkg carries `tools/dicommunication-<version>-win64.msi`. GitHub Packages always needs a token, even for a public package, so anonymous hospital downloads should keep using the [GitHub Release](https://github.com/arnoutpro/dicommunication/releases).
-
-```text
-dotnet nuget add source --name github-arnoutpro --username YOUR_GITHUB_USERNAME --password YOUR_PAT --store-password-in-clear-text https://nuget.pkg.github.com/arnoutpro/index.json
-dotnet nuget install dicommunication.msi --version <version> --source github-arnoutpro
-```
+The MSI is not built when a tag is pushed: start **Actions → Windows MSI → Run workflow** yourself and choose the `v*` tag under "Use workflow from". The run attaches the MSI to the [GitHub Release](https://github.com/arnoutpro/dicommunication/releases). (Versions up to 0.15.7 also published a NuGet package on GitHub Packages; that was dropped, so the Release is the one place to download the installer.)
 
 Uninstalling asks, once, whether to also delete the data folder, because it can hold patient data (see [`SECURITY.md`](SECURITY.md#patient-data-on-disk)); answering No (the default) leaves it in place.
 
@@ -894,7 +889,7 @@ The look uses the operating system's own UI font (Segoe UI on Windows, San Franc
 
 ### Used to build, package and test
 
-[PyInstaller](https://pyinstaller.org/) (freezes the program), [WiX Toolset](https://wixtoolset.org/) (the Windows installer), [.NET and NuGet](https://dotnet.microsoft.com/) (the package on GitHub Packages), [Docker](https://www.docker.com/), [GitHub Actions](https://github.com/features/actions) (the builds), [pytest](https://pytest.org/) and [HTTPX](https://www.python-httpx.org/) (the tests).
+[PyInstaller](https://pyinstaller.org/) (freezes the program), [WiX Toolset](https://wixtoolset.org/) (the Windows installer), [.NET](https://dotnet.microsoft.com/) (builds the WiX installer, and the WinSW service host comes from NuGet), [Docker](https://www.docker.com/), [GitHub Actions](https://github.com/features/actions) (the builds), [pytest](https://pytest.org/) and [HTTPX](https://www.python-httpx.org/) (the tests).
 
 ### The people and the input
 
