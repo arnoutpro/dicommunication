@@ -293,7 +293,7 @@ def test_a_series_with_nothing_to_draw_says_so(tmp_path, monkeypatch) -> None:
     try:
         with TestClient(app) as client:
             html = client.post("/tools/c-find-advanced/view", data={"remote_id": remote.id, "study_uid": STUDY}).text
-            assert "nothing to draw" in html
+            assert "has no picture for this object" in html
             assert "data-viewer-canvas" not in html
     finally:
         server.shutdown()
@@ -532,15 +532,17 @@ def test_a_pdf_series_has_its_document_without_the_padding_byte() -> None:
         view.pdf_bytes(1)
 
 
-def test_a_document_that_is_not_a_pdf_is_not_served() -> None:
-    cda = _pdf_instance(b"<ClinicalDocument/>")
-    cda.MIMETypeOfEncapsulatedDocument = "text/xml"
-    _token, view = viewer.VIEWS.put([cda])
-    assert view.pdfs() == [] and view.other_documents() == ["text/xml"]
+def test_a_document_that_is_not_a_pdf_is_not_served_as_one() -> None:
     fake = _pdf_instance(b"not really a pdf")
     _token, view = viewer.VIEWS.put([fake])
     with pytest.raises(PreviewError):
         view.pdf_bytes(0)
+    cda = _pdf_instance(b"<ClinicalDocument>" + b"x" * 80 + b"</ClinicalDocument>")
+    cda.MIMETypeOfEncapsulatedDocument = "text/xml"
+    _token, view = viewer.VIEWS.put([cda])
+    assert view.pdfs() == []
+    with pytest.raises(PreviewError):
+        view.raw_payload(0)  # XML is read as text, not served as a file
 
 
 def test_a_pdf_series_is_shown_in_a_frame_with_the_headers_that_allow_it(tmp_path) -> None:
@@ -574,13 +576,102 @@ def _token_in_pdf(html: str) -> str:
     return re.search(r'/view/([A-Za-z0-9_-]+)/0\.pdf', html).group(1)
 
 
-def test_a_document_of_another_type_says_what_it_is(tmp_path) -> None:
-    cda = _pdf_instance(b"<ClinicalDocument/>")
+def test_a_document_of_another_type_is_read_as_text(tmp_path) -> None:
+    cda = _pdf_instance(b"<ClinicalDocument>" + b"hello " * 20 + b"</ClinicalDocument>")
     cda.MIMETypeOfEncapsulatedDocument = "text/xml"
     server, app, remote = _app_with(tmp_path, cda)
     try:
         with TestClient(app) as client:
             html = client.post("/tools/c-find-advanced/view", data={"remote_id": remote.id, "study_uid": STUDY}).text
-            assert "text/xml" in html and "<iframe" not in html
+            assert "text/xml" in html and "&lt;ClinicalDocument&gt;" in html and "<iframe" not in html
     finally:
         server.shutdown()
+
+
+# --- an object the viewer has no picture for -------------------------------------
+
+def _raw_object():
+    from pydicom.dataset import FileMetaDataset
+    from pydicom.uid import ExplicitVRLittleEndian
+
+    ds = Dataset()
+    ds.PatientName, ds.PatientID, ds.StudyDate = "DOE^JANE", "12345", "20260101"
+    ds.StudyInstanceUID, ds.SeriesInstanceUID, ds.SOPInstanceUID = STUDY, SERIES, f"{SOP}.77"
+    ds.SOPClassUID = "1.2.840.10008.5.1.4.1.1.66"  # Raw Data Storage
+    ds.Modality = "OT"
+    ds.ReferringPhysicianName = "SMITH^A"
+    ds.add_new(0x00991001, "LO", "ACME RAW")  # private creator
+    ds.add_new(0x00991010, "OB", b"<?xml version='1.0'?><ecg><lead name='I'>" + b"1 2 3 " * 30 + b"</lead></ecg>")
+    ds.add_new(0x00991011, "OB", PDF + b" " * 60)
+    ds.add_new(0x00991012, "OB", bytes(range(200)))
+    ds.add_new(0x00991013, "OB", b"\x89PNG\r\n\x1a\n" + b"\x00" * 80)
+    ds.file_meta = FileMetaDataset()
+    ds.file_meta.TransferSyntaxUID = ExplicitVRLittleEndian
+    ds.file_meta.MediaStorageSOPClassUID = ds.SOPClassUID
+    ds.file_meta.MediaStorageSOPInstanceUID = ds.SOPInstanceUID
+    return ds
+
+
+def test_what_is_inside_a_raw_object_is_sniffed() -> None:
+    from app import raw_inspect
+
+    ds = _raw_object()
+    kinds = [blob["kind"] for blob in raw_inspect.payloads(ds)]
+    assert kinds == ["pdf", "png", "xml", "binary"]  # a document first
+    assert raw_inspect.sniff(b"plain words " * 10) == "text"
+    assert raw_inspect.sniff(b"PK\x03\x04" + b"0" * 70) == "zip"
+    rows, cut = raw_inspect.inventory(ds)
+    assert not cut
+    by_name = {row["name"]: row for row in rows}
+    assert by_name["Patient's Name"]["value"] == "(not shown: identifies a person)"
+    assert by_name["Referring Physician's Name"]["value"].startswith("(not shown")
+    assert by_name["Modality"]["value"] == "OT"
+    assert "DOE" not in repr(rows)
+
+
+def test_a_raw_object_shows_what_it_holds_and_serves_only_what_a_browser_can_show(tmp_path) -> None:
+    server, app, remote = _app_with(tmp_path, _raw_object())
+    try:
+        with TestClient(app) as client:
+            html = client.post("/tools/c-find-advanced/view", data={"remote_id": remote.id, "study_uid": STUDY}).text
+            assert "This Raw Data Storage object holds a PDF." in html
+            assert "&lt;ecg&gt;" in html  # the XML, as text
+            assert "<iframe" in html and "viewer-blob-image" in html
+            assert "Binary data the quick viewer cannot show" in html
+            assert "DOE" not in html.split("Attributes (")[1]  # not in the attribute list
+            token = _token_in_blob(html)
+            assert "holds a PDF" in html
+            pdf = client.get(f"/tools/c-find-advanced/view/{token}/blob/1")
+            assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF") and pdf.headers["x-frame-options"] == "SAMEORIGIN"
+            png = client.get(f"/tools/c-find-advanced/view/{token}/blob/3")
+            assert png.status_code == 200 and png.headers["content-type"] == "image/png"
+            assert "x-frame-options" in png.headers and png.headers["x-frame-options"] == "DENY"  # only a PDF may be framed
+            for number in (0, 2, 9):  # xml, binary, missing
+                assert client.get(f"/tools/c-find-advanced/view/{token}/blob/{number}").status_code == 422
+    finally:
+        server.shutdown()
+
+
+def _token_in_blob(html: str) -> str:
+    import re
+
+    return re.search(r"/view/([A-Za-z0-9_-]+)/blob/1", html).group(1)
+
+
+def test_a_pdf_with_no_mime_type_or_stored_as_base64_is_still_found() -> None:
+    import base64
+
+    from app import raw_inspect
+
+    nameless = _pdf_instance()
+    del nameless.MIMETypeOfEncapsulatedDocument
+    _token, view = viewer.VIEWS.put([nameless])
+    assert view.pdfs() == [0] and view.pdf_bytes(0).startswith(b"%PDF")
+
+    raw = _raw_object()
+    for tag in (0x00991010, 0x00991011, 0x00991012, 0x00991013):
+        del raw[tag]
+    raw.add_new(0x00991020, "UT", base64.b64encode(PDF + b" " * 60).decode())
+    blobs = raw_inspect.payloads(raw)
+    assert [blob["kind"] for blob in blobs] == ["pdf"]
+    assert raw_inspect.payload_bytes(raw, 0).startswith(b"%PDF")

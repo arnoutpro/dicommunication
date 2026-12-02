@@ -20,11 +20,19 @@ from app.tools.cleaner import browse_study_series, retrieve_series, storage_gate
 from app.tools.dicom_preview import PreviewError
 from app.mwl_scp import STORAGE_INBOX
 from app.sr import MAX_SR_ITEMS, is_structured_report, parse_sr
-from app.viewer import MAX_VIEW_INSTANCES, sort_instances, RETRIEVE_LOCK, VIEWS, first_image_series, retrieve_details
+from app.raw_inspect import inventory, payload_bytes, payload_text, payloads
+from app.viewer import MAX_VIEW_INSTANCES, _uid_name, sort_instances, RETRIEVE_LOCK, VIEWS, first_image_series, retrieve_details
 
 router = APIRouter()
 
 NO_STORE = {"Cache-Control": "no-store"}
+# The page frames a PDF response, so the app's blanket "never framed" headers are relaxed for it alone, to this
+# origin. No script or plugin rules here: the browser's PDF viewer needs to run.
+PDF_FRAME_HEADERS = {
+    "X-Frame-Options": "SAMEORIGIN",
+    "Content-Security-Policy": "frame-ancestors 'self'",
+    "Content-Disposition": 'inline; filename="document.pdf"',
+}
 MAX_REPORTS = 20
 
 
@@ -87,13 +95,22 @@ def _load_stage(
         ctx.update(token=token, documents=len(view.pdfs()))
         return ctx
     if not view.pages:
-        VIEWS.release([token])
-        other = view.other_documents()
-        modality = row.get("Modality") or "this kind of"
-        ctx["error"] = (
-            f"This series holds a document of type {', '.join(other)}, which the quick viewer cannot show (it shows PDFs)."
-            if other
-            else f"This series has nothing to draw ({modality} series: no pixel data, waveform or PDF)."
+        # Nothing the viewer draws: say what the object is and what it holds instead of giving up.
+        first = view.first_dataset()
+        rows, cut = inventory(first)
+        blobs = payloads(first)
+        for blob in blobs:
+            if blob["kind"] in ("xml", "text"):
+                blob["text"], blob["text_cut"] = payload_text(payload_bytes(first, blob["number"]) or b"")
+        ctx.update(
+            token=token,
+            raw={
+                "sop_class": _uid_name(str(getattr(first, "SOPClassUID", ""))),
+                "objects": len(view.datasets),
+                "payloads": blobs,
+                "elements": rows,
+                "elements_cut": cut,
+            },
         )
         return ctx
     ctx.update(token=token, pages=len(view.pages), truncated=view.truncated, waveform=view.is_waveform())
@@ -199,15 +216,21 @@ async def viewer_pdf(token: str, number: int) -> Response:
         data = view.pdf_bytes(number)
     except PreviewError as exc:
         return Response(str(exc), status_code=422, media_type="text/plain", headers=NO_STORE)
-    headers = {
-        **NO_STORE,
-        # The page frames this response, so the app's blanket "never framed" headers are relaxed for it alone,
-        # to this origin. No script or plugin rules here: the browser's PDF viewer needs to run.
-        "X-Frame-Options": "SAMEORIGIN",
-        "Content-Security-Policy": "frame-ancestors 'self'",
-        "Content-Disposition": 'inline; filename="document.pdf"',
-    }
-    return Response(data, media_type="application/pdf", headers=headers)
+    return Response(data, media_type="application/pdf", headers={**NO_STORE, **PDF_FRAME_HEADERS})
+
+
+@router.get("/tools/c-find-advanced/view/{token}/blob/{number}")
+async def viewer_blob(token: str, number: int) -> Response:
+    """A PDF, PNG or JPEG found inside an object (Raw Data and the like), for the page to show."""
+    view = VIEWS.get(token)
+    if view is None:
+        return Response("This is no longer held. Open the viewer again.", status_code=410, media_type="text/plain", headers=NO_STORE)
+    try:
+        data, mime = view.raw_payload(number)
+    except PreviewError as exc:
+        return Response(str(exc), status_code=422, media_type="text/plain", headers=NO_STORE)
+    headers = dict(NO_STORE) if mime != "application/pdf" else dict(NO_STORE, **PDF_FRAME_HEADERS)
+    return Response(data, media_type=mime, headers=headers)
 
 
 @router.post("/tools/c-find-advanced/view/release")
