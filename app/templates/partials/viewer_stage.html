@@ -1,0 +1,35 @@
+{# One series in the viewer. `stage` is built by routes/viewer.py. #}
+{% if stage.error %}
+<p class="viewer-note fail">{{ stage.error }}</p>
+{% else %}
+{% set s = stage.series %}
+<input type="hidden" name="previous" value="{{ stage.token }}" data-viewer-token>
+<div class="viewer-head">
+  <div class="viewer-title">
+    <strong>Series {{ s.SeriesNumber or "–" }} · {{ s.Modality }}{% if s.SeriesDescription %} · {{ s.SeriesDescription }}{% endif %}</strong>
+    <span class="muted">{{ [stage.study_date, stage.study_description] | select | join(" · ") }}</span>
+  </div>
+  <label class="viewer-stretch"><input type="checkbox" data-viewer-stretch> Stretch contrast</label>
+  <button class="button compact" type="button" data-viewer-patient-toggle aria-expanded="false">Show patient details</button>
+</div>
+<p class="viewer-patient" data-viewer-patient hidden>
+  <span><span class="muted">Name</span> {{ stage.patient_name or "—" }}</span>
+  <span><span class="muted">Patient ID</span> {{ stage.patient_id or "—" }}</span>
+  <span><span class="muted">Accession</span> {{ stage.accession or "—" }}</span>
+</p>
+{% if stage.render_error %}
+<p class="viewer-note fail">{{ stage.render_error }}</p>
+{% else %}
+<div class="viewer-canvas" data-viewer-canvas
+     data-viewer-src="{{ href('/tools/c-find-advanced/view/' ~ stage.token ~ '/') }}"
+     data-viewer-count="{{ stage.pages }}" tabindex="0">
+  <img alt="Image of the series" data-viewer-img>
+  <p class="viewer-note fail" data-viewer-error hidden>This image can't be shown.</p>
+</div>
+<div class="viewer-controls">
+  <input type="range" min="1" max="{{ stage.pages }}" value="1" data-viewer-slider aria-label="Image number">
+  <span class="viewer-pos" data-viewer-pos>1 / {{ stage.pages }}</span>
+</div>
+{% endif %}
+<p class="hint">A quick look, not for diagnosis: images are scaled down and held in memory only for a few minutes. Scroll, use the arrow keys or drag the slider. Burned-in patient text in an image can't be hidden.{% if stage.truncated %} Only the first {{ stage.pages }} of a longer series are loaded.{% endif %}</p>
+{% endif %}

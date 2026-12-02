@@ -174,7 +174,7 @@ Earlier highlights, each with its details in the changelog:
 
 ## What this is (and is not)
 
-This is a **trusted-network admin workstation**. Use it on the PACS VLAN, a lab, or a jumphost that can reach DICOM ports. It is not a PACS, not a viewer, and not a replacement for vendor modality simulators.
+This is a **trusted-network admin workstation**. Use it on the PACS VLAN, a lab, or a jumphost that can reach DICOM ports. It is not a PACS, not a diagnostic viewer (the quick look in Dicomtag Analytics is only for checking what a study holds), and not a replacement for vendor modality simulators.
 
 It **does**:
 
@@ -519,6 +519,8 @@ Study Root Query/Retrieve FIND at **Study**, **Series**, or **Image** level. The
 - **Wildcards.** Text values take `*` (any characters) and `?` (one character), for example `*123*` finds every Patient ID that contains 123. A `%` works as `*`, as in Vue's own search boxes (`%123%`); it is sent to the PACS as `*123*`. Dates, times and UIDs are not wildcarded.
 
 Hierarchical FIND (no relational queries): Series keys unlock after **Study Instance UID** is present; Image keys unlock after **Study Instance UID** and **Series Instance UID**. MR-only keys such as Repetition Time stay locked unless Modality is `MR` or empty. Vue's DCS does not list the Tamar private tags. **Tamar Assign To Doctor** is a confirmed matching key on Vue 12.2.8 (used with Modalities in Study); other Vue tags may still come back empty. Grid Token sequences are not sent. Results are a column-aligned table. **Copy table** is tab-separated for Excel; **Download CSV** and **Download JSON** export the same rows, and an export dialog lets you tick which columns go in. Click a result row to copy parent UIDs into the next level.
+
+**Quick view.** Study and Series results have a **View** column. **View** opens a window with the study's series on the left and the images of one series on the right (the first image series is loaded). Scroll, use the arrow keys or drag the slider to go through the images; **Stretch contrast** spreads the whole value range when the image's own window is too dark or too bright. Patient name, ID and accession are hidden until you press **Show patient details**; burned-in text in an image cannot be hidden. It is a quick look, not a diagnostic viewer: no measurements, annotations or zoom, images are scaled to at most 768 px, and a series of more than 600 images is not opened. The images come from a C-MOVE to this computer (the same requirements as retrieving SR reports: *Accept C-STORE* on, and the PACS must know this AE as a move destination). They are held in memory only, for at most 10 minutes or until the window closes, and are never written to disk or logged. Not for the *viewer* account role (it only sees the status dashboard). Image level results have no View column.
 
 **Saved queries.** After a Study, Series or Image query returns, **Save this query** under the results keeps it by name: remote node, Present as identity, level, checked columns, filter values and report-text options. The product's sidebar lists saved queries under **New query**; opening one fills the form in, and it runs only when you press **Run query**. Saving under an existing name replaces that query. They are kept in `saved_queries.json`. A Dicom Router rule can start from a Study-level saved query.
 

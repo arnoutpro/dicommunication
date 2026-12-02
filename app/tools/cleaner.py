@@ -211,6 +211,20 @@ def browse_study_images(local: LocalAE, remote: RemoteNode, study_uid: str):
     return _browse(local, remote, [study_uid], "IMAGE")
 
 
+def browse_study_series(local: LocalAE, remote: RemoteNode, study_uid: str):
+    """List the series of one study, for the quick viewer."""
+    return _browse(local, remote, [study_uid], "SERIES")
+
+
+def retrieve_series(
+    local: LocalAE, remote: RemoteNode, study_uid: str, series_uid: str, dest_ae: str
+) -> tuple[list[Dataset], str | None]:
+    """Retrieve every instance of one series, for the quick viewer."""
+    entity = {"study_uid": study_uid, "series_uid": series_uid}
+    datasets, error, _contexts = _retrieve_many(local, remote, [entity], dest_ae)
+    return datasets, error
+
+
 def retrieve_preview_instance(
     local: LocalAE, remote: RemoteNode, study_uid: str, series_uid: str, sop_uid: str, dest_ae: str
 ) -> tuple[Dataset | None, str | None]:

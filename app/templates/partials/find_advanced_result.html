@@ -24,6 +24,7 @@
   {% set columns = find_columns if find_columns is defined and find_columns else (result.records[0].keys() | list) %}
   {% set labels = find_labels if find_labels is defined else {} %}
   {% set kind = find_kind if find_kind is defined else "table" %}
+  {% set can_view = kind in ("table", "series_list", "series_list_combined") and result.records[0].get("StudyInstanceUID") and not result.records[0].get("SOPInstanceUID") %}
   <div class="find-actionbar">
     <div class="find-actionbar-main">
       {% if kind in ("sr_series", "sr_content", "series_list") %}
@@ -50,6 +51,15 @@
       </button>
     </div>
   </div>
+  {% if can_view %}
+  <dialog class="find-diag find-viewer" data-find-viewer-dialog data-viewer-url="{{ href('/tools/c-find-advanced/view') }}" data-viewer-release-url="{{ href('/tools/c-find-advanced/view/release') }}">
+    <header class="find-diag-head">
+      <h2>Quick view</h2>
+      <form method="dialog"><button class="button compact" type="submit">Close</button></form>
+    </header>
+    <div class="find-viewer-body" data-find-viewer-body></div>
+  </dialog>
+  {% endif %}
   <dialog class="find-diag find-export" data-find-export-dialog>
     <header class="find-diag-head">
       <h2>Export</h2>
@@ -102,6 +112,7 @@
           {% for key in columns %}
           <th title="{{ key }}">{{ labels.get(key, key.replace("_", " ")) }}</th>
           {% endfor %}
+          {% if can_view %}<th title="Quick look at the images">View</th>{% endif %}
         </tr>
       </thead>
       <tbody>
@@ -110,6 +121,9 @@
           {% for key in columns %}
           <td data-key="{{ key }}">{{ row.get(key, "") }}</td>
           {% endfor %}
+          {% if can_view %}
+          <td>{% if row.get("StudyInstanceUID") %}<button class="button compact" type="button" data-viewer-open data-study-uid="{{ row.get('StudyInstanceUID') }}" data-series-uid="{{ row.get('SeriesInstanceUID', '') }}">View</button>{% endif %}</td>
+          {% endif %}
         </tr>
         {% endfor %}
       </tbody>
