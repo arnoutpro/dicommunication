@@ -1,0 +1,304 @@
+"""The quick viewer opened from Dicomtag Analytics (app/viewer.py, app/routes/viewer.py)."""
+
+from __future__ import annotations
+
+import time
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+from app import viewer
+from app.main import create_app
+from app.models import LocalAE, RemoteNode
+from app.store import ConfigStore
+from app.tools.dicom_preview import PreviewError, render_preview_png
+from test_cleaner import _free_port, _make_instance, _start_browsable_scp
+
+STUDY = "1.2.826.0.1.3680043.8.498.71"
+SERIES = "1.2.826.0.1.3680043.8.498.72"
+SOP = "1.2.826.0.1.3680043.8.498.73"
+PNG = b"\x89PNG\r\n\x1a\n"
+
+
+@pytest.fixture(autouse=True)
+def _empty_store():
+    viewer.VIEWS.clear()
+    yield
+    viewer.VIEWS.clear()
+
+
+def _inst(number: int, **kwargs):
+    ds = _make_instance(STUDY, SERIES, f"{SOP}.{number}", **kwargs)
+    ds.InstanceNumber = str(number)
+    return ds
+
+
+# --- the held series ----------------------------------------------------------
+
+
+def test_instances_are_ordered_by_instance_number_not_arrival() -> None:
+    ordered = viewer.sort_instances([_inst(10), _inst(2), _inst(1)])
+    assert [str(ds.InstanceNumber) for ds in ordered] == ["1", "2", "10"]
+
+
+def test_a_multi_frame_image_counts_one_page_per_frame() -> None:
+    _token, view = viewer.VIEWS.put([_inst(1, frames=3), _inst(2)])
+    assert view.pages == [(0, 0), (0, 1), (0, 2), (1, 0)]
+    assert view.render(2).startswith(PNG)
+
+
+def test_a_dataset_without_pixels_is_not_a_page() -> None:
+    plain = _inst(1)
+    del plain.PixelData
+    _token, view = viewer.VIEWS.put([plain, _inst(2)])
+    assert len(view.pages) == 1
+
+
+def test_asking_for_a_missing_image_is_an_error_not_a_crash() -> None:
+    _token, view = viewer.VIEWS.put([_inst(1)])
+    with pytest.raises(PreviewError):
+        view.render(5)
+
+
+def test_a_long_series_is_cut_at_the_limit(monkeypatch) -> None:
+    monkeypatch.setattr(viewer, "MAX_VIEW_INSTANCES", 3)
+    _token, view = viewer.VIEWS.put([_inst(n) for n in range(1, 6)])
+    assert view.truncated and len(view.datasets) == 3
+    assert [str(ds.InstanceNumber) for ds in view.datasets] == ["1", "2", "3"]
+
+
+def test_only_the_newest_few_series_are_kept(monkeypatch) -> None:
+    monkeypatch.setattr(viewer, "MAX_VIEWS", 2)
+    tokens = [viewer.VIEWS.put([_inst(1)])[0] for _ in range(3)]
+    assert viewer.VIEWS.get(tokens[0]) is None
+    assert viewer.VIEWS.get(tokens[1]) is not None and viewer.VIEWS.get(tokens[2]) is not None
+
+
+def test_a_series_is_dropped_after_the_time_limit(monkeypatch) -> None:
+    token, _view = viewer.VIEWS.put([_inst(1)])
+    monkeypatch.setattr(viewer, "VIEW_TTL_SECONDS", -1)
+    assert viewer.VIEWS.get(token) is None
+
+
+def test_release_drops_a_series_at_once() -> None:
+    token, _view = viewer.VIEWS.put([_inst(1)])
+    viewer.VIEWS.release([token, "not-a-token", ""])
+    assert viewer.VIEWS.get(token) is None
+
+
+def test_documents_are_not_picked_as_the_first_image_series() -> None:
+    rows = [{"Modality": "SR", "SeriesInstanceUID": "a"}, {"Modality": "CT", "SeriesInstanceUID": "b"}]
+    assert viewer.first_image_series(rows)["SeriesInstanceUID"] == "b"
+    assert viewer.first_image_series([rows[0]])["SeriesInstanceUID"] == "a"
+    assert viewer.first_image_series([]) is None
+
+
+# --- the picture --------------------------------------------------------------
+
+
+def test_each_frame_of_a_multi_frame_image_is_its_own_picture() -> None:
+    ds = _inst(1, rows=4, cols=4, frames=2)
+    ramp = np.arange(16, dtype=np.uint8) * 10
+    ds.PixelData = np.concatenate([ramp, ramp[::-1]]).tobytes()  # frame 2 runs the other way
+    first = render_preview_png(ds, 0)[0]
+    second = render_preview_png(ds, 1)[0]
+    assert first != second
+    with pytest.raises(PreviewError):
+        render_preview_png(ds, 2)
+
+
+def _gradient(photometric: str):
+    ds = _inst(1, rows=2, cols=2)
+    ds.PhotometricInterpretation = photometric
+    ds.PixelData = np.array([0, 50, 100, 200], np.uint8).tobytes()
+    return ds
+
+
+def _pixels(png: bytes) -> list[int]:
+    import struct
+    import zlib
+
+    pos, idat = 8, b""
+    while pos < len(png):
+        length, tag = struct.unpack(">I4s", png[pos : pos + 8])
+        if tag == b"IDAT":
+            idat += png[pos + 8 : pos + 8 + length]
+        pos += 12 + length
+    raw = zlib.decompress(idat)
+    return [raw[1], raw[2], raw[4], raw[5]]  # 2 rows of (filter byte, 2 pixels)
+
+
+def test_a_monochrome1_image_is_shown_inverted() -> None:
+    normal = _pixels(render_preview_png(_gradient("MONOCHROME2"))[0])
+    inverted = _pixels(render_preview_png(_gradient("MONOCHROME1"))[0])
+    assert inverted == [255 - value for value in normal]
+
+
+def test_stretch_spreads_the_whole_value_range() -> None:
+    ds = _gradient("MONOCHROME2")
+    ds.WindowCenter, ds.WindowWidth = 100, 20  # a narrow window crushes most values
+    windowed = _pixels(render_preview_png(ds)[0])
+    stretched = _pixels(render_preview_png(ds, stretch=True)[0])
+    assert stretched == [0, 63, 127, 255]
+    assert windowed != stretched
+
+
+def test_a_ct_window_is_read_after_the_rescale() -> None:
+    ds = _gradient("MONOCHROME2")
+    ds.RescaleIntercept, ds.RescaleSlope = -100, 1  # stored 0..200 is -100..100
+    ds.WindowCenter, ds.WindowWidth = 0, 200
+    pixels = _pixels(render_preview_png(ds)[0])
+    assert pixels == sorted(pixels) and pixels[0] == 0 and pixels[-1] > 190
+
+
+# --- the pages ----------------------------------------------------------------
+
+
+def _token_in(html: str) -> str:
+    import re
+
+    return re.search(r'data-viewer-src="[^"]*/view/([A-Za-z0-9_-]+)/"', html).group(1)
+
+
+def _app(tmp_path, *, storage: bool = True):
+    find_port, local_port = _free_port(), _free_port()
+    instance = _make_instance(STUDY, SERIES, SOP, rows=8, cols=6)
+    server, _received = _start_browsable_scp(find_port, local_port, STUDY, instance)
+    store = ConfigStore(tmp_path / "config")
+    store.save_local(LocalAE(ae_title="DICOMM", host="127.0.0.1", port=local_port, storage_scp_enabled=storage))
+    remote = RemoteNode(name="pacs", ae_title="QR_SCP", host="127.0.0.1", port=find_port)
+    store.add_remote(remote)
+    return server, create_app(store), remote
+
+
+def test_the_result_table_has_a_view_button_for_studies_and_series_only(tmp_path) -> None:
+    server, app, remote = _app(tmp_path)
+    try:
+        with TestClient(app) as client:
+            queries = {
+                "STUDY": {"include": ["StudyInstanceUID"], "key_StudyDate": "20260101"},
+                "SERIES": {"include": ["StudyInstanceUID", "SeriesInstanceUID"], "key_StudyInstanceUID": STUDY},
+                "IMAGE": {
+                    "include": ["StudyInstanceUID", "SeriesInstanceUID", "SOPInstanceUID"],
+                    "key_StudyInstanceUID": STUDY,
+                    "key_SeriesInstanceUID": SERIES,
+                },
+            }
+            for level, expected in (("STUDY", True), ("SERIES", True), ("IMAGE", False)):
+                data = {"remote_id": remote.id, "level": level, **queries[level]}
+                page = client.post("/tools/c-find-advanced/run", data=data, headers={"HX-Request": "true"})
+                assert page.status_code == 200, page.text[:300]
+                assert ("data-viewer-open data-study-uid" in page.text) is expected, level
+                assert ("data-find-viewer-dialog" in page.text) is expected, level
+    finally:
+        server.shutdown()
+
+
+def test_open_the_viewer_then_see_the_images(tmp_path) -> None:
+    server, app, remote = _app(tmp_path)
+    try:
+        with TestClient(app) as client:
+            opened = client.post("/tools/c-find-advanced/view", data={"remote_id": remote.id, "study_uid": STUDY})
+            assert opened.status_code == 200
+            html = opened.text
+            assert "Test series" in html  # the series list
+            assert "is-current" in html
+            assert 'data-viewer-count="1"' in html
+            # Patient details are there, but hidden until asked for.
+            assert "data-viewer-patient hidden" in html
+            assert "DOE^JANE" in html and "12345" in html
+            assert "Show patient details" in html
+            token = _token_in(html)
+            image = client.get(f"/tools/c-find-advanced/view/{token}/0.png")
+            assert image.status_code == 200 and image.content.startswith(PNG)
+            assert image.headers["cache-control"] == "no-store"
+            assert client.get(f"/tools/c-find-advanced/view/{token}/0.png?stretch=1").content.startswith(PNG)
+            assert client.get(f"/tools/c-find-advanced/view/{token}/9.png").status_code == 422
+
+            client.post("/tools/c-find-advanced/view/release", data={"token": token})
+            assert client.get(f"/tools/c-find-advanced/view/{token}/0.png").status_code == 410
+    finally:
+        server.shutdown()
+
+
+def test_opening_a_series_row_loads_that_series_and_a_study_lists_the_others(tmp_path) -> None:
+    server, app, remote = _app(tmp_path)
+    try:
+        with TestClient(app) as client:
+            data = {"remote_id": remote.id, "study_uid": STUDY, "series_uid": SERIES}
+            html = client.post("/tools/c-find-advanced/view", data=data).text
+            assert SERIES in html and "data-viewer-stage" in html
+            stage = client.post("/tools/c-find-advanced/view/series", data=data)
+            assert stage.status_code == 200
+            assert "data-viewer-canvas" in stage.text and "<aside" not in stage.text
+            assert "Show patient details" in stage.text
+    finally:
+        server.shutdown()
+
+
+def test_loading_another_series_lets_go_of_the_previous_one(tmp_path) -> None:
+    server, app, remote = _app(tmp_path)
+    try:
+        with TestClient(app) as client:
+            data = {"remote_id": remote.id, "study_uid": STUDY, "series_uid": SERIES}
+            html = client.post("/tools/c-find-advanced/view", data=data).text
+            old = _token_in(html)
+            client.post("/tools/c-find-advanced/view/series", data={**data, "previous": old})
+            assert client.get(f"/tools/c-find-advanced/view/{old}/0.png").status_code == 410
+    finally:
+        server.shutdown()
+
+
+def test_a_series_that_is_too_big_is_not_retrieved(tmp_path, monkeypatch) -> None:
+    server, app, remote = _app(tmp_path)
+    monkeypatch.setattr("app.routes.viewer.MAX_VIEW_INSTANCES", 0)
+    try:
+        with TestClient(app) as client:
+            html = client.post("/tools/c-find-advanced/view", data={"remote_id": remote.id, "study_uid": STUDY}).text
+            assert "loads at most 0" in html
+            assert "data-viewer-canvas" not in html
+    finally:
+        server.shutdown()
+
+
+def test_the_viewer_says_so_when_this_computer_cannot_receive_images(tmp_path) -> None:
+    server, app, remote = _app(tmp_path, storage=False)
+    try:
+        with TestClient(app) as client:
+            html = client.post("/tools/c-find-advanced/view", data={"remote_id": remote.id, "study_uid": STUDY}).text
+            assert "Accept C-STORE" in html
+            assert "data-viewer-canvas" not in html
+    finally:
+        server.shutdown()
+
+
+def test_the_viewer_needs_a_study_and_a_known_remote(tmp_path) -> None:
+    server, app, remote = _app(tmp_path)
+    try:
+        with TestClient(app) as client:
+            assert "no Study Instance UID" in client.post("/tools/c-find-advanced/view", data={"remote_id": remote.id}).text
+            assert "Select a remote" in client.post("/tools/c-find-advanced/view", data={"study_uid": STUDY}).text
+    finally:
+        server.shutdown()
+
+
+def test_a_series_with_nothing_to_draw_says_so(tmp_path, monkeypatch) -> None:
+    server, app, remote = _app(tmp_path)
+    monkeypatch.setattr(
+        "app.routes.viewer.retrieve_series",
+        lambda *args, **kwargs: ([_without_pixels()], None),
+    )
+    try:
+        with TestClient(app) as client:
+            html = client.post("/tools/c-find-advanced/view", data={"remote_id": remote.id, "study_uid": STUDY}).text
+            assert "no images to show" in html
+            assert "data-viewer-canvas" not in html
+    finally:
+        server.shutdown()
+
+
+def _without_pixels():
+    ds = _inst(1)
+    del ds.PixelData
+    return ds

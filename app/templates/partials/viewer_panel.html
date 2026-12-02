@@ -1,0 +1,32 @@
+{# The quick viewer's body: the series of one study on the left, the stage on the right. #}
+{% if error %}
+<p class="viewer-note fail">{{ error }}</p>
+{% else %}
+<div class="viewer" data-viewer>
+  <aside class="viewer-series" aria-label="Series">
+    <h3 class="result-subhead">Series</h3>
+    <ul>
+      {% for s in series_list %}
+      <li>
+        <button type="button"
+                class="viewer-series-item{% if s.SeriesInstanceUID == current_uid %} is-current{% endif %}"
+                data-viewer-series
+                hx-post="{{ href('/tools/c-find-advanced/view/series') }}"
+                hx-target="[data-viewer-stage]"
+                hx-swap="innerHTML"
+                hx-include="[data-viewer-token]"
+                hx-vals='{{ {"remote_id": remote_id, "identity_id": identity_id, "study_uid": study_uid, "series_uid": s.SeriesInstanceUID} | tojson }}'>
+          <strong>{{ s.SeriesNumber or "–" }}</strong>
+          <span class="viewer-series-mod">{{ s.Modality }}</span>
+          <span class="viewer-series-desc">{{ s.SeriesDescription or "(no description)" }}</span>
+          <span class="muted">{{ s.NumberOfSeriesRelatedInstances or "?" }} img</span>
+        </button>
+      </li>
+      {% endfor %}
+    </ul>
+  </aside>
+  <div class="viewer-stage" data-viewer-stage aria-live="polite">
+    {% include "partials/viewer_stage.html" %}
+  </div>
+</div>
+{% endif %}

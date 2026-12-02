@@ -2884,7 +2884,10 @@ document.addEventListener("click", (event) => {
   const patientSummary = event.target.closest("[data-find-patient-summary]");
   const row = event.target.closest("[data-find-row]");
   const result = event.target.closest("[data-find-result]");
-  if (copy && result) {
+  const view = event.target.closest("[data-viewer-open]");
+  if (view && result) {
+    openFindViewer(view, result);
+  } else if (copy && result) {
     copyFindTable(result);
   } else if (csv && result) {
     downloadFindCsv(result);
@@ -3061,3 +3064,158 @@ document.body.addEventListener("htmx:responseError", (event) => {
       '<article class="result fail"><header><span class="badge fail">Fail</span><div><strong>Request failed</strong><p>The tool could not be started. Check the application logs.</p></div></header></article>';
   }
 });
+
+
+// Quick viewer (Dicomtag Analytics "View" column): a few images of one series, scrolled through in a dialog.
+function openFindViewer(button, result) {
+  const form = findAdvancedForm();
+  const dialog = result.querySelector("[data-find-viewer-dialog]");
+  const body = dialog ? dialog.querySelector("[data-find-viewer-body]") : null;
+  if (!form || !body || typeof htmx === "undefined") {
+    return;
+  }
+  const field = (name) => {
+    const input = form.querySelector(`[name="${name}"]`);
+    return input ? input.value : "";
+  };
+  body.innerHTML = '<p class="hint viewer-note">Fetching the series list and the first images…</p>';
+  if (!dialog.open) {
+    dialog.showModal();
+  }
+  htmx.ajax("POST", dialog.getAttribute("data-viewer-url"), {
+    target: body,
+    swap: "innerHTML",
+    values: {
+      remote_id: field("remote_id"),
+      identity_id: field("identity_id"),
+      study_uid: button.getAttribute("data-study-uid") || "",
+      series_uid: button.getAttribute("data-series-uid") || "",
+    },
+  });
+}
+
+function viewerCanvas(node) {
+  const stage = node instanceof Element ? node.closest("[data-viewer-stage]") : null;
+  return stage ? stage.querySelector("[data-viewer-canvas]") : null;
+}
+
+function viewerShow(canvas, page) {
+  const count = Number(canvas.getAttribute("data-viewer-count")) || 1;
+  const next = Math.min(Math.max(page, 0), count - 1);
+  const stage = canvas.closest("[data-viewer-stage]");
+  const stretch = stage.querySelector("[data-viewer-stretch]")?.checked ? 1 : 0;
+  const base = canvas.getAttribute("data-viewer-src");
+  const img = canvas.querySelector("[data-viewer-img]");
+  const error = canvas.querySelector("[data-viewer-error]");
+  canvas.dataset.page = String(next);
+  error.hidden = true;
+  img.hidden = false;
+  img.src = `${base}${next}.png?stretch=${stretch}`;
+  stage.querySelector("[data-viewer-slider]").value = String(next + 1);
+  stage.querySelector("[data-viewer-pos]").textContent = `${next + 1} / ${count}`;
+  [next + 1, next + 2].forEach((ahead) => {
+    if (ahead < count) {
+      new Image().src = `${base}${ahead}.png?stretch=${stretch}`;
+    }
+  });
+}
+
+function viewerStep(canvas, delta) {
+  viewerShow(canvas, (Number(canvas.dataset.page) || 0) + delta);
+}
+
+document.body.addEventListener("htmx:afterSwap", (event) => {
+  const target = event.detail && event.detail.target;
+  const canvas = target instanceof Element ? target.querySelector("[data-viewer-canvas]") : null;
+  if (canvas && !canvas.dataset.ready) {
+    canvas.dataset.ready = "1";
+    canvas.querySelector("[data-viewer-img]").addEventListener("error", () => {
+      canvas.querySelector("[data-viewer-img]").hidden = true;
+      canvas.querySelector("[data-viewer-error]").hidden = false;
+    });
+    viewerShow(canvas, 0);
+    canvas.focus({ preventScroll: true });
+  }
+});
+
+document.addEventListener("click", (event) => {
+  const series = event.target.closest("[data-viewer-series]");
+  if (series) {
+    series.closest("ul")?.querySelectorAll(".is-current").forEach((item) => item.classList.remove("is-current"));
+    series.classList.add("is-current");
+    return;
+  }
+  const toggle = event.target.closest("[data-viewer-patient-toggle]");
+  if (toggle) {
+    const patient = toggle.closest("[data-viewer-stage]").querySelector("[data-viewer-patient]");
+    patient.hidden = !patient.hidden;
+    toggle.setAttribute("aria-expanded", patient.hidden ? "false" : "true");
+    toggle.textContent = patient.hidden ? "Show patient details" : "Hide patient details";
+  }
+});
+
+document.addEventListener("input", (event) => {
+  const slider = event.target.closest("[data-viewer-slider]");
+  const canvas = slider ? viewerCanvas(slider) : null;
+  if (canvas) {
+    viewerShow(canvas, Number(slider.value) - 1);
+  }
+});
+
+document.addEventListener("change", (event) => {
+  const stretch = event.target.closest("[data-viewer-stretch]");
+  const canvas = stretch ? viewerCanvas(stretch) : null;
+  if (canvas) {
+    viewerShow(canvas, Number(canvas.dataset.page) || 0);
+  }
+});
+
+document.addEventListener(
+  "wheel",
+  (event) => {
+    const canvas = event.target instanceof Element ? event.target.closest("[data-viewer-canvas]") : null;
+    if (canvas) {
+      event.preventDefault();
+      viewerStep(canvas, event.deltaY > 0 ? 1 : -1);
+    }
+  },
+  { passive: false },
+);
+
+document.addEventListener("keydown", (event) => {
+  const dialog = document.querySelector("[data-find-viewer-dialog][open]");
+  const canvas = dialog ? dialog.querySelector("[data-viewer-canvas]") : null;
+  if (!canvas || (event.target instanceof Element && event.target.closest("input[type=text], textarea, select"))) {
+    return;
+  }
+  const keys = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1, PageUp: -10, PageDown: 10 };
+  if (event.key in keys) {
+    event.preventDefault();
+    viewerStep(canvas, keys[event.key]);
+  } else if (event.key === "Home" || event.key === "End") {
+    event.preventDefault();
+    viewerShow(canvas, event.key === "Home" ? 0 : Number(canvas.getAttribute("data-viewer-count")));
+  }
+});
+
+// Closing the viewer drops what it held right away instead of waiting for the few minutes to pass.
+document.addEventListener(
+  "close",
+  (event) => {
+    const dialog = event.target;
+    if (!(dialog instanceof HTMLElement) || !dialog.matches("[data-find-viewer-dialog]")) {
+      return;
+    }
+    const body = dialog.querySelector("[data-find-viewer-body]");
+    const tokens = [...dialog.querySelectorAll("[data-viewer-token]")].map((input) => input.value);
+    if (tokens.length) {
+      const data = new URLSearchParams();
+      tokens.forEach((token) => data.append("token", token));
+      fetch(dialog.getAttribute("data-viewer-release-url"), { method: "POST", body: data }).catch(() => {});
+    }
+    if (body) {
+      body.innerHTML = "";
+    }
+  },
+  true,
+);
