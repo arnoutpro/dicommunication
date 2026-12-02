@@ -423,3 +423,67 @@ def test_the_c_move_answer_explains_a_vendor_failure_code() -> None:
     )
     assert details["moves"][0]["hint"].startswith("Unable to process")
     assert details["remote"] == "pacs (QR_SCP at 10.0.0.1:104)"
+
+
+def test_the_newer_breast_and_other_dictionary_classes_are_accepted_too() -> None:
+    from app.storage_sop_classes import ALL_STORAGE_SOP_CLASSES
+
+    accepted = {str(uid) for uid in ALL_STORAGE_SOP_CLASSES}
+    assert len(accepted) == len(ALL_STORAGE_SOP_CLASSES)  # none twice
+    assert "1.2.840.10008.5.1.4.1.1.13.1.4" in accepted  # Breast Projection X-Ray, for presentation
+    assert "1.2.840.10008.5.1.4.1.1.13.1.5" in accepted  # ... for processing
+    assert "1.2.840.10008.5.1.4.1.1.30" in accepted  # Parametric Map
+    # Not C-STORE classes: a commitment service and a file-only directory.
+    assert "1.2.840.10008.1.20.1" not in accepted and "1.2.840.10008.1.3.10" not in accepted
+
+
+def _render_details(**overrides) -> str:
+    from app.routes._shared import templates
+
+    incoming = [
+        {
+            "calling_ae": "QR_SCP", "address": "10.0.0.1",
+            "accepted": [{"sop_class": "CT Image Storage", "uid": "1.2", "transfer_syntax": "Implicit VR Little Endian"}],
+            "rejected": [
+                {"sop_class": "Presentation LUT SOP Class", "uid": "1.2.840.10008.5.1.1.23", "transfer_syntax": ""},
+                {"sop_class": "1.3.46.670589.45.1", "uid": "1.3.46.670589.45.1", "transfer_syntax": ""},
+            ],
+        }
+    ]
+    ok = {"label": "series 1", "count": 1, "error": "", "status": "0x0000", "failed": 0, "warning": 0, "remaining": 0, "completed": 1}
+    bad = {"label": "series 1", "count": 0, "error": "C-MOVE status 0xC100", "status": "0xC100", "failed": 1}
+    details = viewer.retrieve_details(
+        local=LocalAE(ae_title="DICOMM", host="127.0.0.1", port=11112),
+        remote=RemoteNode(name="pacs", ae_title="QR_SCP", host="10.0.0.1", port=104),
+        dest_ae="DICOMM", series_contexts=[], move_contexts=[], incoming=incoming,
+        outcomes=[bad] if overrides.get("failed") else [ok],
+        datasets=[] if overrides.get("failed") else [_inst(1)],
+    )
+    return templates.get_template("partials/viewer_details.html").render(details=details, open_details=False)
+
+
+def test_classes_offered_but_not_needed_are_not_shown_as_errors() -> None:
+    html = _render_details()
+    assert "1.3.46.670589.45.1" in html and "Presentation LUT SOP Class" in html  # still listed
+    assert "Not needed" in html and "Refused" not in html and "row-fail" not in html.split("Associations the PACS")[1]
+    assert "arrived in full" in html and "turned away these SOP Classes" not in html
+
+
+def test_the_same_classes_are_errors_when_the_retrieve_failed() -> None:
+    html = _render_details(failed=True)
+    assert "turned away these SOP Classes" in html and "Refused" in html and "Not needed" not in html
+    assert "<code>0xC100</code>" in html and "Unable to process" in html
+
+
+def test_a_refused_class_is_an_error_only_when_the_retrieve_fell_short() -> None:
+    base = dict(
+        local=LocalAE(ae_title="DICOMM", host="127.0.0.1", port=11112),
+        remote=RemoteNode(name="pacs", ae_title="QR_SCP", host="10.0.0.1", port=104),
+        dest_ae="DICOMM", series_contexts=[], move_contexts=[],
+        incoming=[{"calling_ae": "QR_SCP", "address": "10.0.0.1", "accepted": [], "rejected": [{"sop_class": "X", "uid": "1.2"}]}],
+    )
+    ok = {"label": "series 1", "count": 1, "error": "", "status": "0x0000", "failed": 0, "warning": 0}
+    bad = {"label": "series 1", "count": 0, "error": "C-MOVE status 0xC100", "status": "0xC100", "failed": 1}
+    assert viewer.retrieve_details(**base, outcomes=[ok], datasets=[_inst(1)])["clean"] is True
+    assert viewer.retrieve_details(**base, outcomes=[bad], datasets=[])["clean"] is False
+    assert viewer.retrieve_details(**base, outcomes=[ok], datasets=[])["clean"] is False  # nothing arrived

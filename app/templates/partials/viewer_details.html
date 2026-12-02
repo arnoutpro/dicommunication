@@ -6,7 +6,9 @@
     <dt>PACS</dt><dd>{{ details.remote }}</dd>
     <dt>C-MOVE destination</dt><dd><code>{{ details.dest_ae }}</code> (the PACS must know this AE and where it listens)</dd>
   </dl>
-  {% if details.refused %}
+  {% if details.refused and details.clean %}
+  <p class="hint">What you asked for arrived in full. The PACS also offered {{ details.refused | length }} SOP Class{{ "es" if details.refused | length != 1 }} this computer does not accept (listed below). That is normal: a PACS offers every class it can send, and none of them was needed here.</p>
+  {% elif details.refused %}
   <p class="viewer-note fail">This computer turned away these SOP Classes when the PACS tried to send them: {{ details.refused | join(", ") }}.</p>
   {% endif %}
 
@@ -38,13 +40,13 @@
   {% if details.incoming %}
   <h4>Associations the PACS made to this computer</h4>
   {% for entry in details.incoming %}
-  <p class="hint">From <code>{{ entry.calling_ae or "?" }}</code> at {{ entry.address }}: {{ entry.accepted | length }} accepted, {{ entry.rejected | length }} refused.</p>
+  <p class="hint">From <code>{{ entry.calling_ae or "?" }}</code> at {{ entry.address }}: {{ entry.accepted | length }} accepted, {{ entry.rejected | length }} {{ 'not accepted' if details.clean else 'refused' }}.</p>
   <div class="table-wrap">
     <table class="context-table">
       <thead><tr><th>SOP Class</th><th>Transfer syntax</th><th>Result</th></tr></thead>
       <tbody>
         {% for c in entry.accepted %}<tr class="row-pass"><td>{{ c.sop_class }}</td><td>{{ c.transfer_syntax or "—" }}</td><td><span class="badge ok">Accepted</span></td></tr>{% endfor %}
-        {% for c in entry.rejected %}<tr class="row-fail"><td>{{ c.sop_class }}</td><td>—</td><td><span class="badge fail">Refused</span></td></tr>{% endfor %}
+        {% for c in entry.rejected %}<tr class="{{ '' if details.clean else 'row-fail' }}"><td>{{ c.sop_class }}</td><td>—</td><td>{% if details.clean %}<span class="badge">Not needed</span>{% else %}<span class="badge fail">Refused</span>{% endif %}</td></tr>{% endfor %}
       </tbody>
     </table>
   </div>
