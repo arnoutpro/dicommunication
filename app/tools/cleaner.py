@@ -218,11 +218,11 @@ def browse_study_series(local: LocalAE, remote: RemoteNode, study_uid: str):
 
 def retrieve_series(
     local: LocalAE, remote: RemoteNode, study_uid: str, series_uid: str, dest_ae: str
-) -> tuple[list[Dataset], str | None]:
-    """Retrieve every instance of one series, for the quick viewer."""
+) -> tuple[list[Dataset], str | None, list[dict[str, Any]], list[dict[str, Any]]]:
+    """Retrieve every instance of one series, for the quick viewer. Returns the datasets, the
+    error, the association contexts and the C-MOVE outcome (status, sub-operation counts)."""
     entity = {"study_uid": study_uid, "series_uid": series_uid}
-    datasets, error, _contexts = _retrieve_many(local, remote, [entity], dest_ae)
-    return datasets, error
+    return _retrieve_selections(local, remote, [entity], dest_ae)
 
 
 def retrieve_preview_instance(

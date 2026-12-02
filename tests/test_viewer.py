@@ -7,6 +7,7 @@ import time
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
+from pydicom.dataset import Dataset
 
 from app import viewer
 from app.main import create_app
@@ -287,12 +288,12 @@ def test_a_series_with_nothing_to_draw_says_so(tmp_path, monkeypatch) -> None:
     server, app, remote = _app(tmp_path)
     monkeypatch.setattr(
         "app.routes.viewer.retrieve_series",
-        lambda *args, **kwargs: ([_without_pixels()], None),
+        lambda *args, **kwargs: ([_without_pixels()], None, [], []),
     )
     try:
         with TestClient(app) as client:
             html = client.post("/tools/c-find-advanced/view", data={"remote_id": remote.id, "study_uid": STUDY}).text
-            assert "no images to show" in html
+            assert "nothing to draw" in html
             assert "data-viewer-canvas" not in html
     finally:
         server.shutdown()
@@ -302,3 +303,123 @@ def _without_pixels():
     ds = _inst(1)
     del ds.PixelData
     return ds
+
+
+# --- reports, ECGs and the retrieve details ------------------------------------
+
+ECG_SOP = "1.2.840.10008.5.1.4.1.1.9.1.1"
+
+
+def _ecg(channels: int = 12, samples: int = 1000):
+    from pydicom.dataset import FileMetaDataset
+    from pydicom.sequence import Sequence
+    from pydicom.uid import ExplicitVRLittleEndian
+
+    t = np.arange(samples) / 500
+    data = np.stack([(np.sin(2 * np.pi * 1.2 * t) ** 15) * 1000 * (1 + c % 3) for c in range(channels)], axis=1).astype("<i2")
+    item = Dataset()
+    item.WaveformOriginality = "ORIGINAL"
+    item.NumberOfWaveformChannels = channels
+    item.NumberOfWaveformSamples = samples
+    item.SamplingFrequency = 500
+    item.WaveformBitsAllocated = 16
+    item.WaveformSampleInterpretation = "SS"
+    definitions = []
+    for number in range(channels):
+        channel = Dataset()
+        channel.ChannelSensitivity = 5.0
+        channel.ChannelSensitivityCorrectionFactor = 1.0
+        channel.ChannelBaseline = 0.0
+        channel.WaveformBitsStored = 16
+        source = Dataset()
+        source.CodeValue, source.CodingSchemeDesignator, source.CodeMeaning = "x", "SCPECG", f"Lead {number + 1}"
+        channel.ChannelSourceSequence = Sequence([source])
+        definitions.append(channel)
+    item.ChannelDefinitionSequence = Sequence(definitions)
+    item.WaveformData = data.tobytes()
+    ds = Dataset()
+    ds.PatientName, ds.PatientID, ds.StudyDate, ds.StudyDescription = "DOE^JANE", "12345", "20260101", "ECG"
+    ds.StudyInstanceUID, ds.SeriesInstanceUID, ds.SOPInstanceUID = STUDY, SERIES, f"{SOP}.99"
+    ds.SOPClassUID = ECG_SOP
+    ds.Modality = "ECG"
+    ds.WaveformSequence = Sequence([item])
+    ds.file_meta = FileMetaDataset()
+    ds.file_meta.TransferSyntaxUID = ExplicitVRLittleEndian
+    ds.file_meta.MediaStorageSOPClassUID = ds.SOPClassUID
+    ds.file_meta.MediaStorageSOPInstanceUID = ds.SOPInstanceUID
+    return ds
+
+
+def _app_with(tmp_path, instance):
+    find_port, local_port = _free_port(), _free_port()
+    server, _received = _start_browsable_scp(find_port, local_port, STUDY, instance)
+    store = ConfigStore(tmp_path / "config")
+    store.save_local(LocalAE(ae_title="DICOMM", host="127.0.0.1", port=local_port, storage_scp_enabled=True))
+    remote = RemoteNode(name="pacs", ae_title="QR_SCP", host="127.0.0.1", port=find_port)
+    store.add_remote(remote)
+    return server, create_app(store), remote
+
+
+def test_the_listener_takes_every_kind_of_object_a_pacs_can_hold() -> None:
+    from app.storage_sop_classes import ALL_STORAGE_SOP_CLASSES
+
+    accepted = {str(uid) for uid in ALL_STORAGE_SOP_CLASSES}
+    assert ECG_SOP in accepted  # ECG: this is what a C-MOVE of an ECG failed on before
+    assert "1.2.840.10008.5.1.4.1.1.104.1" in accepted  # encapsulated PDF
+    assert "1.2.840.10008.5.1.4.1.1.88.11" in accepted  # SR still there
+
+
+def test_an_ecg_series_is_drawn_and_the_details_show_what_arrived(tmp_path) -> None:
+    server, app, remote = _app_with(tmp_path, _ecg())
+    try:
+        with TestClient(app) as client:
+            html = client.post("/tools/c-find-advanced/view", data={"remote_id": remote.id, "study_uid": STUDY}).text
+            assert 'data-viewer-count="1"' in html and "Stretch contrast" not in html
+            assert "12-lead ECG Waveform Storage" in html  # in "What arrived" and in the accepted contexts
+            assert "Retrieve details" in html and "Associations the PACS made to this computer" in html
+            token = _token_in(html)
+            image = client.get(f"/tools/c-find-advanced/view/{token}/0.png")
+            assert image.status_code == 200 and image.content.startswith(PNG)
+    finally:
+        server.shutdown()
+
+
+def test_a_report_series_is_shown_as_text(tmp_path) -> None:
+    from test_sr import make_radiology_sr
+
+    server, app, remote = _app_with(tmp_path, make_radiology_sr(study_uid=STUDY, series_uid=SERIES))
+    try:
+        with TestClient(app) as client:
+            html = client.post("/tools/c-find-advanced/view", data={"remote_id": remote.id, "study_uid": STUDY}).text
+            assert "No acute osseous abnormality." in html and "Normal CT chest." in html
+            assert "data-viewer-canvas" not in html
+            assert "data-viewer-patient hidden" in html and "can name the patient" in html
+    finally:
+        server.shutdown()
+
+
+def test_an_object_this_computer_refuses_is_named_in_the_details(tmp_path) -> None:
+    odd = _ecg()
+    odd.SOPClassUID = "1.2.3.4.5.6.7"  # no storage class this listener knows
+    odd.file_meta.MediaStorageSOPClassUID = odd.SOPClassUID
+    server, app, remote = _app_with(tmp_path, odd)
+    try:
+        with TestClient(app) as client:
+            html = client.post("/tools/c-find-advanced/view", data={"remote_id": remote.id, "study_uid": STUDY}).text
+            assert "turned away these SOP Classes" in html and "1.2.3.4.5.6.7" in html
+            assert "data-viewer-canvas" not in html
+            assert "C-MOVE answer" in html
+    finally:
+        server.shutdown()
+
+
+def test_the_c_move_answer_explains_a_vendor_failure_code() -> None:
+    details = viewer.retrieve_details(
+        local=LocalAE(ae_title="DICOMM", host="127.0.0.1", port=11112),
+        remote=RemoteNode(name="pacs", ae_title="QR_SCP", host="10.0.0.1", port=104),
+        dest_ae="DICOMM", series_contexts=[], move_contexts=[],
+        outcomes=[{"label": "series 1", "count": 0, "error": "C-MOVE status 0xC100", "status": "0xC100", "failed": 1}],
+        incoming=[], datasets=[],
+    )
+    assert details["moves"][0]["hint"].startswith("Unable to process")
+    assert details["remote"] == "pacs (QR_SCP at 10.0.0.1:104)"
