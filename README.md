@@ -99,7 +99,17 @@ The screenshots follow your GitHub theme (light or dark). They come from a demo 
 
 ## What's new in 0.15
 
-The full list is in [CHANGELOG.md](CHANGELOG.md). 0.15.6 and 0.15.7 are **beta** releases for testing before 0.16; 0.15.4 was never released.
+The full list is in [CHANGELOG.md](CHANGELOG.md). 0.15.6, 0.15.7 and 0.15.8 are **beta** releases for testing before 0.16; 0.15.4 was never released.
+
+**Dicomtag Analytics, Dicom Router and security (0.15.8: beta)**
+
+- **A quick viewer in Dicomtag Analytics.** A ribcage **View** button at the start of every Study and Series row opens the study's series and their images, SR reports as text, ECGs drawn as leads, PDFs in your browser's PDF viewer, and for any other object what it holds. Patient details are hidden until asked for; images are held in memory only. **Retrieve details** shows the associations, the C-MOVE answer and which SOP Classes were accepted or turned away.
+- **Result columns can be moved** by dragging their headers; the order is kept in your browser and the exports follow it.
+- **The status dashboard says which exams are new** and which were already in an earlier check. A series level Router rule no longer handles the same series again at every check.
+- **A Router rule can write one JSON file per rule** (cumulative, each study once) instead of one file per day.
+- **Passwords are hashed with Argon2id** (RFC 9106). Existing accounts are upgraded the next time their owner signs in.
+- **The local Storage SCP accepts every storage SOP Class** (204), so a PACS can move ECGs, PDFs, mammography and other objects to this computer.
+- The Windows MSI workflow no longer makes a NuGet package; the GitHub Release is the one download.
 
 **Dicom Send (0.15.6, 0.15.7: beta)**
 
@@ -279,7 +289,7 @@ DICOMM_HTTP_BIND=0.0.0.0 DICOMM_ALLOWED_HOSTS=dicomm.example.org docker compose 
 Startup names the address the UI was published on, so `docker compose logs` answers "why can I not reach this from my laptop":
 
 ```
-Dicommunication 0.15.7 started (data dir /app/data, log level INFO)
+Dicommunication 0.15.8 started (data dir /app/data, log level INFO)
 Web UI published on 127.0.0.1:8080 — reachable from the Docker host only. This is the
 default. To reach it from another machine, restart with DICOMM_HTTP_BIND=0.0.0.0
 (that turns on sign-in and HTTPS).
