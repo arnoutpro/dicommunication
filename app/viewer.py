@@ -27,6 +27,8 @@ MAX_VIEW_INSTANCES = 600
 VIEW_TTL_SECONDS = 600
 MAX_VIEWS = 4
 MAX_CACHED_PNGS = 60
+MAX_PDFS_SHOWN = 5
+PDF_MIME = "application/pdf"
 
 # Series that hold documents, annotations or measurements rather than pictures.
 NON_IMAGE_MODALITIES = frozenset(
@@ -61,6 +63,41 @@ class ViewedSeries:
             for index, ds in enumerate(self.datasets)
             for frame in range(frame_count(ds) if "PixelData" in ds else waveform_items(ds))
         ]
+
+    def pdfs(self) -> list[int]:
+        """Indexes of the datasets that hold a PDF (Encapsulated PDF Storage), the ones the viewer can show."""
+        return [
+            index
+            for index, ds in enumerate(self.datasets)
+            if "EncapsulatedDocument" in ds and str(getattr(ds, "MIMETypeOfEncapsulatedDocument", "")).strip().lower() == PDF_MIME
+        ][:MAX_PDFS_SHOWN]
+
+    def pdf_bytes(self, number: int) -> bytes:
+        """The PDF held by the ``number``-th PDF of this series, without the padding byte DICOM adds."""
+        indexes = self.pdfs()
+        if not 0 <= number < len(indexes):
+            raise PreviewError("There is no such document in this series.")
+        ds = self.datasets[indexes[number]]
+        data = bytes(ds.EncapsulatedDocument)
+        length = getattr(ds, "EncapsulatedDocumentLength", None)
+        if length:
+            data = data[: int(length)]
+        elif data.endswith(b"\x00"):
+            data = data[:-1]
+        if not data.startswith(b"%PDF"):
+            raise PreviewError("This document does not look like a PDF.")
+        return data
+
+    def other_documents(self) -> list[str]:
+        """MIME types of encapsulated documents that are not PDFs (CDA, STL, ...), which cannot be shown."""
+        return sorted(
+            {
+                str(getattr(ds, "MIMETypeOfEncapsulatedDocument", "") or "unknown type")
+                for ds in self.datasets
+                if "EncapsulatedDocument" in ds
+                and str(getattr(ds, "MIMETypeOfEncapsulatedDocument", "")).strip().lower() != PDF_MIME
+            }
+        )
 
     def is_waveform(self) -> bool:
         return bool(self.datasets) and "PixelData" not in self.datasets[0] and waveform_items(self.datasets[0]) > 0

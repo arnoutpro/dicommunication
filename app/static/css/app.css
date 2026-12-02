@@ -3032,3 +3032,5 @@ body.page-find .find-head {
 .find-table .find-view-col { width: 1%; text-align: center; padding-left: 0.3rem; padding-right: 0.3rem; }
 .find-view-button { padding: 0.15rem 0.35rem; line-height: 0; }
 .find-view-button svg { display: block; }
+.viewer-docs { display: flex; flex-direction: column; gap: 0.2rem; flex: 1; min-height: 0; }
+.viewer-pdf { width: 100%; flex: 1 0 28rem; border: 1px solid var(--line); background: #fff; }

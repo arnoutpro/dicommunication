@@ -83,10 +83,18 @@ def _load_stage(
         ctx["reports_item_cap"] = MAX_SR_ITEMS
         return ctx
     token, view = VIEWS.put(datasets)
+    if not view.pages and view.pdfs():
+        ctx.update(token=token, documents=len(view.pdfs()))
+        return ctx
     if not view.pages:
         VIEWS.release([token])
+        other = view.other_documents()
         modality = row.get("Modality") or "this kind of"
-        ctx["error"] = f"This series has nothing to draw ({modality} series: no pixel data and no waveform)."
+        ctx["error"] = (
+            f"This series holds a document of type {', '.join(other)}, which the quick viewer cannot show (it shows PDFs)."
+            if other
+            else f"This series has nothing to draw ({modality} series: no pixel data, waveform or PDF)."
+        )
         return ctx
     ctx.update(token=token, pages=len(view.pages), truncated=view.truncated, waveform=view.is_waveform())
     try:
@@ -179,6 +187,27 @@ async def viewer_image(token: str, page: int, stretch: int = 0) -> Response:
     except PreviewError as exc:
         return Response(str(exc), status_code=422, media_type="text/plain", headers=NO_STORE)
     return Response(png, media_type="image/png", headers=NO_STORE)
+
+
+@router.get("/tools/c-find-advanced/view/{token}/{number}.pdf")
+async def viewer_pdf(token: str, number: int) -> Response:
+    """One PDF of a viewed series, for the browser's own PDF viewer in a frame on the viewer page."""
+    view = VIEWS.get(token)
+    if view is None:
+        return Response("This document is no longer held. Open the viewer again.", status_code=410, media_type="text/plain", headers=NO_STORE)
+    try:
+        data = view.pdf_bytes(number)
+    except PreviewError as exc:
+        return Response(str(exc), status_code=422, media_type="text/plain", headers=NO_STORE)
+    headers = {
+        **NO_STORE,
+        # The page frames this response, so the app's blanket "never framed" headers are relaxed for it alone,
+        # to this origin. No script or plugin rules here: the browser's PDF viewer needs to run.
+        "X-Frame-Options": "SAMEORIGIN",
+        "Content-Security-Policy": "frame-ancestors 'self'",
+        "Content-Disposition": 'inline; filename="document.pdf"',
+    }
+    return Response(data, media_type="application/pdf", headers=headers)
 
 
 @router.post("/tools/c-find-advanced/view/release")
