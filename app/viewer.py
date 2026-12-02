@@ -177,7 +177,14 @@ def retrieve_details(
         received[key] = received.get(key, 0) + 1
     moves = [{**move, "hint": MOVE_STATUS_HINTS.get(str(move.get("status") or ""), "")} for move in outcomes]
     refused = sorted({c["sop_class"] for entry in incoming for c in entry.get("rejected", [])})
+    # A PACS proposes every SOP Class it can send in the association it makes back, so some are always
+    # turned away. That only matters when what was asked for did not arrive in full.
+    clean = bool(datasets) and bool(moves) and all(
+        not move.get("error") and move.get("status") == "0x0000" and not move.get("failed") and not move.get("warning")
+        for move in moves
+    )
     return {
+        "clean": clean,
         "calling_ae": getattr(local, "ae_title", ""),
         "remote": f"{getattr(remote, 'name', '')} ({getattr(remote, 'ae_title', '')} at "
         f"{getattr(remote, 'connect_host', '')}:{getattr(remote, 'port', '')})",
