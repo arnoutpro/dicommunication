@@ -1837,7 +1837,17 @@ function parseFindExport(root) {
   }
   const raw = node.tagName === "TEXTAREA" ? node.value : node.textContent;
   try {
-    return JSON.parse(raw || "null");
+    const payload = JSON.parse(raw || "null");
+    // Exports (and the column choice in the export window) follow the order the columns are shown in.
+    const table = root.querySelector("[data-find-table]");
+    if (payload && Array.isArray(payload.columns) && table) {
+      const shown = findTableColumns(table).map((cell) => cell.dataset.col);
+      payload.columns = [
+        ...shown.filter((key) => payload.columns.includes(key)),
+        ...payload.columns.filter((key) => !shown.includes(key)),
+      ];
+    }
+    return payload;
   } catch {
     return null;
   }
@@ -3219,3 +3229,170 @@ document.addEventListener(
   },
   true,
 );
+
+
+// Result columns: drag a header (or Alt+Left / Alt+Right on it) to move a column. The order is kept in this
+// browser only, and applies to every later result that has those columns. The View column stays first.
+const FIND_COLUMN_ORDER_KEY = "dicommunication.findColumnOrder";
+
+function loadFindColumnOrder() {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(FIND_COLUMN_ORDER_KEY) || "[]");
+    return Array.isArray(saved) ? saved.filter((key) => typeof key === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveFindColumnOrder(order) {
+  try {
+    if (order.length) {
+      window.localStorage.setItem(FIND_COLUMN_ORDER_KEY, JSON.stringify(order));
+    } else {
+      window.localStorage.removeItem(FIND_COLUMN_ORDER_KEY);
+    }
+  } catch {
+    // Browser storage can be blocked; the order then lasts until the next result.
+  }
+}
+
+function findTableColumns(table) {
+  const head = table.tHead && table.tHead.rows[0];
+  return head ? [...head.cells].filter((cell) => cell.dataset.col) : [];
+}
+
+function setFindColumnOrder(table, keys) {
+  const place = (row, attribute) => {
+    const byKey = new Map();
+    const fixed = [];
+    [...row.cells].forEach((cell) => {
+      const key = attribute === "col" ? cell.dataset.col : cell.dataset.key;
+      if (key) {
+        byKey.set(key, cell);
+      } else {
+        fixed.push(cell);
+      }
+    });
+    row.append(...fixed, ...keys.map((key) => byKey.get(key)).filter(Boolean));
+  };
+  place(table.tHead.rows[0], "col");
+  [...table.tBodies].forEach((body) => [...body.rows].forEach((row) => place(row, "key")));
+}
+
+function applyFindColumnOrder(root) {
+  const saved = loadFindColumnOrder();
+  (root || document).querySelectorAll("[data-find-table]").forEach((table) => {
+    const keys = findTableColumns(table).map((cell) => cell.dataset.col);
+    if (!keys.length) {
+      return;
+    }
+    const rank = (key) => (saved.includes(key) ? saved.indexOf(key) : saved.length + keys.indexOf(key));
+    const wanted = [...keys].sort((a, b) => rank(a) - rank(b));
+    if (wanted.some((key, index) => key !== keys[index])) {
+      setFindColumnOrder(table, wanted);
+    }
+    const result = table.closest("[data-find-result]");
+    const reset = result ? result.querySelector("[data-find-columns-reset]") : null;
+    if (reset) {
+      reset.hidden = !saved.length;
+    }
+  });
+}
+
+function moveFindColumn(table, key, targetKey, after) {
+  const keys = findTableColumns(table).map((cell) => cell.dataset.col).filter((item) => item !== key);
+  const at = keys.indexOf(targetKey);
+  if (at < 0 || key === targetKey) {
+    return;
+  }
+  keys.splice(after ? at + 1 : at, 0, key);
+  setFindColumnOrder(table, keys);
+  saveFindColumnOrder([...keys, ...loadFindColumnOrder().filter((item) => !keys.includes(item))]);
+  const reset = table.closest("[data-find-result]")?.querySelector("[data-find-columns-reset]");
+  if (reset) {
+    reset.hidden = false;
+  }
+}
+
+let findDraggedColumn = null;
+
+function clearFindDropMarks(table) {
+  table.querySelectorAll("th.drop-before, th.drop-after").forEach((cell) => cell.classList.remove("drop-before", "drop-after"));
+}
+
+document.addEventListener("dragstart", (event) => {
+  const head = event.target instanceof Element ? event.target.closest("th[data-col]") : null;
+  if (!head) {
+    return;
+  }
+  findDraggedColumn = head.dataset.col;
+  head.classList.add("is-dragging");
+  event.dataTransfer.effectAllowed = "move";
+  event.dataTransfer.setData("text/plain", head.dataset.col);
+});
+
+document.addEventListener("dragover", (event) => {
+  const head = event.target instanceof Element ? event.target.closest("th[data-col]") : null;
+  if (!head || !findDraggedColumn) {
+    return;
+  }
+  event.preventDefault();
+  const table = head.closest("table");
+  clearFindDropMarks(table);
+  const box = head.getBoundingClientRect();
+  head.classList.add(event.clientX > box.left + box.width / 2 ? "drop-after" : "drop-before");
+});
+
+document.addEventListener("drop", (event) => {
+  const head = event.target instanceof Element ? event.target.closest("th[data-col]") : null;
+  if (!head || !findDraggedColumn) {
+    return;
+  }
+  event.preventDefault();
+  const table = head.closest("table");
+  moveFindColumn(table, findDraggedColumn, head.dataset.col, head.classList.contains("drop-after"));
+  clearFindDropMarks(table);
+});
+
+document.addEventListener("dragend", () => {
+  findDraggedColumn = null;
+  document.querySelectorAll("th.is-dragging").forEach((cell) => cell.classList.remove("is-dragging"));
+  document.querySelectorAll("th.drop-before, th.drop-after").forEach((cell) => cell.classList.remove("drop-before", "drop-after"));
+});
+
+document.addEventListener("keydown", (event) => {
+  const head = event.target instanceof Element ? event.target.closest("th[data-col]") : null;
+  if (!head || !event.altKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) {
+    return;
+  }
+  event.preventDefault();
+  const table = head.closest("table");
+  const keys = findTableColumns(table).map((cell) => cell.dataset.col);
+  const at = keys.indexOf(head.dataset.col) + (event.key === "ArrowLeft" ? -1 : 1);
+  if (at >= 0 && at < keys.length) {
+    moveFindColumn(table, head.dataset.col, keys[at], event.key === "ArrowRight");
+    table.querySelector(`th[data-col="${CSS.escape(head.dataset.col)}"]`)?.focus();
+  }
+});
+
+document.addEventListener("click", (event) => {
+  const reset = event.target.closest("[data-find-columns-reset]");
+  if (!reset) {
+    return;
+  }
+  saveFindColumnOrder([]);
+  const table = reset.closest("[data-find-result]")?.querySelector("[data-find-table]");
+  if (table) {
+    const original = JSON.parse(table.closest("[data-find-result]").querySelector("[data-find-export]")?.value || "{}").columns || [];
+    setFindColumnOrder(table, original.filter((key) => table.querySelector(`th[data-col="${CSS.escape(key)}"]`)));
+  }
+  reset.hidden = true;
+});
+
+document.addEventListener("DOMContentLoaded", () => applyFindColumnOrder(document));
+document.body.addEventListener("htmx:afterSwap", (event) => {
+  const target = event.detail && event.detail.target;
+  if (target instanceof Element) {
+    applyFindColumnOrder(target);
+  }
+});

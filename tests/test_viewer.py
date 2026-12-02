@@ -190,7 +190,7 @@ def test_the_result_table_has_a_view_button_for_studies_and_series_only(tmp_path
                 data = {"remote_id": remote.id, "level": level, **queries[level]}
                 page = client.post("/tools/c-find-advanced/run", data=data, headers={"HX-Request": "true"})
                 assert page.status_code == 200, page.text[:300]
-                assert ("data-viewer-open data-study-uid" in page.text) is expected, level
+                assert ("data-viewer-open" in page.text) is expected, level
                 assert ("data-find-viewer-dialog" in page.text) is expected, level
     finally:
         server.shutdown()
@@ -487,3 +487,24 @@ def test_a_refused_class_is_an_error_only_when_the_retrieve_fell_short() -> None
     assert viewer.retrieve_details(**base, outcomes=[ok], datasets=[_inst(1)])["clean"] is True
     assert viewer.retrieve_details(**base, outcomes=[bad], datasets=[])["clean"] is False
     assert viewer.retrieve_details(**base, outcomes=[ok], datasets=[])["clean"] is False  # nothing arrived
+
+
+def test_the_view_button_is_the_first_column_and_the_others_can_be_moved(tmp_path) -> None:
+    import re
+
+    server, app, remote = _app(tmp_path)
+    try:
+        with TestClient(app) as client:
+            data = {"remote_id": remote.id, "level": "STUDY", "include": ["StudyInstanceUID", "PatientName"], "key_StudyDate": "20260101"}
+            html = client.post("/tools/c-find-advanced/run", data=data, headers={"HX-Request": "true"}).text
+            head = re.search(r"<thead>(.*?)</thead>", html, re.S).group(1)
+            cells = re.findall(r"<th([^>]*)>", head)
+            assert "find-view-col" in cells[0] and "data-col" not in cells[0]  # View first, and not movable
+            assert all('draggable="true"' in cell and "data-col=" in cell for cell in cells[1:])
+            row = re.search(r"<tr data-find-row>(.*?)</tr>", html, re.S).group(1)
+            assert row.lstrip().startswith('<td class="find-view-col">')  # its button is in the first cell
+            assert 'aria-label="Quick view of the images"' in row and "<svg" in row
+            assert ">View</button>" not in html  # an icon, not the word
+            assert "data-find-columns-reset" in html
+    finally:
+        server.shutdown()

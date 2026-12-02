@@ -3023,3 +3023,12 @@ body.page-find .find-head {
 .viewer-report h4 { margin: 0.4rem 0 0.2rem; }
 .viewer-report h5 { margin: 0.5rem 0 0.1rem; }
 .viewer-canvas.is-waveform { background: #fff; }
+
+/* Result columns can be moved by dragging their header */
+.find-table th[data-col] { cursor: grab; }
+.find-table th[data-col].is-dragging { opacity: 0.45; }
+.find-table th.drop-before { border-left: 2px solid var(--accent); }
+.find-table th.drop-after { border-right: 2px solid var(--accent); }
+.find-table .find-view-col { width: 1%; text-align: center; padding-left: 0.3rem; padding-right: 0.3rem; }
+.find-view-button { padding: 0.15rem 0.35rem; line-height: 0; }
+.find-view-button svg { display: block; }
