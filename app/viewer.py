@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pydicom.dataset import Dataset
 
 from app.tools.dicom_preview import PreviewError, frame_count, render_preview_png
+from app.raw_inspect import SHOWABLE, payload_bytes, sniff
 from app.waveform import render_waveform_png, waveform_items
 
 MAX_VIEW_INSTANCES = 600
@@ -88,19 +89,19 @@ class ViewedSeries:
             raise PreviewError("This document does not look like a PDF.")
         return data
 
-    def other_documents(self) -> list[str]:
-        """MIME types of encapsulated documents that are not PDFs (CDA, STL, ...), which cannot be shown."""
-        return sorted(
-            {
-                str(getattr(ds, "MIMETypeOfEncapsulatedDocument", "") or "unknown type")
-                for ds in self.datasets
-                if "EncapsulatedDocument" in ds
-                and str(getattr(ds, "MIMETypeOfEncapsulatedDocument", "")).strip().lower() != PDF_MIME
-            }
-        )
-
     def is_waveform(self) -> bool:
         return bool(self.datasets) and "PixelData" not in self.datasets[0] and waveform_items(self.datasets[0]) > 0
+
+    def raw_payload(self, number: int) -> tuple[bytes, str]:
+        """A big value of the first object that the browser can show itself (PDF, PNG or JPEG), and its MIME type."""
+        first = self.first_dataset()
+        data = payload_bytes(first, number) if first is not None else None
+        if data is None:
+            raise PreviewError("There is no such value in this object.")
+        kind = sniff(data)
+        if kind not in SHOWABLE:
+            raise PreviewError("The quick viewer can only show a PDF, PNG or JPEG from inside an object.")
+        return data, SHOWABLE[kind]
 
     def first_dataset(self) -> Dataset | None:
         return self.datasets[0] if self.datasets else None
