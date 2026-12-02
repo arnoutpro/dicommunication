@@ -21,6 +21,7 @@
 
 ### Changes
 
+- **Dependencies raised to their current versions:** uvicorn 0.55, argon2-cffi 25.1, py7zr 1.1.4, httpx 0.29 (tests only) and, on macOS, pyobjc 13.1. The weekly dependency check ran the whole test suite and the security audit against them. uvicorn 0.55 no longer supports Python 3.10 (we build on 3.12 and the Docker image uses 3.15) and logs request paths as the client sent them.
 - **No more NuGet package.** The Windows MSI workflow no longer wraps the installer as a `dicommunication.msi` NuGet package, pushes it to GitHub Packages or attaches a `.nupkg` to the release, and the `nuget_from_release` option is gone (the workflow has no inputs now, and no longer asks for the `packages: write` permission). Installing from that feed needed a personal access token, so the GitHub Release was always the way to download it. The MSI itself is unchanged. Package versions already on GitHub Packages stay until they are deleted in the repository's Packages settings.
 - **Dicom Send says that the receiving archive must know the calling AE.** A note in step 1 (under Send to) and one in step 4 say that the calling AE Title chosen under *Present as* must be registered as a known AE on the *Send to* archive, with this computer's address and port, and be allowed to store; otherwise the send fails. When the archive refuses the association, the result now names the archive and the AE Title to register.
 
