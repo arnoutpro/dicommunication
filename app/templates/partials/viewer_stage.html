@@ -48,7 +48,8 @@
 <p class="hint">This series is a report, so it is shown as text. The report text can name the patient, and that cannot be hidden here.</p>
 {% elif stage.raw %}
 {% set raw = stage.raw %}
-<p class="viewer-note">The quick viewer has no picture for this object ({{ raw.sop_class }}), so here is what it holds.{% if raw.objects > 1 %} The series has {{ raw.objects }} objects; this is the first.{% endif %}</p>
+{% set has_pdf = raw.payloads and raw.payloads[0].kind == "pdf" %}
+<p class="viewer-note">{% if has_pdf %}This {{ raw.sop_class }} object holds a PDF.{% else %}The quick viewer has no picture for this object ({{ raw.sop_class }}), so here is what it holds.{% endif %}{% if raw.objects > 1 %} The series has {{ raw.objects }} objects; this is the first.{% endif %}</p>
 {% if raw.payloads %}
 <div class="viewer-raw">
   {% for blob in raw.payloads %}

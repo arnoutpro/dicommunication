@@ -617,7 +617,7 @@ def test_what_is_inside_a_raw_object_is_sniffed() -> None:
 
     ds = _raw_object()
     kinds = [blob["kind"] for blob in raw_inspect.payloads(ds)]
-    assert kinds == ["xml", "pdf", "binary", "png"]
+    assert kinds == ["pdf", "png", "xml", "binary"]  # a document first
     assert raw_inspect.sniff(b"plain words " * 10) == "text"
     assert raw_inspect.sniff(b"PK\x03\x04" + b"0" * 70) == "zip"
     rows, cut = raw_inspect.inventory(ds)
@@ -634,12 +634,13 @@ def test_a_raw_object_shows_what_it_holds_and_serves_only_what_a_browser_can_sho
     try:
         with TestClient(app) as client:
             html = client.post("/tools/c-find-advanced/view", data={"remote_id": remote.id, "study_uid": STUDY}).text
-            assert "has no picture for this object (Raw Data Storage)" in html
+            assert "This Raw Data Storage object holds a PDF." in html
             assert "&lt;ecg&gt;" in html  # the XML, as text
             assert "<iframe" in html and "viewer-blob-image" in html
             assert "Binary data the quick viewer cannot show" in html
             assert "DOE" not in html.split("Attributes (")[1]  # not in the attribute list
             token = _token_in_blob(html)
+            assert "holds a PDF" in html
             pdf = client.get(f"/tools/c-find-advanced/view/{token}/blob/1")
             assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF") and pdf.headers["x-frame-options"] == "SAMEORIGIN"
             png = client.get(f"/tools/c-find-advanced/view/{token}/blob/3")
@@ -655,3 +656,22 @@ def _token_in_blob(html: str) -> str:
     import re
 
     return re.search(r"/view/([A-Za-z0-9_-]+)/blob/1", html).group(1)
+
+
+def test_a_pdf_with_no_mime_type_or_stored_as_base64_is_still_found() -> None:
+    import base64
+
+    from app import raw_inspect
+
+    nameless = _pdf_instance()
+    del nameless.MIMETypeOfEncapsulatedDocument
+    _token, view = viewer.VIEWS.put([nameless])
+    assert view.pdfs() == [0] and view.pdf_bytes(0).startswith(b"%PDF")
+
+    raw = _raw_object()
+    for tag in (0x00991010, 0x00991011, 0x00991012, 0x00991013):
+        del raw[tag]
+    raw.add_new(0x00991020, "UT", base64.b64encode(PDF + b" " * 60).decode())
+    blobs = raw_inspect.payloads(raw)
+    assert [blob["kind"] for blob in blobs] == ["pdf"]
+    assert raw_inspect.payload_bytes(raw, 0).startswith(b"%PDF")

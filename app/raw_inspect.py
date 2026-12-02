@@ -63,12 +63,28 @@ def _walk(ds: Dataset, depth: int = 0, path: str = "") -> Iterator[tuple[str, Da
                 yield from _walk(item, depth + 1, f"{here}[{index}].")
 
 
+def _unwrap(data: bytes) -> bytes:
+    """A PDF that was stored as base64 text ("JVBERi0" is "%PDF-") is returned as the PDF itself."""
+    head = data[:8].lstrip()
+    if head.startswith(b"JVBERi0"):
+        import base64
+        import binascii
+
+        try:
+            decoded = base64.b64decode(b"".join(data.split()), validate=False)
+        except (binascii.Error, ValueError):
+            return data
+        if decoded.lstrip()[:4] == b"%PDF":
+            return decoded
+    return data
+
+
 def _bytes_of(elem: DataElement) -> bytes | None:
     value = elem.value
     if isinstance(value, (bytes, bytearray)):
-        return bytes(value)
+        return _unwrap(bytes(value))
     if isinstance(value, str) and elem.VR in BINARY_VRS:
-        return value.encode("utf-8", errors="replace")
+        return _unwrap(value.encode("utf-8", errors="replace"))
     return None
 
 
@@ -103,7 +119,9 @@ def payloads(ds: Dataset) -> list[dict[str, Any]]:
         found.append(
             {"number": len(found), "path": path, "name": elem.name, "size": len(data), "kind": sniff(data), "private": elem.tag.is_private}
         )
-    return found
+    # A document first: a PDF, then a picture, then text, then the rest (numbers stay those of the fixed order).
+    order = {"pdf": 0, "png": 1, "jpeg": 1, "xml": 2, "text": 2}
+    return sorted(found, key=lambda blob: order.get(blob["kind"], 3))
 
 
 def payload_bytes(ds: Dataset, number: int) -> bytes | None:

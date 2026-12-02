@@ -70,7 +70,11 @@ class ViewedSeries:
         return [
             index
             for index, ds in enumerate(self.datasets)
-            if "EncapsulatedDocument" in ds and str(getattr(ds, "MIMETypeOfEncapsulatedDocument", "")).strip().lower() == PDF_MIME
+            if "EncapsulatedDocument" in ds
+            and (
+                str(getattr(ds, "MIMETypeOfEncapsulatedDocument", "")).strip().lower() == PDF_MIME
+                or sniff(bytes(ds.EncapsulatedDocument)[:32]) == "pdf"  # a PDF whose MIME type is missing or wrong
+            )
         ][:MAX_PDFS_SHOWN]
 
     def pdf_bytes(self, number: int) -> bytes:
@@ -85,6 +89,7 @@ class ViewedSeries:
             data = data[: int(length)]
         elif data.endswith(b"\x00"):
             data = data[:-1]
+        data = data.lstrip(b"\x00 \r\n\t")
         if not data.startswith(b"%PDF"):
             raise PreviewError("This document does not look like a PDF.")
         return data
