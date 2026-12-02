@@ -20,11 +20,24 @@ class StorageInbox:
         self._lock = threading.Lock()
         self._capturing = False
         self._datasets: list = []
+        self._associations: list[dict] = []
 
     def begin(self) -> None:
         with self._lock:
             self._datasets = []
+            self._associations = []
             self._capturing = True
+
+    def note_association(self, info: dict) -> None:
+        """Remember an incoming association (who, which SOP Classes were accepted or turned
+        away) while a retrieve is in flight, so a failed C-MOVE can be explained. No patient data."""
+        with self._lock:
+            if self._capturing and len(self._associations) < 50:
+                self._associations.append(info)
+
+    def associations(self) -> list[dict]:
+        with self._lock:
+            return list(self._associations)
 
     def add(self, dataset) -> None:
         with self._lock:
@@ -79,6 +92,7 @@ class WorklistSCP:
                 for sop in ALL_STORAGE_SOP_CLASSES:
                     ae.add_supported_context(sop)
                 handlers.append((evt.EVT_C_STORE, self._on_store))
+                handlers.append((evt.EVT_ESTABLISHED, self._on_association))
             self.server = ae.start_server(
                 (bind_host, config.local.port),
                 block=False,
@@ -120,6 +134,26 @@ class WorklistSCP:
             if matches_entry(entry, query):
                 yield 0xFF00, entry_to_dataset(entry)
         yield 0x0000, None
+
+    def _on_association(self, event) -> None:
+        """Note an association made to this listener (see StorageInbox.note_association)."""
+        try:
+            assoc = event.assoc
+
+            def describe(context) -> dict:
+                syntax = context.transfer_syntax[0].name if getattr(context, "transfer_syntax", None) else ""
+                return {"sop_class": str(context.abstract_syntax.name), "uid": str(context.abstract_syntax), "transfer_syntax": syntax}
+
+            STORAGE_INBOX.note_association(
+                {
+                    "calling_ae": str(getattr(assoc.requestor, "ae_title", "") or ""),
+                    "address": str(getattr(assoc.requestor, "address", "") or ""),
+                    "accepted": [describe(context) for context in assoc.accepted_contexts],
+                    "rejected": [describe(context) for context in assoc.rejected_contexts],
+                }
+            )
+        except Exception as exc:  # noqa: BLE001 — a diagnostic must never break a retrieve
+            log.debug("Could not note an incoming association: %s", exc)
 
     def _on_store(self, event):
         try:

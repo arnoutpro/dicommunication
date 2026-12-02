@@ -259,6 +259,26 @@ def _selection_label(entity: dict[str, Any]) -> str:
     return f"{kind} …{uid[-8:]}"
 
 
+def _move_summary(status: Any, identifier: Any) -> dict[str, Any]:
+    """The numbers a C-MOVE response carries, for the retrieve details: its status and how many
+    sub-operations (C-STOREs to this computer) are done, failed, warned about or still to do."""
+    summary: dict[str, Any] = {"status": f"0x{int(status.Status):04X}"}
+    for key, keyword in (
+        ("completed", "NumberOfCompletedSuboperations"),
+        ("failed", "NumberOfFailedSuboperations"),
+        ("warning", "NumberOfWarningSuboperations"),
+        ("remaining", "NumberOfRemainingSuboperations"),
+    ):
+        value = getattr(status, keyword, None)
+        if value is not None:
+            summary[key] = int(value)
+    failed = getattr(identifier, "FailedSOPInstanceUIDList", None) if identifier is not None else None
+    if failed:
+        values = failed.split("\\") if isinstance(failed, str) else [str(uid) for uid in failed]
+        summary["failed_uids"] = [value for value in values if value][:20]
+    return summary
+
+
 def _retrieve_selections(
     local: LocalAE, remote: RemoteNode, entities: list[dict[str, Any]], dest_ae: str
 ) -> tuple[list[Dataset], str | None, list[dict[str, Any]], list[dict[str, Any]]]:
@@ -318,8 +338,9 @@ def _retrieve_selections(
                 identifier = _move_identifier(entity)
                 note = ""
                 lost = False
+                move: dict[str, Any] = {}
                 try:
-                    for status, _remaining in assoc.send_c_move(
+                    for status, move_identifier in assoc.send_c_move(
                         identifier, dest_ae, StudyRootQueryRetrieveInformationModelMove
                     ):
                         if not status:
@@ -327,6 +348,7 @@ def _retrieve_selections(
                             lost = True
                             break
                         code = int(status.Status)
+                        move = _move_summary(status, move_identifier)
                         if code in PENDING:
                             continue
                         if code != 0x0000:
@@ -351,7 +373,7 @@ def _retrieve_selections(
             got = STORAGE_INBOX.count() - before
             if note:
                 error = f"{_selection_label(entity)}: {note}"
-            outcomes.append({"label": _selection_label(entity), "count": got, "error": note})
+            outcomes.append({"label": _selection_label(entity), "count": got, "error": note, **move})
         close(assoc)
         time.sleep(0.05)
         return STORAGE_INBOX.finish(), error, contexts, outcomes

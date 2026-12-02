@@ -2999,7 +2999,7 @@ body.page-find .find-head {
 .viewer-title { display: flex; flex-direction: column; margin-right: auto; }
 .viewer-patient { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; margin: 0; padding: 0.3rem 0.5rem; border: 1px solid var(--line); }
 .viewer-patient[hidden] { display: none; }
-.viewer-canvas { position: relative; flex: 1; min-height: 12rem; background: #000; outline-offset: -1px; }
+.viewer-canvas { position: relative; flex: 1 0 22rem; background: #000; outline-offset: -1px; }
 .viewer-canvas img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .viewer-canvas .viewer-note { position: absolute; inset: 0; margin: 0; padding: 1rem; }
 .viewer-controls { display: flex; align-items: center; gap: 0.6rem; }
@@ -3012,3 +3012,14 @@ body.page-find .find-head {
   .viewer { grid-template-columns: 1fr; }
   .viewer-series { border-right: 0; border-bottom: 1px solid var(--line); max-height: 9rem; }
 }
+.viewer-details { margin-top: 0.4rem; border-top: 1px solid var(--line); padding-top: 0.3rem; }
+.viewer-details summary { cursor: pointer; font-weight: 600; }
+.viewer-details h4 { margin: 0.6rem 0 0.2rem; font-size: var(--text-sm, 0.85rem); }
+.viewer-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.15rem 0.8rem; margin: 0.4rem 0; }
+.viewer-facts dt { color: var(--muted, inherit); }
+.viewer-facts dd { margin: 0; overflow-wrap: anywhere; }
+.viewer-error-box { padding: 0.5rem 0.75rem; overflow-y: auto; width: 100%; }
+.viewer-reports { overflow-y: auto; }
+.viewer-report h4 { margin: 0.4rem 0 0.2rem; }
+.viewer-report h5 { margin: 0.5rem 0 0.1rem; }
+.viewer-canvas.is-waveform { background: #fff; }

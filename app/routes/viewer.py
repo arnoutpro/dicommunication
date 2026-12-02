@@ -18,11 +18,14 @@ from app.routes._shared import _href, templates
 from app.routes.cleaner import _preview_options, _resolve_local_remote
 from app.tools.cleaner import browse_study_series, retrieve_series, storage_gate_message
 from app.tools.dicom_preview import PreviewError
-from app.viewer import MAX_VIEW_INSTANCES, RETRIEVE_LOCK, VIEWS, first_image_series
+from app.mwl_scp import STORAGE_INBOX
+from app.sr import MAX_SR_ITEMS, is_structured_report, parse_sr
+from app.viewer import MAX_VIEW_INSTANCES, sort_instances, RETRIEVE_LOCK, VIEWS, first_image_series, retrieve_details
 
 router = APIRouter()
 
 NO_STORE = {"Cache-Control": "no-store"}
+MAX_REPORTS = 20
 
 
 def _ctx(request: Request, **extra: object) -> dict:
@@ -34,7 +37,9 @@ def _series_count(row: dict[str, str]) -> int | None:
     return int(text) if text.isdigit() else None
 
 
-def _load_stage(request: Request, local: Any, remote: Any, study_uid: str, row: dict[str, str]) -> dict[str, Any]:
+def _load_stage(
+    request: Request, local: Any, remote: Any, study_uid: str, row: dict[str, str], series_contexts: list | None = None
+) -> dict[str, Any]:
     """Retrieve one series and describe it for the stage partial. Always returns a context."""
     ctx: dict[str, Any] = {"series": row, "error": ""}
     count = _series_count(row)
@@ -49,29 +54,41 @@ def _load_stage(request: Request, local: Any, remote: Any, study_uid: str, row: 
         return ctx
     try:
         dest_ae = str(_preview_options(request).get("_listen_ae") or local.ae_title)
-        datasets, error = retrieve_series(local, remote, study_uid, row.get("SeriesInstanceUID", ""), dest_ae)
+        datasets, error, move_contexts, outcomes = retrieve_series(
+            local, remote, study_uid, row.get("SeriesInstanceUID", ""), dest_ae
+        )
+        incoming = STORAGE_INBOX.associations()
     finally:
         RETRIEVE_LOCK.release()
+    ctx["details"] = retrieve_details(
+        local=local, remote=remote, dest_ae=dest_ae, series_contexts=series_contexts or [],
+        move_contexts=move_contexts, outcomes=outcomes, incoming=incoming, datasets=datasets,
+    )
     if not datasets:
-        ctx["error"] = error or "The PACS sent no images for this series."
+        ctx["error"] = error or "The PACS sent no objects for this series."
         return ctx
-    token, view = VIEWS.put(datasets)
-    if not view.pages:
-        VIEWS.release([token])
-        modality = row.get("Modality") or "this kind of"
-        ctx["error"] = f"This series has no images to show ({modality} series)."
-        return ctx
-    first = view.first_dataset()
+    first = sort_instances(datasets)[0]
     ctx.update(
-        token=token,
-        pages=len(view.pages),
-        truncated=view.truncated,
         study_date=str(getattr(first, "StudyDate", "") or ""),
         study_description=str(getattr(first, "StudyDescription", "") or ""),
         patient_name=str(getattr(first, "PatientName", "") or ""),
         patient_id=str(getattr(first, "PatientID", "") or ""),
         accession=str(getattr(first, "AccessionNumber", "") or ""),
     )
+    reports = [ds for ds in sort_instances(datasets) if is_structured_report(ds)]
+    if reports:
+        # A report is text, not a picture: show what it says.
+        ctx["reports"] = [parse_sr(ds) for ds in reports[:MAX_REPORTS]]
+        ctx["reports_cut"] = len(reports) > MAX_REPORTS
+        ctx["reports_item_cap"] = MAX_SR_ITEMS
+        return ctx
+    token, view = VIEWS.put(datasets)
+    if not view.pages:
+        VIEWS.release([token])
+        modality = row.get("Modality") or "this kind of"
+        ctx["error"] = f"This series has nothing to draw ({modality} series: no pixel data and no waveform)."
+        return ctx
+    ctx.update(token=token, pages=len(view.pages), truncated=view.truncated, waveform=view.is_waveform())
     try:
         view.render(0)
     except PreviewError as exc:
@@ -79,9 +96,9 @@ def _load_stage(request: Request, local: Any, remote: Any, study_uid: str, row: 
     return ctx
 
 
-async def _series_rows(local: Any, remote: Any, study_uid: str) -> tuple[list[dict[str, str]], str | None]:
-    rows, error, _contexts = await run_in_threadpool(browse_study_series, local, remote, study_uid)
-    return rows, error
+async def _series_rows(local: Any, remote: Any, study_uid: str) -> tuple[list[dict[str, str]], str | None, list]:
+    rows, error, contexts = await run_in_threadpool(browse_study_series, local, remote, study_uid)
+    return rows, error, contexts
 
 
 def _prepare(request: Request, form: Any) -> tuple[Any, Any, str, str, str, str] | str:
@@ -108,13 +125,21 @@ async def viewer_open(request: Request) -> HTMLResponse:
     if isinstance(prepared, str):
         return templates.TemplateResponse(request, "partials/viewer_panel.html", _ctx(request, error=prepared))
     local, remote, remote_id, identity_id, study_uid, series_uid = prepared
-    rows, error = await _series_rows(local, remote, study_uid)
+    rows, error, contexts = await _series_rows(local, remote, study_uid)
     if not rows:
         return templates.TemplateResponse(
-            request, "partials/viewer_panel.html", _ctx(request, error=error or "The PACS lists no series for this study.")
+            request,
+            "partials/viewer_panel.html",
+            _ctx(
+                request, error=error or "The PACS lists no series for this study.",
+                details=retrieve_details(
+                    local=local, remote=remote, dest_ae=local.ae_title, series_contexts=contexts,
+                    move_contexts=[], outcomes=[], incoming=[], datasets=[],
+                ),
+            ),
         )
     chosen = next((row for row in rows if row.get("SeriesInstanceUID") == series_uid), None) or first_image_series(rows)
-    stage = await run_in_threadpool(_load_stage, request, local, remote, study_uid, chosen)
+    stage = await run_in_threadpool(_load_stage, request, local, remote, study_uid, chosen, contexts)
     return templates.TemplateResponse(
         request,
         "partials/viewer_panel.html",
@@ -134,13 +159,13 @@ async def viewer_series(request: Request) -> HTMLResponse:
     if isinstance(prepared, str):
         return templates.TemplateResponse(request, "partials/viewer_stage.html", _ctx(request, stage={"error": prepared}))
     local, remote, _remote_id, _identity_id, study_uid, series_uid = prepared
-    rows, error = await _series_rows(local, remote, study_uid)
+    rows, error, contexts = await _series_rows(local, remote, study_uid)
     row = next((item for item in rows if item.get("SeriesInstanceUID") == series_uid), None)
     if row is None:
         return templates.TemplateResponse(
             request, "partials/viewer_stage.html", _ctx(request, stage={"error": error or "That series is no longer listed."})
         )
-    stage = await run_in_threadpool(_load_stage, request, local, remote, study_uid, row)
+    stage = await run_in_threadpool(_load_stage, request, local, remote, study_uid, row, contexts)
     return templates.TemplateResponse(request, "partials/viewer_stage.html", _ctx(request, stage=stage), headers=NO_STORE)
 
 

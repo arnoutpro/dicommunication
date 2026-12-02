@@ -49,6 +49,22 @@ GENERAL_IMAGE_STORAGE_SOP_CLASSES: tuple[Any, ...] = (
     XRayRadiofluoroscopicImageStorage,
 )
 
-# Everything the local Storage SCP negotiates when Accept C-STORE is on: SR
-# (report retrieve) plus the general image classes above (tag editor retrieve).
-ALL_STORAGE_SOP_CLASSES: tuple[Any, ...] = SR_STORAGE_SOP_CLASSES + GENERAL_IMAGE_STORAGE_SOP_CLASSES
+def _every_storage_sop_class() -> tuple[Any, ...]:
+    """SR and the general images first, then every other storage class pynetdicom
+    knows (waveforms such as ECG, encapsulated PDF, visible light, radiotherapy,
+    ...): a PACS that cannot store what it was asked to move to this computer
+    fails the whole C-MOVE (for example with status 0xC100), so the listener has
+    to accept any object a PACS can hold, not just the ones a tool reads.
+    """
+    from pynetdicom import StoragePresentationContexts
+
+    first = SR_STORAGE_SOP_CLASSES + GENERAL_IMAGE_STORAGE_SOP_CLASSES
+    seen = {str(uid) for uid in first}
+    rest = tuple(
+        context.abstract_syntax for context in StoragePresentationContexts if str(context.abstract_syntax) not in seen
+    )
+    return first + rest
+
+
+# Everything the local Storage SCP negotiates when Accept C-STORE is on.
+ALL_STORAGE_SOP_CLASSES: tuple[Any, ...] = _every_storage_sop_class()

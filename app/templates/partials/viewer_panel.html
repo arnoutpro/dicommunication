@@ -1,6 +1,9 @@
 {# The quick viewer's body: the series of one study on the left, the stage on the right. #}
 {% if error %}
+<div class="viewer-error-box">
 <p class="viewer-note fail">{{ error }}</p>
+{% if details %}{% with open_details=true %}{% include "partials/viewer_details.html" %}{% endwith %}{% endif %}
+</div>
 {% else %}
 <div class="viewer" data-viewer>
   <aside class="viewer-series" aria-label="Series">

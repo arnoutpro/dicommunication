@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pydicom.dataset import Dataset
 
 from app.tools.dicom_preview import PreviewError, frame_count, render_preview_png
+from app.waveform import render_waveform_png, waveform_items
 
 MAX_VIEW_INSTANCES = 600
 VIEW_TTL_SECONDS = 600
@@ -54,12 +55,15 @@ class ViewedSeries:
     lock: threading.Lock = field(default_factory=threading.Lock)
 
     def __post_init__(self) -> None:
+        # A page is one image, one frame of a multi-frame image, or one waveform item (an ECG's channel group).
         self.pages = [
             (index, frame)
             for index, ds in enumerate(self.datasets)
-            if "PixelData" in ds
-            for frame in range(frame_count(ds))
+            for frame in range(frame_count(ds) if "PixelData" in ds else waveform_items(ds))
         ]
+
+    def is_waveform(self) -> bool:
+        return bool(self.datasets) and "PixelData" not in self.datasets[0] and waveform_items(self.datasets[0]) > 0
 
     def first_dataset(self) -> Dataset | None:
         return self.datasets[0] if self.datasets else None
@@ -75,7 +79,8 @@ class ViewedSeries:
                 self.png_cache.move_to_end(key)
                 return cached
             index, frame = self.pages[page]
-            png = render_preview_png(self.datasets[index], frame, stretch)[0]
+            ds = self.datasets[index]
+            png = render_preview_png(ds, frame, stretch)[0] if "PixelData" in ds else render_waveform_png(ds, frame)
             self.png_cache[key] = png
             while len(self.png_cache) > MAX_CACHED_PNGS:
                 self.png_cache.popitem(last=False)
@@ -133,3 +138,66 @@ def first_image_series(series: list[dict[str, str]]) -> dict[str, str] | None:
         if (row.get("Modality") or "").upper() not in NON_IMAGE_MODALITIES:
             return row
     return series[0] if series else None
+
+
+MOVE_STATUS_HINTS = {
+    "0xA701": "The PACS says it is out of resources for the number of matches.",
+    "0xA702": "The PACS could not do its sub-operations: its C-STORE to this computer failed.",
+    "0xA801": "The PACS does not know this AE Title as a C-MOVE destination.",
+    "0xA900": "The PACS says the identifier does not match its data.",
+    "0xB000": "The PACS finished with warnings (some sub-operations had a warning).",
+    "0xC000": "The PACS could not process the request.",
+    "0xC002": "The PACS could not process the C-MOVE identifier.",
+    "0xC100": (
+        "Unable to process (a vendor specific failure code). Some PACS give this for an object they cannot "
+        "move, or one this computer refused to store. Check below whether the incoming association turned "
+        "away a SOP Class."
+    ),
+}
+
+
+def retrieve_details(
+    *,
+    local: object,
+    remote: object,
+    dest_ae: str,
+    series_contexts: list[dict],
+    move_contexts: list[dict],
+    outcomes: list[dict],
+    incoming: list[dict],
+    datasets: list[Dataset],
+) -> dict:
+    """What the viewer shows under "Retrieve details": the associations, the C-MOVE answer and what
+    arrived. SOP Class and Transfer Syntax names and numbers only, nothing from the patient."""
+    received: dict[tuple[str, str], int] = {}
+    for ds in datasets:
+        sop = str(getattr(ds, "SOPClassUID", "") or "")
+        syntax = str(getattr(getattr(ds, "file_meta", None), "TransferSyntaxUID", "") or "")
+        key = (_uid_name(sop), _uid_name(syntax))
+        received[key] = received.get(key, 0) + 1
+    moves = [{**move, "hint": MOVE_STATUS_HINTS.get(str(move.get("status") or ""), "")} for move in outcomes]
+    refused = sorted({c["sop_class"] for entry in incoming for c in entry.get("rejected", [])})
+    return {
+        "calling_ae": getattr(local, "ae_title", ""),
+        "remote": f"{getattr(remote, 'name', '')} ({getattr(remote, 'ae_title', '')} at "
+        f"{getattr(remote, 'connect_host', '')}:{getattr(remote, 'port', '')})",
+        "dest_ae": dest_ae,
+        "listener": f"{getattr(local, 'host', '')}:{getattr(local, 'port', '')}",
+        "series_contexts": series_contexts,
+        "move_contexts": move_contexts,
+        "moves": moves,
+        "incoming": incoming,
+        "refused": refused,
+        "received": [
+            {"sop_class": sop, "transfer_syntax": syntax, "count": count} for (sop, syntax), count in sorted(received.items())
+        ],
+    }
+
+
+def _uid_name(uid: str) -> str:
+    if not uid:
+        return "—"
+    from pydicom.uid import UID
+
+    name = UID(uid).name
+    return name if name and name != uid else uid
