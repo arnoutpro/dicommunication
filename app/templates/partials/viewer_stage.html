@@ -10,7 +10,7 @@
     <strong>Series {{ s.SeriesNumber or "–" }} · {{ s.Modality }}{% if s.SeriesDescription %} · {{ s.SeriesDescription }}{% endif %}</strong>
     <span class="muted">{{ [stage.study_date, stage.study_description] | select | join(" · ") }}</span>
   </div>
-  {% if stage.token and not stage.waveform %}<label class="viewer-stretch"><input type="checkbox" data-viewer-stretch> Stretch contrast</label>{% endif %}
+  {% if stage.token and not stage.waveform and not stage.documents %}<label class="viewer-stretch"><input type="checkbox" data-viewer-stretch> Stretch contrast</label>{% endif %}
   <button class="button compact" type="button" data-viewer-patient-toggle aria-expanded="false">Show patient details</button>
 </div>
 <p class="viewer-patient" data-viewer-patient hidden>
@@ -46,6 +46,14 @@
   {% if stage.reports_cut %}<p class="hint">Only the first {{ stage.reports | length }} reports of this series are shown.</p>{% endif %}
 </div>
 <p class="hint">This series is a report, so it is shown as text. The report text can name the patient, and that cannot be hidden here.</p>
+{% elif stage.documents %}
+<div class="viewer-docs">
+  {% for n in range(stage.documents) %}
+  <iframe class="viewer-pdf" title="PDF {{ n + 1 }} of {{ stage.documents }}" src="{{ href('/tools/c-find-advanced/view/' ~ stage.token ~ '/' ~ n ~ '.pdf') }}"></iframe>
+  <p class="hint"><a href="{{ href('/tools/c-find-advanced/view/' ~ stage.token ~ '/' ~ n ~ '.pdf') }}" target="_blank" rel="noopener">Open PDF {{ n + 1 }} in a new tab</a> if it does not show here.</p>
+  {% endfor %}
+</div>
+<p class="hint">A PDF is shown with your browser's own PDF viewer and held in memory only for a few minutes. Its text can name the patient, and that cannot be hidden here.</p>
 {% else %}
 {% if stage.render_error %}
 <p class="viewer-note fail">{{ stage.render_error }}</p>

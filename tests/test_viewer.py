@@ -190,7 +190,7 @@ def test_the_result_table_has_a_view_button_for_studies_and_series_only(tmp_path
                 data = {"remote_id": remote.id, "level": level, **queries[level]}
                 page = client.post("/tools/c-find-advanced/run", data=data, headers={"HX-Request": "true"})
                 assert page.status_code == 200, page.text[:300]
-                assert ("data-viewer-open data-study-uid" in page.text) is expected, level
+                assert ("data-viewer-open" in page.text) is expected, level
                 assert ("data-find-viewer-dialog" in page.text) is expected, level
     finally:
         server.shutdown()
@@ -487,3 +487,100 @@ def test_a_refused_class_is_an_error_only_when_the_retrieve_fell_short() -> None
     assert viewer.retrieve_details(**base, outcomes=[ok], datasets=[_inst(1)])["clean"] is True
     assert viewer.retrieve_details(**base, outcomes=[bad], datasets=[])["clean"] is False
     assert viewer.retrieve_details(**base, outcomes=[ok], datasets=[])["clean"] is False  # nothing arrived
+
+
+def test_the_view_button_is_the_first_column_and_the_others_can_be_moved(tmp_path) -> None:
+    import re
+
+    server, app, remote = _app(tmp_path)
+    try:
+        with TestClient(app) as client:
+            data = {"remote_id": remote.id, "level": "STUDY", "include": ["StudyInstanceUID", "PatientName"], "key_StudyDate": "20260101"}
+            html = client.post("/tools/c-find-advanced/run", data=data, headers={"HX-Request": "true"}).text
+            head = re.search(r"<thead>(.*?)</thead>", html, re.S).group(1)
+            cells = re.findall(r"<th([^>]*)>", head)
+            assert "find-view-col" in cells[0] and "data-col" not in cells[0]  # View first, and not movable
+            assert all('draggable="true"' in cell and "data-col=" in cell for cell in cells[1:])
+            row = re.search(r"<tr data-find-row>(.*?)</tr>", html, re.S).group(1)
+            assert row.lstrip().startswith('<td class="find-view-col">')  # its button is in the first cell
+            assert 'aria-label="Quick view of the images"' in row and "<svg" in row
+            assert ">View</button>" not in html  # an icon, not the word
+            assert "data-find-columns-reset" in html
+    finally:
+        server.shutdown()
+
+
+# --- PDFs -----------------------------------------------------------------------
+
+PDF = b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n"
+
+
+def _pdf_instance(data: bytes = PDF):
+    from app.pdf_dicom import PdfSource, encapsulate_pdf
+
+    ds = encapsulate_pdf(
+        PdfSource(name="report.pdf", data=data), patient_name="DOE^JANE", patient_id="12345", study_uid=STUDY, series_uid=SERIES
+    )
+    return ds
+
+
+def test_a_pdf_series_has_its_document_without_the_padding_byte() -> None:
+    _token, view = viewer.VIEWS.put([_pdf_instance(PDF + b"x")])  # odd length: DICOM pads it with a zero byte
+    assert view.pages == [] and view.pdfs() == [0]
+    assert view.pdf_bytes(0) == PDF + b"x"
+    with pytest.raises(PreviewError):
+        view.pdf_bytes(1)
+
+
+def test_a_document_that_is_not_a_pdf_is_not_served() -> None:
+    cda = _pdf_instance(b"<ClinicalDocument/>")
+    cda.MIMETypeOfEncapsulatedDocument = "text/xml"
+    _token, view = viewer.VIEWS.put([cda])
+    assert view.pdfs() == [] and view.other_documents() == ["text/xml"]
+    fake = _pdf_instance(b"not really a pdf")
+    _token, view = viewer.VIEWS.put([fake])
+    with pytest.raises(PreviewError):
+        view.pdf_bytes(0)
+
+
+def test_a_pdf_series_is_shown_in_a_frame_with_the_headers_that_allow_it(tmp_path) -> None:
+    server, app, remote = _app_with(tmp_path, _pdf_instance())
+    try:
+        with TestClient(app) as client:
+            html = client.post("/tools/c-find-advanced/view", data={"remote_id": remote.id, "study_uid": STUDY}).text
+            assert "<iframe" in html and ".pdf" in html and "data-viewer-canvas" not in html
+            assert "Stretch contrast" not in html and "Open PDF 1 in a new tab" in html
+            assert "Encapsulated PDF Storage" in html  # in the retrieve details: what arrived
+            token = _token_in_pdf(html)
+            pdf = client.get(f"/tools/c-find-advanced/view/{token}/0.pdf")
+            assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
+            assert pdf.headers["content-type"] == "application/pdf"
+            assert pdf.headers["x-frame-options"] == "SAMEORIGIN"
+            assert pdf.headers["content-security-policy"] == "frame-ancestors 'self'"
+            assert pdf.headers["cache-control"] == "no-store" and pdf.headers["x-content-type-options"] == "nosniff"
+            assert client.get(f"/tools/c-find-advanced/view/{token}/3.pdf").status_code == 422
+            client.post("/tools/c-find-advanced/view/release", data={"token": token})
+            assert client.get(f"/tools/c-find-advanced/view/{token}/0.pdf").status_code == 410
+            # Every other page keeps the blanket "never framed" headers.
+            other = client.get("/tools/c-find-advanced")
+            assert other.headers["x-frame-options"] == "DENY" and "frame-ancestors 'none'" in other.headers["content-security-policy"]
+    finally:
+        server.shutdown()
+
+
+def _token_in_pdf(html: str) -> str:
+    import re
+
+    return re.search(r'/view/([A-Za-z0-9_-]+)/0\.pdf', html).group(1)
+
+
+def test_a_document_of_another_type_says_what_it_is(tmp_path) -> None:
+    cda = _pdf_instance(b"<ClinicalDocument/>")
+    cda.MIMETypeOfEncapsulatedDocument = "text/xml"
+    server, app, remote = _app_with(tmp_path, cda)
+    try:
+        with TestClient(app) as client:
+            html = client.post("/tools/c-find-advanced/view", data={"remote_id": remote.id, "study_uid": STUDY}).text
+            assert "text/xml" in html and "<iframe" not in html
+    finally:
+        server.shutdown()

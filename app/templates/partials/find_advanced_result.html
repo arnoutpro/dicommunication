@@ -101,6 +101,7 @@
   <div class="find-table-head">
   <h3 class="result-subhead">{% if kind == "sr_series" %}Structured Report series{% elif kind == "sr_content" %}Structured Report contents{% elif kind in ("series_list", "series_list_combined") %}Series{% else %}Returned records{% endif %}</h3>
     <span class="badge">{{ "{:,}".format(result.records|length) }}</span>
+    <button class="button compact" type="button" data-find-columns-reset hidden title="Put the columns back in their usual order">Reset column order</button>
     <span class="hint" data-find-export-hint>{% if kind == "sr_series" %}Same Study Instance UID, different Series Instance UID, modality SR.{% elif kind in ("series_list", "series_list_combined") %}Every series of each matched study, or only those matching the typed Series Description.{% else %}Click a row to reuse Study / Series UIDs at the next level.{% endif %}</span>
   </div>
   <div class="find-patient-summary" data-find-patient-summary-result hidden></div>
@@ -109,21 +110,21 @@
     <table class="find-table" data-find-table>
       <thead>
         <tr>
+          {% if can_view %}<th class="find-view-col" title="Quick look at the images">View</th>{% endif %}
           {% for key in columns %}
-          <th title="{{ key }}">{{ labels.get(key, key.replace("_", " ")) }}</th>
+          <th data-col="{{ key }}" draggable="true" tabindex="0" title="{{ key }} · drag to move this column, or Alt+Left / Alt+Right">{{ labels.get(key, key.replace("_", " ")) }}</th>
           {% endfor %}
-          {% if can_view %}<th title="Quick look at the images">View</th>{% endif %}
         </tr>
       </thead>
       <tbody>
         {% for row in result.records %}
         <tr data-find-row>
+          {% if can_view %}
+          <td class="find-view-col">{% if row.get("StudyInstanceUID") %}<button class="button compact find-view-button" type="button" data-viewer-open data-study-uid="{{ row.get('StudyInstanceUID') }}" data-series-uid="{{ row.get('SeriesInstanceUID', '') }}" aria-label="Quick view of the images" title="Quick view of the images"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v13"></path><path d="M12 5 5.5 3.8"></path><path d="M12 5 18.5 3.8"></path><path d="M5 6C3.5 11 4.5 16.5 8.5 20.5"></path><path d="M19 6c1.5 5 .5 10.5-3.5 14.5"></path><path d="M12 8.5Q8 10 4.6 8.8"></path><path d="M12 12Q8 13.5 4.2 12.6"></path><path d="M12 15.5Q9 17 5.6 16.4"></path><path d="M12 8.5Q16 10 19.4 8.8"></path><path d="M12 12Q16 13.5 19.8 12.6"></path><path d="M12 15.5Q15 17 18.4 16.4"></path></svg></button>{% endif %}</td>
+          {% endif %}
           {% for key in columns %}
           <td data-key="{{ key }}">{{ row.get(key, "") }}</td>
           {% endfor %}
-          {% if can_view %}
-          <td>{% if row.get("StudyInstanceUID") %}<button class="button compact" type="button" data-viewer-open data-study-uid="{{ row.get('StudyInstanceUID') }}" data-series-uid="{{ row.get('SeriesInstanceUID', '') }}">View</button>{% endif %}</td>
-          {% endif %}
         </tr>
         {% endfor %}
       </tbody>
