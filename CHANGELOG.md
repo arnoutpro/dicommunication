@@ -21,6 +21,7 @@
 
 ### Changes
 
+- **No more NuGet package.** The Windows MSI workflow no longer wraps the installer as a `dicommunication.msi` NuGet package, pushes it to GitHub Packages or attaches a `.nupkg` to the release, and the `nuget_from_release` option is gone (the workflow has no inputs now, and no longer asks for the `packages: write` permission). Installing from that feed needed a personal access token, so the GitHub Release was always the way to download it. The MSI itself is unchanged. Package versions already on GitHub Packages stay until they are deleted in the repository's Packages settings.
 - **Dicom Send says that the receiving archive must know the calling AE.** A note in step 1 (under Send to) and one in step 4 say that the calling AE Title chosen under *Present as* must be registered as a known AE on the *Send to* archive, with this computer's address and port, and be allowed to store; otherwise the send fails. When the archive refuses the association, the result now names the archive and the AE Title to register.
 
 ## 0.15.7

@@ -20,11 +20,9 @@ Needs Python 3.12+ and the .NET SDK (for `dotnet tool install`).
 .\packaging\windows\build.ps1
 ```
 
-It installs WiX and its extensions itself if they are not already there. CI does the same on `windows-latest` and uploads `dicommunication-*-win64.msi` (artifact `dicommunication-msi`). `build.ps1` also wraps the MSI as `dicommunication.msi.<version>.nupkg`.
+It installs WiX and its extensions itself if they are not already there. CI does the same on `windows-latest` and uploads `dicommunication-*-win64.msi` (artifact `dicommunication-msi`).
 
-A `v*` tag publishes that nupkg to GitHub Packages (`https://nuget.pkg.github.com/arnoutpro/index.json`, package id `dicommunication.msi`) and attaches the MSI and the nupkg to the GitHub Release. GitHub has no native MSI feed; this is a NuGet package whose `tools/` folder holds the installer. Installing from GitHub Packages requires a PAT even when the repo is public, so use the Release asset for anonymous downloads.
-
-To publish an already-cut GitHub Release as a package without rebuilding, run **Windows MSI** with `nuget_from_release` set to the tag. Releases up to 0.11.2 hold the old desktop MSI under another file name, so this only works for a release that has a `dicommunication-*-win64.msi`.
+The MSI is not built when a tag is pushed: start **Actions → Windows MSI → Run workflow** yourself and choose the `v*` tag under "Use workflow from". On a tag the run attaches the MSI to the GitHub Release. (Versions up to 0.15.7 also published a NuGet package, `dicommunication.msi`, on GitHub Packages; that was dropped.)
 
 Unsigned MSIs trigger SmartScreen. Code signing is a follow-up; keep the certificate out of git.
 
