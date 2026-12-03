@@ -1,0 +1,13 @@
+{
+  "source": "arnoutpro/hl7-fhir-message-analyzers",
+  "version": "0.1.0",
+  "commit": "224bb2cc4703d83fef258dea2b70e7431582dfe3",
+  "files": {
+    "app/static/css/analyzer-page.css": "74637caa327a6ea59de52111ed4427a15098444d89052c490ff8e1693a05469d",
+    "app/static/css/analyzer.css": "5de8f26d7304b0a44c9475f8f77b8ad5146bc2e1fe1c0b77163a9bf0ff8db6cc",
+    "app/static/js/analyzers/fhir-analyzer.js": "b9770b2a5e0a351eb6e17a4db8da8d80ac7ad56abcbb14e2388f90b89b9100ab",
+    "app/static/js/analyzers/hl7-analyzer.js": "f9c2b8603765fbe2488cf02b8fb84834b464258a2dae7a50ad7fe49047341317",
+    "app/templates/partials/fhir_analyzer_body.html": "3657bc22d036df84b46d9231d13f20a8dd73dacc99523e0ce7d408502c530cc3",
+    "app/templates/partials/hl7_analyzer_body.html": "e6724380af97322ec742ac6369530aefd87391f0f8efd72461c382759b6ba21d"
+  }
+}

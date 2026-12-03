@@ -19,4 +19,3 @@ data/*.log
 *.msi
 *.dmg
 packaging/windows/harvested.wxs
-analyzers/node_modules/
