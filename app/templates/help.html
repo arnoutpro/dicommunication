@@ -41,6 +41,7 @@
     <li><a href="#send-image">Send Image to PACS</a></li>
     <li><a href="#hl7-send">HL7 send</a></li>
     <li><a href="#hl7-analyzer">HL7 Analyzer</a></li>
+    <li><a href="#fhir-analyzer">FHIR Analyzer</a></li>
     <li><a href="#tag-editor">Tag Editor</a></li>
     <li><a href="#anonymize">Dicom Anonymizer</a></li>
     <li><a href="#dicom-router">Dicom Router</a></li>
@@ -576,6 +577,20 @@
     <li><strong>Respond</strong> — the ACK builder (AA, AE or AR, with an error text), <em>Compare…</em> to diff two messages or check an ACK against its original, and under <em>Next messages and templates</em> ORR accept and reject stubs and an ORU shell. Generated replies are stubs: check them before sending.</li>
   </ul>
   <p>Copying, downloading, screenshots and <em>Open in HL7 send</em> are what take a message out of the page. Text from a real patient is still patient data on your screen.</p>
+</section>
+
+<section class="panel help-section" id="fhir-analyzer">
+  <header class="panel-head">
+    <h2>FHIR Analyzer</h2>
+    <a href="/tools/fhir-analyzer">Open</a>
+  </header>
+  <p>Paste a FHIR resource or Bundle (JSON, or XML which is read as JSON) to read it and check it. <strong>It runs in your browser and keeps nothing</strong>, like the HL7 Analyzer: no upload, no server log, nothing saved in the browser.</p>
+  <ul>
+    <li><strong>Message</strong> — <em>Parse</em>, <em>Format</em> (pretty-print or convert XML), <em>Scrub PHI</em> (synthetic names, identifiers, phones and addresses, with undo), samples and <em>Import</em> (CSV or JSON). A Bundle becomes a list of its entries.</li>
+    <li><strong>Inspect</strong> — <em>Overview</em> shows key facts and a filterable list of the important paths; <em>Structure</em> shows the tree and resolves references inside a Bundle. The checks cover required fields, common codes, dates and references; they are not validation against a FHIR profile.</li>
+    <li><strong>Respond</strong> — the OperationOutcome builder, <em>Compare…</em> for a path diff of two resources, and related resource templates. Generated resources are stubs: check them before using them.</li>
+  </ul>
+  <p>From the HL7 Analyzer, <em>As FHIR</em> → <em>Open in FHIR Analyzer</em> hands the converted Bundle over in the same tab.</p>
 </section>
 
 <section class="panel help-section" id="tag-editor">

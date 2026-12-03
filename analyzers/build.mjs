@@ -38,6 +38,7 @@ const fingerprint = sourceFingerprint();
 
 const entries = {
   'hl7-analyzer': 'src/entry-hl7.ts',
+  'fhir-analyzer': 'src/entry-fhir.ts',
 };
 
 for (const [name, entry] of Object.entries(entries)) {
