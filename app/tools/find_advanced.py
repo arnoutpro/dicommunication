@@ -42,6 +42,7 @@ from app.tools.find_keys import (
     LEVEL_LABELS,
     MAX_RECORDS,
     build_identifier,
+    display_record,
     keys_for_level,
     options_from_payload,
     record_from_dataset,
@@ -211,7 +212,7 @@ def _collect_c_find(assoc, identifier: Dataset, columns: list[str], cap: int = M
             if len(records) >= cap:
                 truncated = True
                 continue
-            records.append(record_from_dataset(identifier_ds, columns))
+            records.append(display_record(record_from_dataset(identifier_ds, columns)))
         elif code == 0x0000:
             continue
         else:

@@ -1803,6 +1803,47 @@ def format_dt(value: str) -> str:
     return text
 
 
+_DA_VALUE = re.compile(r"^(\d{4})(\d{2})(\d{2})$")
+_TM_VALUE = re.compile(r"^(\d{2})(\d{2})?(\d{2})?(?:\.(\d{1,6}))?$")
+
+
+def format_da(value: str) -> str:
+    """A DICOM date (``20260617``) as ``2026-06-17``, which Excel reads as a date; anything else as it came."""
+    match = _DA_VALUE.match(value.strip())
+    return "-".join(match.groups()) if match else value
+
+
+def format_tm(value: str) -> str:
+    """A DICOM time (``081122``) as ``08:11:22``; a fraction is kept only when it is not zero."""
+    match = _TM_VALUE.match(value.strip())
+    if not match:
+        return value
+    hour, minute, second, fraction = match.groups()
+    text = hour
+    if minute:
+        text += f":{minute}"
+        if second:
+            text += f":{second}"
+            if fraction and fraction.strip("0"):
+                text += "." + fraction.rstrip("0")
+    return text
+
+
+def display_record(record: dict[str, str]) -> dict[str, str]:
+    """A result row with its dates and times in a readable form (for the table, Copy and the exports).
+
+    Only for showing: a search value still goes out as YYYYMMDD and HHMMSS."""
+    shown = dict(record)
+    for keyword, value in record.items():
+        key = lookup_key(keyword)
+        if key and value:
+            if key.vr == "DA":
+                shown[keyword] = format_da(value)
+            elif key.vr == "TM":
+                shown[keyword] = format_tm(value)
+    return shown
+
+
 def _read_key(dataset: Dataset, keyword: str) -> str:
     key = lookup_key(keyword)
     if key and key.private_creator:
