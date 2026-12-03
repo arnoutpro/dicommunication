@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- **The Docker image builds again.** It stopped at `No such file or directory: 'gcc'`: py7zr (7z import, since 0.15.1) needs inflate64, pybcj and pyppmd, which have no prebuilt wheel for the newest Python yet, and the slim image has no compiler. The Dockerfile now builds the wheels in a first stage on the full Python image (which has a compiler) and installs them in the slim image, without apt-get and without leaving a compiler or the wheels in the final image. The last image that built was from before 0.15.1.
+- **A test that probes the HTTPS server could fail once on a slow Windows runner** and stop the MSI build before the installer was made. It now tries a few times.
+
 ## 0.15.8
 
 ### New

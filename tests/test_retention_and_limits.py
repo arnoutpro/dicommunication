@@ -278,7 +278,13 @@ def test_server_is_up_answers_for_https_with_a_self_signed_certificate(tmp_path:
             if server.started:
                 break
             time.sleep(0.05)
-        assert launcher.server_is_up(f"https://127.0.0.1:{port}/health", timeout=2)
+        # The first HTTPS answer can be slow on a busy CI machine (it failed once on a Windows runner): try a few times.
+        for _ in range(10):
+            if launcher.server_is_up(f"https://127.0.0.1:{port}/health", timeout=3):
+                break
+            time.sleep(0.5)
+        else:
+            raise AssertionError("the HTTPS server never answered")
         assert not launcher.server_is_up(f"http://127.0.0.1:{port}/health", timeout=1)  # plain HTTP to an HTTPS port
     finally:
         server.should_exit = True
