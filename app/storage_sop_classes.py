@@ -83,3 +83,45 @@ _NOT_C_STORE = ("Storage Commitment", "Media Storage Directory")
 
 # Everything the local Storage SCP negotiates when Accept C-STORE is on.
 ALL_STORAGE_SOP_CLASSES: tuple[Any, ...] = _every_storage_sop_class()
+
+
+# Philips Medical Systems' own UID root. Philips products (Vue PACS, IntelliSpace, ultrasound and cardiology systems)
+# define private SOP Classes under it, for example 1.3.46.670589.2.5.1.1 and 1.3.46.670589.45.1. They are listed in
+# Philips' DICOM conformance statements, which are not always consistent about their names, so Dicommunication shows
+# them as "Philips private SOP Class" with the UID and does not guess a name.
+PHILIPS_PRIVATE_ROOT = "1.3.46.670589."
+
+
+def is_philips_private(uid: object) -> bool:
+    """True for a SOP Class UID in Philips' own root (a Philips private class)."""
+    return str(uid).startswith(PHILIPS_PRIVATE_ROOT)
+
+
+def sop_class_label(uid: object, name: str = "") -> str:
+    """How a SOP Class is shown: its standard name, or "Philips private SOP Class <uid>" for a Philips private one.
+
+    ``name`` is what the library calls it; for an unknown UID that is the UID itself.
+    """
+    uid = str(uid)
+    if is_philips_private(uid):
+        return f"Philips private SOP Class {uid}"
+    return name if name and name != uid else uid
+
+
+def register_philips_storage_class(uid: object) -> None:
+    """Teach pynetdicom that a Philips private SOP Class is stored with C-STORE.
+
+    pynetdicom looks a SOP Class up to find its service when a C-STORE arrives, and does not know private classes: without
+    this the store fails with "No supported service class available for the SOP Class UID". Registered once per UID for
+    the life of the program; a UID that is already known is left alone.
+    """
+    from pynetdicom import sop_class
+    from pynetdicom.service_class import StorageServiceClass
+
+    uid = str(uid)
+    if not is_philips_private(uid):
+        raise ValueError(f"{uid} is not a Philips private SOP Class")
+    if uid in sop_class._STORAGE_CLASSES.values():  # already registered
+        return
+    keyword = "PhilipsPrivate_" + uid[len(PHILIPS_PRIVATE_ROOT):].replace(".", "_")
+    sop_class.register_uid(uid, keyword, StorageServiceClass)

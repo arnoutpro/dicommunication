@@ -675,3 +675,48 @@ def test_a_pdf_with_no_mime_type_or_stored_as_base64_is_still_found() -> None:
     blobs = raw_inspect.payloads(raw)
     assert [blob["kind"] for blob in blobs] == ["pdf"]
     assert raw_inspect.payload_bytes(raw, 0).startswith(b"%PDF")
+
+
+# --- Philips private SOP Classes -----------------------------------------------
+
+PHILIPS_CLASS = "1.3.46.670589.2.5.1.1"
+
+
+def test_philips_private_classes_are_told_apart_and_labelled_as_philips() -> None:
+    from app.storage_sop_classes import is_philips_private, sop_class_label
+
+    assert is_philips_private(PHILIPS_CLASS) and is_philips_private("1.3.46.670589.45.1")
+    assert not is_philips_private("1.3.46.67058.1") and not is_philips_private("1.2.840.10008.5.1.4.1.1.2")
+    assert not is_philips_private("1.3.46.670589")  # the root itself is not a class
+    assert sop_class_label(PHILIPS_CLASS, PHILIPS_CLASS) == f"Philips private SOP Class {PHILIPS_CLASS}"
+    assert sop_class_label("1.2.840.10008.5.1.4.1.1.2", "CT Image Storage") == "CT Image Storage"
+    assert sop_class_label("1.2.3.4", "1.2.3.4") == "1.2.3.4"  # another unknown class stays a bare UID
+
+
+def test_a_philips_private_object_can_be_moved_here_and_is_labelled(tmp_path) -> None:
+    philips = _ecg()
+    philips.SOPClassUID = PHILIPS_CLASS
+    philips.file_meta.MediaStorageSOPClassUID = PHILIPS_CLASS
+    server, app, remote = _app_with(tmp_path, philips)
+    try:
+        with TestClient(app) as client:
+            html = client.post("/tools/c-find-advanced/view", data={"remote_id": remote.id, "study_uid": STUDY}).text
+            assert "turned away these SOP Classes" not in html  # it was accepted
+            assert "data-viewer-canvas" in html  # and what arrived could be shown
+            assert f"Philips private SOP Class {PHILIPS_CLASS}" in html  # in "What arrived" and the accepted contexts
+    finally:
+        server.shutdown()
+
+
+def test_a_private_class_from_another_vendor_is_still_refused(tmp_path) -> None:
+    other = _ecg()
+    other.SOPClassUID = "1.2.826.0.1.3680043.9.7777.1"  # a private root that is not Philips'
+    other.file_meta.MediaStorageSOPClassUID = other.SOPClassUID
+    server, app, remote = _app_with(tmp_path, other)
+    try:
+        with TestClient(app) as client:
+            html = client.post("/tools/c-find-advanced/view", data={"remote_id": remote.id, "study_uid": STUDY}).text
+            assert "turned away these SOP Classes" in html and "1.2.826.0.1.3680043.9.7777.1" in html
+            assert "Philips private" not in html
+    finally:
+        server.shutdown()

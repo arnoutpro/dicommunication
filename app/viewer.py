@@ -249,5 +249,6 @@ def _uid_name(uid: str) -> str:
         return "—"
     from pydicom.uid import UID
 
-    name = UID(uid).name
-    return name if name and name != uid else uid
+    from app.storage_sop_classes import sop_class_label
+
+    return sop_class_label(uid, UID(uid).name)
