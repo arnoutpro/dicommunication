@@ -1,7 +1,7 @@
 {
   "source": "arnoutpro/dicomtagcompare",
   "version": "0.1.0",
-  "commit": "119b270c760baacd08b177385a10c769934ce7f9",
+  "commit": "8631a3f9abaa84ac2ece7403a063c82b85472300",
   "files": {
     "app/static/css/dicom-compare-page.css": "db3ae8b65ba87ce330ad61947df9abea53661f5ff9591293f408f6dcfa20b813",
     "app/static/css/dicom-compare.css": "344e6ba8303d5e887f5b59e4bd42220ef516e792dc05f3a87d0c7f9da8553740",
