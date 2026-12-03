@@ -1,0 +1,42 @@
+name: Tag Compare check
+
+# A new release of dicomtagcompare opens a pull request that changes these files (see tagcompare/README.md).
+# This checks such a pull request, on Linux and on Windows (line endings), before anyone merges it.
+on:
+  pull_request:
+    paths:
+      - "tagcompare/**"
+      - "app/static/js/tagcompare/**"
+      - "app/static/css/dicom-compare*.css"
+      - "app/templates/partials/dicom_compare_body.html"
+      - "app/templates/dicom_compare.html"
+      - ".github/workflows/tagcompare-check.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Tag Compare tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: python -m pip install --upgrade pip && python -m pip install -r requirements-dev.txt
+
+      - name: Test
+        run: python -m pytest -q tests/test_tagcompare.py tests/test_vendor_tagcompare.py tests/test_registry.py tests/test_flat_style.py

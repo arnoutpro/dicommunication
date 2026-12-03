@@ -7,3 +7,9 @@ analyzers/** text eol=lf
 app/static/js/analyzers/* text eol=lf
 app/static/css/analyzer*.css text eol=lf
 app/templates/partials/*_analyzer_body.html text eol=lf
+
+# The same for DICOM Tag Compare (tests/test_tagcompare.py).
+tagcompare/** text eol=lf
+app/static/js/tagcompare/* text eol=lf
+app/static/css/dicom-compare*.css text eol=lf
+app/templates/partials/dicom_compare_body.html text eol=lf
