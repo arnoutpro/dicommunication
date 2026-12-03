@@ -99,7 +99,12 @@ The screenshots follow your GitHub theme (light or dark). They come from a demo 
 
 ## What's new in 0.15
 
-The full list is in [CHANGELOG.md](CHANGELOG.md). 0.15.6 and 0.15.7 are **beta** releases; 0.15.8 and 0.15.9 are regular releases; 0.15.4 was never released.
+The full list is in [CHANGELOG.md](CHANGELOG.md). 0.15.6 and 0.15.7 are **beta** releases; 0.15.8, 0.15.9 and 0.15.10 are regular releases; 0.15.4 was never released.
+
+**DICOM Tag Compare and Philips private SOP classes (0.15.10)**
+
+- **A DICOM Tag Compare page** in a new General group: paste the tags of one to three DICOM objects to see which match, differ or exist in only one, with standard and private tag names; structured reports are compared by measurement; scrub and mask the patient identification. It runs in the browser and keeps nothing. Built in its own repository, `dicomtagcompare`, and taken in as checksummed files, like the analyzers.
+- **The local listener accepts Philips private SOP Classes** (UID root `1.3.46.670589`) and labels them "Philips private SOP Class <UID>".
 
 **HL7 and FHIR analyzers (0.15.9)**
 
@@ -301,7 +306,7 @@ DICOMM_HTTP_BIND=0.0.0.0 DICOMM_ALLOWED_HOSTS=dicomm.example.org docker compose 
 Startup names the address the UI was published on, so `docker compose logs` answers "why can I not reach this from my laptop":
 
 ```
-Dicommunication 0.15.9 started (data dir /app/data, log level INFO)
+Dicommunication 0.15.10 started (data dir /app/data, log level INFO)
 Web UI published on 127.0.0.1:8080 — reachable from the Docker host only. This is the
 default. To reach it from another machine, restart with DICOMM_HTTP_BIND=0.0.0.0
 (that turns on sign-in and HTTPS).
