@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- **The local listener accepts Philips private SOP Classes.** A Philips PACS offers private SOP Classes under Philips' own UID root, `1.3.46.670589` (for example `1.3.46.670589.2.5.1.1` and `1.3.46.670589.45.1`), when it moves objects here; the listener turned them away, and the retrieve details listed them as refused. It now accepts any class under that root, for the one association that offers it and with the transfer syntaxes the PACS proposes, and stores what arrives in memory like any other object. Everywhere they are shown (the viewer's retrieve details, the incoming associations) they are called **"Philips private SOP Class <UID>"**, so it is clear whose they are. No name is given to a UID: Philips' conformance statements do not always agree on what a private class is called. A private class from any other vendor is still refused. What the quick viewer can show of such an object is unchanged: an image, waveform, PDF or text is drawn, anything else is listed by its attributes.
 ## 0.15.9
 
 ### New

@@ -9,7 +9,7 @@ from pynetdicom.sop_class import ModalityWorklistInformationFind, Verification
 
 from app.applog import log
 from app.mwl import entry_to_dataset, matches_entry, query_from_identifier
-from app.storage_sop_classes import ALL_STORAGE_SOP_CLASSES
+from app.storage_sop_classes import ALL_STORAGE_SOP_CLASSES, is_philips_private, register_philips_storage_class, sop_class_label
 from app.store import ConfigStore
 
 
@@ -92,6 +92,7 @@ class WorklistSCP:
                 for sop in ALL_STORAGE_SOP_CLASSES:
                     ae.add_supported_context(sop)
                 handlers.append((evt.EVT_C_STORE, self._on_store))
+                handlers.append((evt.EVT_REQUESTED, self._on_requested))
                 handlers.append((evt.EVT_ESTABLISHED, self._on_association))
             self.server = ae.start_server(
                 (bind_host, config.local.port),
@@ -135,6 +136,27 @@ class WorklistSCP:
                 yield 0xFF00, entry_to_dataset(entry)
         yield 0x0000, None
 
+    def _on_requested(self, event) -> None:
+        """Accept the Philips private SOP Classes a PACS offers.
+
+        pynetdicom only accepts the classes it was given up front, and Philips defines many private ones under its own
+        UID root (1.3.46.670589). They are accepted for this one association, with the transfer syntaxes it proposes, so
+        a Philips PACS can move any of its own objects here. Classes from any other private root stay refused.
+        """
+        try:
+            from pynetdicom.presentation import build_context
+
+            assoc = event.assoc
+            known = {str(context.abstract_syntax) for context in assoc.acceptor.supported_contexts}
+            for context in assoc.requestor.requested_contexts:
+                uid = str(context.abstract_syntax)
+                if is_philips_private(uid) and uid not in known:
+                    known.add(uid)
+                    register_philips_storage_class(uid)
+                    assoc.acceptor.supported_contexts.append(build_context(uid, [str(ts) for ts in context.transfer_syntax]))
+        except Exception as exc:  # noqa: BLE001 — a failure here must only mean the class is refused, as before
+            log.debug("Could not accept a Philips private SOP Class: %s", exc)
+
     def _on_association(self, event) -> None:
         """Note an association made to this listener (see StorageInbox.note_association)."""
         try:
@@ -142,7 +164,8 @@ class WorklistSCP:
 
             def describe(context) -> dict:
                 syntax = context.transfer_syntax[0].name if getattr(context, "transfer_syntax", None) else ""
-                return {"sop_class": str(context.abstract_syntax.name), "uid": str(context.abstract_syntax), "transfer_syntax": syntax}
+                uid = str(context.abstract_syntax)
+                return {"sop_class": sop_class_label(uid, str(context.abstract_syntax.name)), "uid": uid, "transfer_syntax": syntax}
 
             STORAGE_INBOX.note_association(
                 {
