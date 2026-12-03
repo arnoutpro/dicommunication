@@ -32,19 +32,32 @@ HL7 send page reads it in `app/static/js/app.js`.
 
 ## Updating
 
-1. Change the code in the shared repository, test it there (`npm test`), bump `version` in its `package.json`, merge, and
-   tag `v<version>`; its *Release* workflow builds and attaches the files.
-2. Download the release's files (or run `npm run build` in a checkout of that tag) and take them in:
+**A new release of the shared repository opens a pull request here by itself.** Its *Release* workflow builds the
+files, runs `analyzers/vendor.py --changelog` on a clone of this repository, pushes a branch `analyzers/v<version>` and
+opens a pull request with the six files, the new `UPSTREAM.json` and a line in the CHANGELOG. The *Analyzers check*
+workflow runs the analyzer tests on that pull request on Linux and Windows. You review it and merge it; nothing is
+merged for you. After merging, run **Windows MSI** on `main` as for any change.
+
+That needs one secret, **`DICOMMUNICATION_TOKEN`**, in the shared repository (Settings → Secrets and variables →
+Actions): a fine-grained personal access token for this repository only, with *Contents: read and write* and *Pull
+requests: read and write*. Without it the release still works and only says so in its log. The token expires; when it
+does, the release's log says it could not push, and a new token goes in the same place.
+
+To take a release in by hand (or when the automatic pull request did not come):
+
+1. Download the release's files (or run `npm run build` in a checkout of that tag of the shared repository).
+2. Run
 
    ```bash
-   python3 analyzers/vendor.py /path/to/dist/dicommunication
+   python3 analyzers/vendor.py /path/to/dist/dicommunication --changelog
    ```
 
-   It checks every file against the build's `manifest.json`, copies them to the places above and rewrites
-   `UPSTREAM.json`.
-3. Run the tests and commit the changed files with `UPSTREAM.json`.
+   It checks every file against the build's `manifest.json`, copies them to the places above, rewrites `UPSTREAM.json`
+   and adds the CHANGELOG line.
+3. Run the tests and commit.
 
-`tests/test_analyzers.py` fails when one of the six files was edited here instead of in the shared repository (it checks
-them against `UPSTREAM.json`, ignoring line endings), so a hand edit cannot go unnoticed. Anything specific to
-Dicommunication, such as the wrapper attributes or a different look, belongs in the shared repository's
-`targets/dicommunication/` and `src/targets/dicommunication/`, not here.
+Changing the analyzers themselves is done in the shared repository (test it there with `npm test`, bump `version` in its
+`package.json`, merge, publish a release). `tests/test_analyzers.py` fails when one of the six files was edited here
+instead (it checks them against `UPSTREAM.json`, ignoring line endings). Anything specific to Dicommunication, such as
+the wrapper attributes or a different look, belongs in the shared repository's `targets/dicommunication/` and
+`src/targets/dicommunication/`, not here.
