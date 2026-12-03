@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ tool.name }} · Dicommunication{% endblock %}
+{% block body_class %}page-analyzer{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ static_url('css/analyzer.css') }}">
+  <link rel="stylesheet" href="{{ static_url('css/analyzer-page.css') }}">
+{% endblock %}
+{% block content %}
+<div class="az-app az-page">
+  {% include "partials/fhir_analyzer_body.html" %}
+</div>
+<script src="{{ static_url('js/analyzers/fhir-analyzer.js') }}"></script>
+{% endblock %}

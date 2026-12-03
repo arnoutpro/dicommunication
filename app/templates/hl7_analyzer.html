@@ -6,7 +6,7 @@
   <link rel="stylesheet" href="{{ static_url('css/analyzer-page.css') }}">
 {% endblock %}
 {% block content %}
-{% set fhir_analyzer_url = '' %}
+{% set fhir_analyzer_url = href('/tools/fhir-analyzer') %}
 <div class="az-app az-page">
   {% include "partials/hl7_analyzer_body.html" %}
 </div>

@@ -15,7 +15,7 @@ It is **one application with seven products**, picked with the tool switcher at 
 
 | Product | What it is for |
 | --- | --- |
-| **Dicommunication** | The network, DIMSE and HL7 workstation tools: Dashboard, Testbench, C-ECHO board, Worklist, Network PING, C-ECHO, C-STORE, PDF to DICOM, C-FIND, MWL C-FIND, Send Image to PACS, Tag Editor, HL7 send and HL7 Analyzer |
+| **Dicommunication** | The network, DIMSE and HL7 workstation tools: Dashboard, Testbench, C-ECHO board, Worklist, Network PING, C-ECHO, C-STORE, PDF to DICOM, C-FIND, MWL C-FIND, Send Image to PACS, Tag Editor, HL7 send, HL7 Analyzer and FHIR Analyzer |
 | **Dicomtag Analytics** | Study Root C-FIND at Study, Series or Image level with any DICOM tag (including Vue ELSCINT1 keys), saved queries, and listing and retrieving DICOM Structured Reports |
 | **Dicom Anonymizer** | Query a PACS, pick studies and series, retrieve them, anonymize them (four modes) and export them to a folder or a ZIP |
 | **Dicom Router** | Scheduled C-FIND rules with optional retrieve-and-forward, rules that watch a folder and send new PDFs or DICOM files (loose files, study folders, `.zip` and `.7z`) to a PACS, and a status dashboard with a chart per rule |
@@ -175,6 +175,7 @@ Earlier highlights, each with its details in the changelog:
 - [Worklist](#worklist)
 - [HL7 send](#hl7-send)
 - [HL7 Analyzer](#hl7-analyzer)
+- [FHIR Analyzer](#fhir-analyzer)
 - [Talking to Orthanc on a LAN](#talking-to-orthanc-on-a-lan)
 - [JSON API](#json-api)
 - [Add a tool plugin](#add-a-tool-plugin)
@@ -199,6 +200,7 @@ It **does**:
 - Scan a folder, ZIP or 7z file of DICOM files and send them to a PACS, with optional edits applied on the way (Dicom Import)
 - Send an HL7 v2 message over TCP (MLLP by default) to a host:port
 - Analyze an HL7 v2 message in the browser: segments and fields, checks, scrub, compare with its ACK, build the reply (HL7 Analyzer)
+- Analyze a FHIR resource or Bundle (JSON or XML) in the browser: elements, references, checks, scrub, compare, build an OperationOutcome (FHIR Analyzer)
 - Ask for a sign-in, with roles, over HTTPS, and keep an audit log, when it can be reached from other computers ([Security](#security))
 
 It **does not**:
@@ -702,10 +704,20 @@ curl -s -X POST http://127.0.0.1:8080/api/tools/hl7-send/run \
 `/tools/hl7-analyzer`, in the **HL7** group of the sidebar next to HL7 send. Paste an HL7 v2 message (or load a sample, or import a CSV or JSON file) and work with it in three panels:
 
 - **Message**: **Parse**, **Scrub PHI** (replaces name, MRN, accession and address fields with synthetic values, with an undo), **Clear**, **Load** a sample, **Import**, and **Open in HL7 send**, which hands the message to the HL7 send page in the same tab. A log with several messages is split into a list.
-- **Inspect**: *Overview* (a searchable list of every field with its HL7 tag and description), *Structure* (segments as a tree) and *As FHIR* (the message mapped to a FHIR Bundle, with the fields that could not be mapped); the checks for structure, required fields and HL7 tables; the message type, control ID and version; export as CSV or JSON.
+- **Inspect**: *Overview* (a searchable list of every field with its HL7 tag and description), *Structure* (segments as a tree) and *As FHIR* (the message mapped to a FHIR Bundle, with the fields that could not be mapped, and **Open in FHIR Analyzer**); the checks for structure, required fields and HL7 tables; the message type, control ID and version; export as CSV or JSON.
 - **Respond**: an **ACK builder** (AA, AE or AR with an error text, checked against the original), **Copy ACK**, **Inspect ACK**, and **Compare…**, which diffs two messages and checks a reply against its original (MSA-2 against MSH-10, MSH-11, the version and swapped applications). *Next messages and templates* builds ORR accept and reject stubs and an ORU result shell, and lists related templates.
 
 **It runs in the browser and keeps nothing.** The page loads one script (`/static/js/analyzers/hl7-analyzer.js`) and makes no request with what you paste: no upload, no server log, nothing in local storage (the original's "remember last message" and saved snippets are off here). Closing or reloading the tab forgets the message. Copying, downloading, screenshots and **Open in HL7 send** are what take it elsewhere. It is a reading and checking aid, not a certified conformance validator. The scripts come from the HL7 Analyzer of [pacsadministration.com](https://pacsadministration.com) (same author); how they were changed and how to rebuild them is in [`analyzers/README.md`](analyzers/README.md).
+
+## FHIR Analyzer
+
+`/tools/fhir-analyzer`, in its own **FHIR** group of the sidebar. Paste a FHIR resource or Bundle (JSON, or XML which is read as JSON), or load a sample, or import a CSV or JSON file, and work with it in three panels, laid out like the HL7 Analyzer:
+
+- **Message**: **Parse**, **Format** (pretty-print JSON or convert FHIR XML), **Scrub PHI** (synthetic names, identifiers, phones and addresses, with an undo), **Clear**, samples, **Import**. A Bundle is split into a list of its entries.
+- **Inspect**: *Overview* (key facts such as name, MRN, gender and date of birth for a Patient, then a searchable list of the important paths with their descriptions) and *Structure* (the resource as a tree, with references resolved inside a Bundle); the checks for required fields, common codes, dates and references; export as CSV or JSON.
+- **Respond**: an **OperationOutcome builder** (severity, code, diagnostics and an optional expression), **Copy outcome**, **Inspect outcome**, **Compare…** (a path diff of changed, removed and added values, useful for reference and identifier mismatches), and related resource templates such as the next order in a workflow.
+
+It runs in the browser and keeps nothing, like the HL7 Analyzer. The **As FHIR** tab of the HL7 Analyzer has an **Open in FHIR Analyzer** button that hands the converted Bundle over in the same tab; the HL7 Analyzer is linked back from the FHIR page when you paste an HL7 message there. It is a reading and checking aid, not a conformance validator against a FHIR profile or a FHIR server. The scripts come from the FHIR Analyzer of [pacsadministration.com](https://pacsadministration.com) (same author); see [`analyzers/README.md`](analyzers/README.md).
 
 ## Talking to Orthanc on a LAN
 
