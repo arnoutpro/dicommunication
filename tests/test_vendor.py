@@ -96,5 +96,15 @@ def test_the_changelog_is_changed_only_when_asked(vendor, tmp_path) -> None:
     before = (tmp_path / "CHANGELOG.md").read_text()
     vendor.main([str(_build(tmp_path / "build"))])
     assert (tmp_path / "CHANGELOG.md").read_text() == before
-    vendor.main([str(_build(tmp_path / "build2")), "--changelog", "--release-url", "https://example.org/r"])
-    assert "updated to version 0.2.0" in (tmp_path / "CHANGELOG.md").read_text()
+    vendor.main([str(_build(tmp_path / "build2", version="0.3.0")), "--changelog", "--release-url", "https://example.org/r"])
+    assert "updated to version 0.3.0" in (tmp_path / "CHANGELOG.md").read_text()
+
+
+def test_taking_the_same_version_again_adds_no_changelog_line(vendor, tmp_path) -> None:
+    vendor.main([str(_build(tmp_path / "build")), "--changelog"])
+    after_first = (tmp_path / "CHANGELOG.md").read_text()
+    assert after_first.count("updated to version 0.2.0") == 1
+    vendor.main([str(_build(tmp_path / "again")), "--changelog"])
+    assert (tmp_path / "CHANGELOG.md").read_text() == after_first
+    vendor.main([str(_build(tmp_path / "next", version="0.3.0")), "--changelog"])
+    assert (tmp_path / "CHANGELOG.md").read_text().count("The HL7 and FHIR analyzers are updated") == 2

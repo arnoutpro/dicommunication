@@ -83,6 +83,11 @@ def main(argv: list[str] | None = None) -> int:
     if manifest.get("target") != TARGET:
         print(f"This build is for {manifest.get('target')!r}, not {TARGET!r}.", file=sys.stderr)
         return 1
+    previous = None
+    try:
+        previous = json.loads((ROOT / "analyzers" / "UPSTREAM.json").read_text(encoding="utf-8")).get("version")
+    except (OSError, ValueError):
+        pass
     recorded: dict[str, str] = {}
     for name, destination in DESTINATIONS.items():
         data = (build / name).read_bytes()
@@ -100,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
         "files": dict(sorted(recorded.items())),
     }
     (ROOT / "analyzers" / "UPSTREAM.json").write_text(json.dumps(upstream, indent=2) + "\n", encoding="utf-8")
-    if args.changelog:
+    if args.changelog and previous != manifest["version"]:  # a note is for a new version, not for taking the same one again
         changelog = ROOT / "CHANGELOG.md"
         changelog.write_text(add_changelog_note(changelog.read_text(encoding="utf-8"), manifest["version"], args.release_url), encoding="utf-8")
     print(f"Took {SOURCE} {manifest['version']} ({manifest['commit'][:7]}): {len(recorded)} files.")
