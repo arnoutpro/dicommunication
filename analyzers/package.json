@@ -1,0 +1,12 @@
+{
+  "name": "dicommunication-analyzers",
+  "private": true,
+  "description": "Build of the HL7 and FHIR Message Analyzer scripts that Dicommunication serves from app/static/js/analyzers/",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

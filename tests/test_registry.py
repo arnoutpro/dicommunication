@@ -58,4 +58,4 @@ def test_tools_grouped_by_category() -> None:
         "anonymize",
         "dicom-cleaner",
     ]
-    assert [tool.id for tool in groups["HL7"]] == ["hl7-send"]
+    assert [tool.id for tool in groups["HL7"]] == ["hl7-send", "hl7-analyzer"]

@@ -15,7 +15,7 @@ It is **one application with seven products**, picked with the tool switcher at 
 
 | Product | What it is for |
 | --- | --- |
-| **Dicommunication** | The network, DIMSE and HL7 workstation tools: Dashboard, Testbench, C-ECHO board, Worklist, Network PING, C-ECHO, C-STORE, PDF to DICOM, C-FIND, MWL C-FIND, Send Image to PACS, Tag Editor and HL7 send |
+| **Dicommunication** | The network, DIMSE and HL7 workstation tools: Dashboard, Testbench, C-ECHO board, Worklist, Network PING, C-ECHO, C-STORE, PDF to DICOM, C-FIND, MWL C-FIND, Send Image to PACS, Tag Editor, HL7 send and HL7 Analyzer |
 | **Dicomtag Analytics** | Study Root C-FIND at Study, Series or Image level with any DICOM tag (including Vue ELSCINT1 keys), saved queries, and listing and retrieving DICOM Structured Reports |
 | **Dicom Anonymizer** | Query a PACS, pick studies and series, retrieve them, anonymize them (four modes) and export them to a folder or a ZIP |
 | **Dicom Router** | Scheduled C-FIND rules with optional retrieve-and-forward, rules that watch a folder and send new PDFs or DICOM files (loose files, study folders, `.zip` and `.7z`) to a PACS, and a status dashboard with a chart per rule |
@@ -174,6 +174,7 @@ Earlier highlights, each with its details in the changelog:
 - [Test tools](#test-tools)
 - [Worklist](#worklist)
 - [HL7 send](#hl7-send)
+- [HL7 Analyzer](#hl7-analyzer)
 - [Talking to Orthanc on a LAN](#talking-to-orthanc-on-a-lan)
 - [JSON API](#json-api)
 - [Add a tool plugin](#add-a-tool-plugin)
@@ -197,6 +198,7 @@ It **does**:
 - Watch a folder for PDFs or DICOM files and send what lands there to a PACS, on a schedule (Dicom Router)
 - Scan a folder, ZIP or 7z file of DICOM files and send them to a PACS, with optional edits applied on the way (Dicom Import)
 - Send an HL7 v2 message over TCP (MLLP by default) to a host:port
+- Analyze an HL7 v2 message in the browser: segments and fields, checks, scrub, compare with its ACK, build the reply (HL7 Analyzer)
 - Ask for a sign-in, with roles, over HTTPS, and keep an audit log, when it can be reached from other computers ([Security](#security))
 
 It **does not**:
@@ -205,7 +207,7 @@ It **does not**:
 - Keep an archive of clinical images. Retrieved images are held in memory while a run is going; what the Anonymizer exports is written where you tell it, and Dicom Import only reads
 - Speak DICOM TLS (DICOM and HL7 traffic to the PACS is not encrypted)
 - Encrypt its own data folder (use an encrypted volume; see [Security](#security))
-- Parse, validate, or map HL7 fields — paste a message and send it
+- Run HL7 messages through an interface engine: the HL7 Analyzer is a reading and checking aid in the browser, not a conformance validator or a router
 
 A successful C-ECHO only proves Verification. Orthanc (or any PACS) can accept C-ECHO and still reject Storage, Query/Retrieve, or Modality Worklist. That difference is the point of the Testbench.
 
@@ -695,6 +697,16 @@ curl -s -X POST http://127.0.0.1:8080/api/tools/hl7-send/run \
   -d '{"options":{"host":"10.0.0.20","port":2575,"message":"MSH|^~\\&|DICOMM|ARNPRO|RECVAPP|RECVFAC|20260101000000||ADT^A01|MSG00001|P|2.5\rPID|||ARNPRO-TEST||TEST^DICOMMUNICATE"}}'
 ```
 
+## HL7 Analyzer
+
+`/tools/hl7-analyzer`, in the **HL7** group of the sidebar next to HL7 send. Paste an HL7 v2 message (or load a sample, or import a CSV or JSON file) and work with it in three panels:
+
+- **Message**: **Parse**, **Scrub PHI** (replaces name, MRN, accession and address fields with synthetic values, with an undo), **Clear**, **Load** a sample, **Import**, and **Open in HL7 send**, which hands the message to the HL7 send page in the same tab. A log with several messages is split into a list.
+- **Inspect**: *Overview* (a searchable list of every field with its HL7 tag and description), *Structure* (segments as a tree) and *As FHIR* (the message mapped to a FHIR Bundle, with the fields that could not be mapped); the checks for structure, required fields and HL7 tables; the message type, control ID and version; export as CSV or JSON.
+- **Respond**: an **ACK builder** (AA, AE or AR with an error text, checked against the original), **Copy ACK**, **Inspect ACK**, and **Compare…**, which diffs two messages and checks a reply against its original (MSA-2 against MSH-10, MSH-11, the version and swapped applications). *Next messages and templates* builds ORR accept and reject stubs and an ORU result shell, and lists related templates.
+
+**It runs in the browser and keeps nothing.** The page loads one script (`/static/js/analyzers/hl7-analyzer.js`) and makes no request with what you paste: no upload, no server log, nothing in local storage (the original's "remember last message" and saved snippets are off here). Closing or reloading the tab forgets the message. Copying, downloading, screenshots and **Open in HL7 send** are what take it elsewhere. It is a reading and checking aid, not a certified conformance validator. The scripts come from the HL7 Analyzer of [pacsadministration.com](https://pacsadministration.com) (same author); how they were changed and how to rebuild them is in [`analyzers/README.md`](analyzers/README.md).
+
 ## Talking to Orthanc on a LAN
 
 Typical Orthanc DICOM port is `4242`. From Docker on a Mac, host is `host.docker.internal`.
@@ -891,6 +903,7 @@ Each component stays under its own licence; the links lead to it. The licence is
 | [python-multipart](https://github.com/Kludex/python-multipart) | Reading uploaded forms | The python-multipart contributors | Apache-2.0 |
 | [cryptography](https://cryptography.io/) | The self-made HTTPS certificate | The Python Cryptographic Authority | Apache-2.0 or BSD-3-Clause |
 | [py7zr](https://github.com/miurahr/py7zr) | Reading `.7z` files in Dicom Import and the Router, with the compression libraries it brings (pyppmd, pybcj, inflate64, multivolumefile, brotli and others) | Hiroshi Miura and contributors | LGPL-2.1 or later (the compression libraries are LGPL-2.1 or later, MIT and similar) |
+| The HL7 Analyzer scripts of [pacsadministration.com](https://pacsadministration.com) | The HL7 Analyzer page (`analyzers/`): parsing, checks, scrub, compare and ACK building in the browser | Arnout van der Elst (the same author) | As Dicommunication |
 | [htmx](https://htmx.org/) | Updating parts of a page without a reload (shipped as `app/static/vendor/htmx-2.0.4.min.js`) | Carson Gross and contributors | 0BSD |
 | [WinSW](https://github.com/winsw/winsw) | Runs the program as a Windows service (its licence text is in `packaging/windows/WinSW-LICENSE.txt`) | Kohsuke Kawaguchi and contributors | MIT |
 | [pywebview](https://pywebview.flowrl.com/) and [pythonnet](https://github.com/pythonnet/pythonnet) | The optional desktop window of the Windows build | Their contributors | BSD-3-Clause and MIT |
@@ -901,7 +914,7 @@ The look uses the operating system's own UI font (Segoe UI on Windows, San Franc
 
 ### Used to build, package and test
 
-[PyInstaller](https://pyinstaller.org/) (freezes the program), [WiX Toolset](https://wixtoolset.org/) (the Windows installer), [.NET](https://dotnet.microsoft.com/) (builds the WiX installer, and the WinSW service host comes from NuGet), [Docker](https://www.docker.com/), [GitHub Actions](https://github.com/features/actions) (the builds), [pytest](https://pytest.org/) and [HTTPX](https://www.python-httpx.org/) (the tests).
+[PyInstaller](https://pyinstaller.org/) (freezes the program), [esbuild](https://esbuild.github.io/) (MIT; only to rebuild the analyzer script, see [`analyzers/README.md`](analyzers/README.md)), [WiX Toolset](https://wixtoolset.org/) (the Windows installer), [.NET](https://dotnet.microsoft.com/) (builds the WiX installer, and the WinSW service host comes from NuGet), [Docker](https://www.docker.com/), [GitHub Actions](https://github.com/features/actions) (the builds), [pytest](https://pytest.org/) and [HTTPX](https://www.python-httpx.org/) (the tests).
 
 ### The people and the input
 

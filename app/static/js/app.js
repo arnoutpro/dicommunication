@@ -1394,6 +1394,21 @@ function initHl7Editors(scope) {
   root.querySelectorAll("[data-hl7-editor]").forEach(initHl7Editor);
 }
 
+// A message handed over from the HL7 analyzer (same tab; kept in sessionStorage only until it is read here).
+(function takeHl7Handoff() {
+  try {
+    const raw = document.querySelector("[data-hl7-editor] .hl7-body");
+    const text = window.sessionStorage.getItem("az-handoff-hl7-send");
+    if (text === null || !(raw instanceof HTMLTextAreaElement)) {
+      return;
+    }
+    window.sessionStorage.removeItem("az-handoff-hl7-send");
+    raw.value = text.replace(/\r\n|\r|\n/g, "\n");
+  } catch {
+    // Browser storage can be blocked; the message can be copied instead.
+  }
+})();
+
 initHl7Editors(document);
 initHl7Form(document);
 window.addEventListener("resize", () => {
