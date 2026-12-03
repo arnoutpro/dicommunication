@@ -99,7 +99,14 @@ The screenshots follow your GitHub theme (light or dark). They come from a demo 
 
 ## What's new in 0.15
 
-The full list is in [CHANGELOG.md](CHANGELOG.md). 0.15.6 and 0.15.7 are **beta** releases; 0.15.8 is a regular release; 0.15.4 was never released.
+The full list is in [CHANGELOG.md](CHANGELOG.md). 0.15.6 and 0.15.7 are **beta** releases; 0.15.8 and 0.15.9 are regular releases; 0.15.4 was never released.
+
+**HL7 and FHIR analyzers (0.15.9)**
+
+- **An HL7 Analyzer** in the HL7 group of the sidebar: paste an HL7 v2 message to read it as a field list or a segment tree, check it, map it to a FHIR Bundle, scrub the patient data, compare it with its ACK, and build the ACK or an ORR/ORU stub. **Open in HL7 send** hands the message to the HL7 send page.
+- **A FHIR Analyzer** in a new FHIR group: paste a FHIR resource or Bundle (JSON or XML) to read it, check it, scrub it, compare two resources and build an OperationOutcome. The HL7 Analyzer's *As FHIR* tab opens its Bundle there.
+- Both run in the browser and keep nothing: no upload, no server log, no local storage. Their scripts are built in a separate repository and taken in as checksummed files; a new release there opens a pull request here.
+- **The Docker image builds again** (it had stopped at a missing compiler since the 7z import arrived in 0.15.1).
 
 **Dicomtag Analytics, Dicom Router and security (0.15.8)**
 
@@ -293,7 +300,7 @@ DICOMM_HTTP_BIND=0.0.0.0 DICOMM_ALLOWED_HOSTS=dicomm.example.org docker compose 
 Startup names the address the UI was published on, so `docker compose logs` answers "why can I not reach this from my laptop":
 
 ```
-Dicommunication 0.15.8 started (data dir /app/data, log level INFO)
+Dicommunication 0.15.9 started (data dir /app/data, log level INFO)
 Web UI published on 127.0.0.1:8080 — reachable from the Docker host only. This is the
 default. To reach it from another machine, restart with DICOMM_HTTP_BIND=0.0.0.0
 (that turns on sign-in and HTTPS).
