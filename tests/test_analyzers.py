@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from pathlib import Path
 
@@ -48,44 +49,34 @@ def test_the_page_has_no_remember_snippet_worklist_or_config_controls(client) ->
     for gone in ("data-hl7-persist", "data-hl7-snippet", "data-hl7-bridge", "data-hl7-config", "Remember last message", "pacsadministration"):
         assert gone not in html, gone
     # The HL7 analyzer can open the FHIR analyzer, which exists now.
-    assert "data-hl7-fhir-open" in html and 'data-fhir-url="/tools/fhir-analyzer"' in html
+    assert "data-hl7-fhir-open" in html and 'data-az-fhir-url="/tools/fhir-analyzer"' in html
 
 
 def test_a_message_can_be_handed_to_hl7_send_and_the_send_page_picks_it_up(client) -> None:
     html = client.get("/tools/hl7-analyzer").text
     assert html.count("data-hl7-send-from=") == 3
-    assert 'data-send-url="/tools/hl7-send"' in html
+    assert 'data-az-send-url="/tools/hl7-send"' in html
     key = "az-handoff-hl7-send"
     assert key in BUNDLE.read_text(encoding="utf-8")  # the analyzer stores it ...
     assert key in (STATIC / "js" / "app.js").read_text(encoding="utf-8")  # ... and the send page reads it
 
 
-def _source_fingerprint() -> str:
-    """The same recipe as analyzers/build.mjs: files sorted by path relative to src, each as path, NUL, bytes, NUL."""
-    root = ROOT / "analyzers" / "src"
-    digest = hashlib.sha256()
-    for path in sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()):
-        # CRLF to LF: a Windows checkout may have converted the line endings, and the build hashed the LF text.
-        digest.update(path.encode("utf-8") + b"\0" + (root / path).read_bytes().replace(b"\r\n", b"\n") + b"\0")
-    return digest.hexdigest()
+def _digest(path: Path) -> str:
+    """SHA-256 of the text with LF line endings, as analyzers/vendor.py records it (a Windows checkout has CRLF)."""
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
-def test_the_built_script_is_what_the_sources_say() -> None:
-    """The committed bundle is built from analyzers/src. This fails when a source was edited and `npm run build`
-    in analyzers/ was not run, so the page would still serve the old script."""
-    fingerprint = _source_fingerprint()
-    for bundle in BUNDLES:
-        match = re.search(r"source-sha256: ([0-9a-f]{64})", bundle.read_text(encoding="utf-8")[:400])
-        assert match, f"{bundle.name} has no source fingerprint"
-        assert match.group(1) == fingerprint, "analyzers/src changed: run `npm install && npm run build` in analyzers/"
-
-
-def test_the_analyzer_page_is_for_operators_like_the_other_tool_pages() -> None:
-    from app.auth import ADMIN, OPERATOR, policy_for
-
-    assert policy_for("GET", "/tools/hl7-analyzer").role == OPERATOR
-    assert policy_for("GET", "/tools/hl7-send").role == OPERATOR
-    assert OPERATOR != ADMIN
+def test_the_analyzer_files_are_the_ones_taken_from_the_shared_repository() -> None:
+    """The scripts, stylesheets and page markup are not edited here: `analyzers/vendor.py` takes a build of
+    arnoutpro/hl7-fhir-message-analyzers and records its checksums in analyzers/UPSTREAM.json. This fails when one of the
+    files was changed by hand, or a build was taken without recording it."""
+    upstream = json.loads((ROOT / "analyzers" / "UPSTREAM.json").read_text(encoding="utf-8"))
+    assert upstream["source"] == "arnoutpro/hl7-fhir-message-analyzers"
+    assert upstream["version"] and upstream["commit"]
+    assert len(upstream["files"]) == 6
+    for name, expected in upstream["files"].items():
+        assert _digest(ROOT / name) == expected, f"{name} differs from the recorded build: change it in the shared repository and run analyzers/vendor.py"
+    assert BUNDLE.relative_to(ROOT).as_posix() in upstream["files"] and FHIR_BUNDLE.relative_to(ROOT).as_posix() in upstream["files"]
 
 
 def test_the_fhir_analyzer_is_a_page_in_a_new_fhir_menu(client) -> None:
@@ -103,7 +94,7 @@ def test_the_fhir_analyzer_is_a_page_in_a_new_fhir_menu(client) -> None:
     assert not re.search(r'(?:src|href)="https?://', html)
     for gone in ("data-fhir-persist", "data-fhir-snippet", "data-fhir-config", "Remember last message", "pacsadministration"):
         assert gone not in html, gone
-    assert 'data-hl7-url="/tools/hl7-analyzer"' in html
+    assert 'data-az-hl7-url="/tools/hl7-analyzer"' in html
 
 
 def test_a_bundle_goes_from_the_hl7_analyzer_to_the_fhir_analyzer() -> None:
@@ -122,3 +113,23 @@ def test_the_fhir_tool_is_listed_with_the_other_tools(client) -> None:
     assert {"hl7-analyzer", "fhir-analyzer"} <= ids
     result = client.post("/api/tools/fhir-analyzer/run", json={}).json()
     assert result["ok"] is True and "browser" in result["summary"]
+
+
+def test_the_hl7_analyzer_page_is_for_operators_like_the_other_tool_pages() -> None:
+    from app.auth import OPERATOR, policy_for
+
+    assert policy_for("GET", "/tools/hl7-analyzer").role == OPERATOR
+    assert policy_for("GET", "/tools/hl7-send").role == OPERATOR
+
+
+def test_the_pages_tell_the_scripts_where_the_other_pages_are(client) -> None:
+    """The scripts read the neighbours' addresses from data attributes on the wrapper (see analyzers/README.md)."""
+    for script in (BUNDLE, FHIR_BUNDLE):
+        js = script.read_text(encoding="utf-8")
+        assert "azSendUrl" in js and "azFhirUrl" in js and "azHl7Url" in js and "data-az-host" in js, script.name
+    for path in ("/tools/hl7-analyzer", "/tools/fhir-analyzer"):
+        html = client.get(path).text
+        assert "data-az-host" in html
+        assert 'data-az-send-url="/tools/hl7-send"' in html
+        assert 'data-az-fhir-url="/tools/fhir-analyzer"' in html
+        assert 'data-az-hl7-url="/tools/hl7-analyzer"' in html
