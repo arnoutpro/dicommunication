@@ -4,6 +4,8 @@
 
 ### Changes
 
+- **Date-time values in Dicomtag Analytics read as dates.** A DICOM date time such as `20260617150738.000000` (the Tamar *Report Final Sign Timestamp*, *Study Creation Date* and *Study Insert Time* columns) is now shown, copied and exported as `2026-06-17 15:07:38`, so Excel opens a CSV with a real date instead of `2.02606E+13`. A fraction is kept only when it is not zero, a UTC offset is appended (`+02:00`), and a partial value shows what it holds (`2026-06-17 15`). Dates (`YYYYMMDD`) and times are unchanged.
+
 - **More Vue PACS (ELSCINT1) study tags in Dicomtag Analytics.** 18 more private Tamar tags can be added as search or return keys in the *Vue PACS · Study* group, taken from a Philips study dump: Image Orientation, Report Pending From / To Status, Report To Be Signed, Translate Flags, Bulk Id, Exe Software Version, Has Contrast, Report Pending Sign Period, Study Report Creation System, Report Final Sign Timestamp, Assignment Rule Persistency, Study Creation Type, Report Study Last Composed By (and its timestamp), Perfusion Timestamp Source, Reports Update Date and Image Type. Like the others they are off by default and the PACS may leave one out; the Grid Token sequences are still not sent. Not tested against a PACS.
 
 ## 0.15.10

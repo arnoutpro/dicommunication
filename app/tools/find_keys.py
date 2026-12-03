@@ -1773,19 +1773,49 @@ def _stringify(value: Any) -> str:
     return str(value).strip()
 
 
+_DT_VALUE = re.compile(r"^(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?(\d{2})?(?:\.(\d{1,6}))?([+-]\d{4})?$")
+
+
+def format_dt(value: str) -> str:
+    """A DICOM date time (``20260617150738.000000``) as ``2026-06-17 15:07:38``, which Excel reads as a date.
+
+    Only what the value holds is shown (``2026-06``, ``2026-06-17 15``); a fraction is kept only when it is not zero;
+    a UTC offset is appended (``+02:00``). Anything that is not a date time is returned as it came."""
+    match = _DT_VALUE.match(value.strip())
+    if not match:
+        return value
+    year, month, day, hour, minute, second, fraction, offset = match.groups()
+    text = year
+    if month:
+        text += f"-{month}"
+    if day:
+        text += f"-{day}"
+    if hour:
+        text += f" {hour}"
+        if minute:
+            text += f":{minute}"
+            if second:
+                text += f":{second}"
+                if fraction and fraction.strip("0"):
+                    text += "." + fraction.rstrip("0")
+    if offset:
+        text += f" {offset[:3]}:{offset[3:]}"
+    return text
+
+
 def _read_key(dataset: Dataset, keyword: str) -> str:
     key = lookup_key(keyword)
     if key and key.private_creator:
         group, element = _parse_tag(key.tag)
         try:
             block = dataset.private_block(group, key.private_creator)
-            return _stringify(block[element & 0xFF].value)
+            value = _stringify(block[element & 0xFF].value)
         except (KeyError, ValueError, IndexError):
             tag = Tag(group, element)
-            if tag in dataset:
-                return _stringify(dataset[tag].value)
-            return ""
-    return _stringify(getattr(dataset, keyword, None))
+            value = _stringify(dataset[tag].value) if tag in dataset else ""
+        return format_dt(value) if key.vr == "DT" else value
+    value = _stringify(getattr(dataset, keyword, None))
+    return format_dt(value) if key and key.vr == "DT" else value
 
 
 def record_from_dataset(dataset: Dataset, columns: list[str]) -> dict[str, str]:
