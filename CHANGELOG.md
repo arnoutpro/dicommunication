@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- **Study dates and times in Dicomtag Analytics read as dates and times too.** In the result table, Copy and the CSV and JSON exports a DICOM date (`20260617`) is shown as `2026-06-17` and a time (`145225`) as `14:52:25` (a fraction only when it is not zero), like the date times of 0.15.11, so Excel reads real dates and times. This covers every date and time column of a result (Study Date, Study Time, Series Date and so on). Only the display changes: the search boxes still take and send `YYYYMMDD`, and the other tools (Cleaner, Anonymizer, Send Image, Tag Editor) are unchanged.
+
 ## 0.15.11
 
 ### Changes

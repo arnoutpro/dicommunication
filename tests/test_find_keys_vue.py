@@ -24,3 +24,15 @@ def test_a_dicom_date_time_is_shown_as_a_date_excel_can_read() -> None:
     ds = Dataset()
     ds.private_block(0x07A3, "ELSCINT1", create=True).add_new(0xFB, "DT", "20260617150738.000000")
     assert record_from_dataset(ds, ["TamarReportFinalSignTimestamp"]) == {"TamarReportFinalSignTimestamp": "2026-06-17 15:07:38"}
+
+
+def test_dates_and_times_of_a_result_row_are_shown_readable_but_only_in_the_row() -> None:
+    from app.tools.find_keys import display_record, format_da, format_tm
+
+    assert format_da("20260617") == "2026-06-17" and format_da("") == "" and format_da("2026") == "2026"
+    assert format_tm("081122") == "08:11:22" and format_tm("0811") == "08:11" and format_tm("08") == "08"
+    assert format_tm("081122.500000") == "08:11:22.5" and format_tm("081122.000000") == "08:11:22"
+    row = {"StudyDate": "20260617", "StudyTime": "145225", "StudyDescription": "20260617", "PatientID": ""}
+    shown = display_record(row)
+    assert shown == {"StudyDate": "2026-06-17", "StudyTime": "14:52:25", "StudyDescription": "20260617", "PatientID": ""}
+    assert row["StudyDate"] == "20260617"  # the original is not changed
