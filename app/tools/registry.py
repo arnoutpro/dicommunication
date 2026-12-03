@@ -14,6 +14,7 @@ BUILTIN_TOOL_MODULES = (
     "anon_tags",
     "anonymize",
     "cleaner",
+    "dicom_compare",
     "dicom_import",
     "dicom_send",
     "dicom_preview",
@@ -83,6 +84,7 @@ TOOL_ORDER = (
     "hl7-analyzer",
     "fhir-analyzer",
     "tag-editor",
+    "dicom-compare",
     "anonymize",
     "dicom-cleaner",
 )

@@ -15,7 +15,7 @@ It is **one application with seven products**, picked with the tool switcher at 
 
 | Product | What it is for |
 | --- | --- |
-| **Dicommunication** | The network, DIMSE and HL7 workstation tools: Dashboard, Testbench, C-ECHO board, Worklist, Network PING, C-ECHO, C-STORE, PDF to DICOM, C-FIND, MWL C-FIND, Send Image to PACS, Tag Editor, HL7 send, HL7 Analyzer and FHIR Analyzer |
+| **Dicommunication** | The network, DIMSE and HL7 workstation tools: Dashboard, Testbench, C-ECHO board, Worklist, Network PING, C-ECHO, C-STORE, PDF to DICOM, C-FIND, MWL C-FIND, Send Image to PACS, Tag Editor, DICOM Tag Compare, HL7 send, HL7 Analyzer and FHIR Analyzer |
 | **Dicomtag Analytics** | Study Root C-FIND at Study, Series or Image level with any DICOM tag (including Vue ELSCINT1 keys), saved queries, and listing and retrieving DICOM Structured Reports |
 | **Dicom Anonymizer** | Query a PACS, pick studies and series, retrieve them, anonymize them (four modes) and export them to a folder or a ZIP |
 | **Dicom Router** | Scheduled C-FIND rules with optional retrieve-and-forward, rules that watch a folder and send new PDFs or DICOM files (loose files, study folders, `.zip` and `.7z`) to a PACS, and a status dashboard with a chart per rule |
@@ -181,6 +181,7 @@ Earlier highlights, each with its details in the changelog:
 - [Test tools](#test-tools)
 - [Worklist](#worklist)
 - [HL7 send](#hl7-send)
+- [DICOM Tag Compare](#dicom-tag-compare)
 - [HL7 Analyzer](#hl7-analyzer)
 - [FHIR Analyzer](#fhir-analyzer)
 - [Talking to Orthanc on a LAN](#talking-to-orthanc-on-a-lan)
@@ -706,6 +707,12 @@ curl -s -X POST http://127.0.0.1:8080/api/tools/hl7-send/run \
   -d '{"options":{"host":"10.0.0.20","port":2575,"message":"MSH|^~\\&|DICOMM|ARNPRO|RECVAPP|RECVFAC|20260101000000||ADT^A01|MSG00001|P|2.5\rPID|||ARNPRO-TEST||TEST^DICOMMUNICATE"}}'
 ```
 
+## DICOM Tag Compare
+
+`/tools/dicom-compare`, in the **General** group of the sidebar. Paste (or load as text) the tags of one, two or three DICOM objects, as written by pydicom, DCMTK `dcmdump`, dcm4che, a PACS viewer's export, DICOM JSON, CSV/TSV or plain `Keyword: value` lines, and see which tags match, differ or exist in only one of them, with the standard attribute names, the module of each tag and, when the creator is known, the names of vendor private tags. Structured reports are compared by measurement, matched by meaning and not by position. **Scrub** replaces the patient identification and **Mask patient info** hides those values on screen.
+
+**It runs in the browser and keeps nothing:** no upload, no server log, nothing saved in the browser. It does not read DICOM files, only text. The script is built in its own repository, [`dicomtagcompare`](https://github.com/arnoutpro/dicomtagcompare) (it began as the tool of [pacsadministration.com](https://pacsadministration.com), same author), and taken in as committed, checksummed files; see [`tagcompare/README.md`](tagcompare/README.md).
+
 ## HL7 Analyzer
 
 `/tools/hl7-analyzer`, in the **HL7** group of the sidebar next to HL7 send. Paste an HL7 v2 message (or load a sample, or import a CSV or JSON file) and work with it in three panels:
@@ -922,6 +929,7 @@ Each component stays under its own licence; the links lead to it. The licence is
 | [python-multipart](https://github.com/Kludex/python-multipart) | Reading uploaded forms | The python-multipart contributors | Apache-2.0 |
 | [cryptography](https://cryptography.io/) | The self-made HTTPS certificate | The Python Cryptographic Authority | Apache-2.0 or BSD-3-Clause |
 | [py7zr](https://github.com/miurahr/py7zr) | Reading `.7z` files in Dicom Import and the Router, with the compression libraries it brings (pyppmd, pybcj, inflate64, multivolumefile, brotli and others) | Hiroshi Miura and contributors | LGPL-2.1 or later (the compression libraries are LGPL-2.1 or later, MIT and similar) |
+| The DICOM Tag Compare script ([`dicomtagcompare`](https://github.com/arnoutpro/dicomtagcompare), from [pacsadministration.com](https://pacsadministration.com)) and its private attribute dictionary (generated from [pydicom](https://github.com/pydicom/pydicom)'s, itself from the GDCM project) | The DICOM Tag Compare page (`tagcompare/`): parsing, diff, scrub, in the browser | Arnout van der Elst (the same author); pydicom and GDCM authors | MIT; as Dicommunication |
 | The HL7 and FHIR analyzer scripts ([`hl7-fhir-message-analyzers`](https://github.com/arnoutpro/hl7-fhir-message-analyzers), from [pacsadministration.com](https://pacsadministration.com)) | The HL7 Analyzer and FHIR Analyzer pages (`analyzers/`): parsing, checks, scrub, compare and the replies, in the browser | Arnout van der Elst (the same author) | As Dicommunication |
 | [htmx](https://htmx.org/) | Updating parts of a page without a reload (shipped as `app/static/vendor/htmx-2.0.4.min.js`) | Carson Gross and contributors | 0BSD |
 | [WinSW](https://github.com/winsw/winsw) | Runs the program as a Windows service (its licence text is in `packaging/windows/WinSW-LICENSE.txt`) | Kohsuke Kawaguchi and contributors | MIT |

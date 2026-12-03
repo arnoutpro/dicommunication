@@ -1,0 +1,45 @@
+/* DICOM Tag Compare inside Dicommunication's own layout (hand written; compare.css is derived from the website's).
+   The workbench fills the content area like the Logs page, and the handful of utility classes the original markup uses
+   (it came from a Tailwind site) are written out here, scoped to .dcmp-app. */
+body.page-compare .main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-width: none;
+  /* No gap around the workbench: it runs edge to edge between the sidebar and the window's edges. */
+  padding: 0;
+}
+.dcmp-app.dcmp-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  overflow: hidden;
+  background: var(--az-canvas);
+  color: var(--az-ink);
+  font-family: var(--az-font-ui);
+}
+.dcmp-app.dcmp-page > #dcmp-viewer-root { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.dcmp-app .relative { position: relative; }
+.dcmp-app .flex { display: flex; }
+.dcmp-app .flex-col { flex-direction: column; }
+.dcmp-app .flex-1 { flex: 1 1 0%; }
+.dcmp-app .grid { display: grid; }
+.dcmp-app .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+.dcmp-app .items-center { align-items: center; }
+.dcmp-app .shrink-0 { flex-shrink: 0; }
+.dcmp-app .min-w-0 { min-width: 0; }
+.dcmp-app .min-h-0 { min-height: 0; }
+.dcmp-app .w-full { width: 100%; }
+.dcmp-app .w-3\.5 { width: 0.875rem; }
+.dcmp-app .h-3\.5 { height: 0.875rem; }
+.dcmp-app .gap-2 { gap: 0.5rem; }
+.dcmp-app .gap-2\.5 { gap: 0.625rem; }
+.dcmp-app .gap-3 { gap: 0.75rem; }
+.dcmp-app .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dcmp-app .font-semibold { font-weight: 600; }
+.dcmp-app .text-sm { font-size: 0.875rem; }
+.dcmp-app .hidden { display: none !important; }
+.dcmp-app .text-white,
+.dcmp-app .text-slate-100 { color: var(--az-ink); }
