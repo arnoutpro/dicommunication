@@ -65,7 +65,8 @@ def _source_fingerprint() -> str:
     root = ROOT / "analyzers" / "src"
     digest = hashlib.sha256()
     for path in sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()):
-        digest.update(path.encode("utf-8") + b"\0" + (root / path).read_bytes() + b"\0")
+        # CRLF to LF: a Windows checkout may have converted the line endings, and the build hashed the LF text.
+        digest.update(path.encode("utf-8") + b"\0" + (root / path).read_bytes().replace(b"\r\n", b"\n") + b"\0")
     return digest.hexdigest()
 
 
