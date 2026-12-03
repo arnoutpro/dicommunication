@@ -1,7 +1,7 @@
 {
   "source": "arnoutpro/hl7-fhir-message-analyzers",
   "version": "0.1.0",
-  "commit": "224bb2cc4703d83fef258dea2b70e7431582dfe3",
+  "commit": "35c18cd85f06c9c8d04b27e4dee50e949c28d87b",
   "files": {
     "app/static/css/analyzer-page.css": "74637caa327a6ea59de52111ed4427a15098444d89052c490ff8e1693a05469d",
     "app/static/css/analyzer.css": "5de8f26d7304b0a44c9475f8f77b8ad5146bc2e1fe1c0b77163a9bf0ff8db6cc",
