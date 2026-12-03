@@ -40,6 +40,7 @@
     <li><a href="#mwl-find">MWL C-FIND</a></li>
     <li><a href="#send-image">Send Image to PACS</a></li>
     <li><a href="#hl7-send">HL7 send</a></li>
+    <li><a href="#hl7-analyzer">HL7 Analyzer</a></li>
     <li><a href="#tag-editor">Tag Editor</a></li>
     <li><a href="#anonymize">Dicom Anonymizer</a></li>
     <li><a href="#dicom-router">Dicom Router</a></li>
@@ -561,6 +562,20 @@
     <li>Vue order control is <code>NW</code> (new), <code>SC</code> (update), <code>CA</code> (cancel). <code>XO</code> is not in that table. Match the accession Vue already has: ORC-3 / OBR-3 and often OBR-18.</li>
     <li>Updating an existing study may also need Vue’s ZDS Study Instance UID. HL7-PACS Field Mapping in that same tree decides which ORM fields actually overwrite.</li>
   </ol>
+</section>
+
+<section class="panel help-section" id="hl7-analyzer">
+  <header class="panel-head">
+    <h2>HL7 Analyzer</h2>
+    <a href="/tools/hl7-analyzer">Open</a>
+  </header>
+  <p>Paste an HL7 v2 message to read it, check it and answer it. <strong>It runs in your browser and keeps nothing</strong>: no upload, no server log, nothing saved in the browser; closing the tab forgets the message.</p>
+  <ul>
+    <li><strong>Message</strong> — <em>Parse</em>, <em>Scrub PHI</em> (synthetic name, MRN, accession and address, with undo), <em>Clear</em>, a sample list, <em>Import</em> (CSV or JSON), and <em>Open in HL7 send</em>, which hands the message to the HL7 send page in this tab.</li>
+    <li><strong>Inspect</strong> — <em>Overview</em> lists every field with its tag and description and can be filtered; <em>Structure</em> shows the segments; <em>As FHIR</em> maps the message to a FHIR Bundle and lists what could not be mapped. The checks cover structure, required fields and the HL7 tables; they are not full conformance validation.</li>
+    <li><strong>Respond</strong> — the ACK builder (AA, AE or AR, with an error text), <em>Compare…</em> to diff two messages or check an ACK against its original, and under <em>Next messages and templates</em> ORR accept and reject stubs and an ORU shell. Generated replies are stubs: check them before sending.</li>
+  </ul>
+  <p>Copying, downloading, screenshots and <em>Open in HL7 send</em> are what take a message out of the page. Text from a real patient is still patient data on your screen.</p>
 </section>
 
 <section class="panel help-section" id="tag-editor">

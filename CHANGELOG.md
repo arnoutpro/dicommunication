@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### New
+
+- **An HL7 Analyzer.** A new page in the HL7 group of the sidebar (`/tools/hl7-analyzer`), next to HL7 send. Paste an HL7 v2 message, or load a sample or import a CSV or JSON file, and read it as a searchable field list or a segment tree; see the checks for structure, required fields and HL7 tables; map it to a FHIR Bundle; scrub the patient data with an undo; build an ACK (AA, AE, AR) and compare two messages or a reply with its original; build ORR and ORU stubs. **It runs in the browser and keeps nothing:** the message is not uploaded, not logged and not saved in the browser (the original's "remember last message" and saved snippets are off). **Open in HL7 send** hands the pasted message, the ACK or a reply to the HL7 send page in the same tab, through `sessionStorage` until the send page has read it. The scripts are the HL7 Analyzer of pacsadministration.com (same author), built into one 119 KB file that is committed, so Dicommunication still needs no Node to run or package; `analyzers/README.md` says what was changed and how to rebuild it, and a test fails when the sources are edited without a rebuild. The viewer role does not get the page (it is a tool page). Not tested against a real interface engine; the analysis follows the HL7 tables the original carries.
+
 ### Fixes
 
 - **The Docker image builds again.** It stopped at `No such file or directory: 'gcc'`: py7zr (7z import, since 0.15.1) needs inflate64, pybcj and pyppmd, which have no prebuilt wheel for the newest Python yet, and the slim image has no compiler. The Dockerfile now builds the wheels in a first stage on the full Python image (which has a compiler) and installs them in the slim image, without apt-get and without leaving a compiler or the wheels in the final image. The last image that built was from before 0.15.1.
