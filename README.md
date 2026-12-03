@@ -99,7 +99,12 @@ The screenshots follow your GitHub theme (light or dark). They come from a demo 
 
 ## What's new in 0.15
 
-The full list is in [CHANGELOG.md](CHANGELOG.md). 0.15.6 and 0.15.7 are **beta** releases; 0.15.8, 0.15.9 and 0.15.10 are regular releases; 0.15.4 was never released.
+The full list is in [CHANGELOG.md](CHANGELOG.md). 0.15.6 and 0.15.7 are **beta** releases; 0.15.8, 0.15.9, 0.15.10 and 0.15.11 are regular releases; 0.15.4 was never released.
+
+**Dicomtag Analytics: date times and Vue tags (0.15.11)**
+
+- **Date-time values read as dates:** `20260617150738.000000` is shown, copied and exported as `2026-06-17 15:07:38`, so Excel reads a real date.
+- **18 more Vue PACS (ELSCINT1) study tags** can be added as search or return keys (report, assignment and translate tags, Has Contrast, Image Type and others). Off by default.
 
 **DICOM Tag Compare and Philips private SOP classes (0.15.10)**
 
@@ -306,7 +311,7 @@ DICOMM_HTTP_BIND=0.0.0.0 DICOMM_ALLOWED_HOSTS=dicomm.example.org docker compose 
 Startup names the address the UI was published on, so `docker compose logs` answers "why can I not reach this from my laptop":
 
 ```
-Dicommunication 0.15.10 started (data dir /app/data, log level INFO)
+Dicommunication 0.15.11 started (data dir /app/data, log level INFO)
 Web UI published on 127.0.0.1:8080 — reachable from the Docker host only. This is the
 default. To reach it from another machine, restart with DICOMM_HTTP_BIND=0.0.0.0
 (that turns on sign-in and HTTPS).
