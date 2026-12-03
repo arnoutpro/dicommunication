@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.15.9
 
 ### New
 
@@ -9,8 +9,7 @@
 
 ### Changes
 
-- **The HL7 and FHIR analyzers are updated to version 0.1.1.** Taken from the `0.1.1` release of `hl7-fhir-message-analyzers` (see `analyzers/UPSTREAM.json`) ([release notes](https://github.com/arnoutpro/hl7-fhir-message-analyzers/releases/tag/v0.1.1)).
-- **The analyzer scripts are built in their own repository.** The HL7 and FHIR analyzers' code moved to `arnoutpro/hl7-fhir-message-analyzers` (private for now), which has its own tests (20, with Node's test runner) and a release workflow. Dicommunication takes a release as six committed files (two scripts, two stylesheets, two page fragments) with `analyzers/vendor.py`, which checks them against the release's checksums and records them in `analyzers/UPSTREAM.json`; a test fails if one of them is edited here instead. A new release of the shared repository opens a pull request here with the new files, an `UPSTREAM.json` update and a CHANGELOG line (`vendor.py --changelog`); an *Analyzers check* workflow tests that pull request on Linux and Windows. Nothing is merged automatically. The pages now tell the scripts where their neighbours are in `data-az-*` attributes on a wrapper element, instead of in the markup. Nothing changes for the user; the scripts are 3 to 4 KB larger (they carry the option plumbing) and still keep nothing in the browser and make no requests.
+- **The analyzer scripts are built in their own repository.** The HL7 and FHIR analyzers' code moved to `arnoutpro/hl7-fhir-message-analyzers` (private for now), which has its own tests (20, with Node's test runner) and a release workflow. Dicommunication takes a release as six committed files (two scripts, two stylesheets, two page fragments) with `analyzers/vendor.py`, which checks them against the release's checksums and records them in `analyzers/UPSTREAM.json`; a test fails if one of them is edited here instead. A new release of the shared repository opens a pull request here with the new files, an `UPSTREAM.json` update and a CHANGELOG line (`vendor.py --changelog`); an *Analyzers check* workflow tests that pull request on Linux and Windows. Nothing is merged automatically. The pages now tell the scripts where their neighbours are in `data-az-*` attributes on a wrapper element, instead of in the markup. This release carries version 0.1.1 of them. Nothing changes for the user; the scripts are 3 to 4 KB larger (they carry the option plumbing) and still keep nothing in the browser and make no requests.
 
 ### Fixes
 
