@@ -99,9 +99,9 @@ The screenshots follow your GitHub theme (light or dark). They come from a demo 
 
 ## What's new in 0.15
 
-The full list is in [CHANGELOG.md](CHANGELOG.md). 0.15.6, 0.15.7 and 0.15.8 are **beta** releases for testing before 0.16; 0.15.4 was never released.
+The full list is in [CHANGELOG.md](CHANGELOG.md). 0.15.6 and 0.15.7 are **beta** releases; 0.15.8 is a regular release; 0.15.4 was never released.
 
-**Dicomtag Analytics, Dicom Router and security (0.15.8: beta)**
+**Dicomtag Analytics, Dicom Router and security (0.15.8)**
 
 - **A quick viewer in Dicomtag Analytics.** A ribcage **View** button at the start of every Study and Series row opens the study's series and their images, SR reports as text, ECGs drawn as leads, PDFs in your browser's PDF viewer, and for any other object what it holds. Patient details are hidden until asked for; images are held in memory only. **Retrieve details** shows the associations, the C-MOVE answer and which SOP Classes were accepted or turned away.
 - **Result columns can be moved** by dragging their headers; the order is kept in your browser and the exports follow it.
