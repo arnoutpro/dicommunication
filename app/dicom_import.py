@@ -925,6 +925,7 @@ def _remap_uids(ds: Dataset, mapping: dict[str, str]) -> None:
 class SendFailure:
     path: str
     reason: str
+    detail: str = ""  # which image it is: patient, study and image number
 
 
 @dataclass
@@ -941,6 +942,7 @@ class SendProgress:
     current: str = ""
     sent_paths: list[str] = field(default_factory=list)  # only when SendOptions.record_paths
     failures: list[SendFailure] = field(default_factory=list)
+    unsent: list[SendFailure] = field(default_factory=list)  # files never tried because the sending stopped (the first MAX_FAILURES_LISTED)
     message: str = ""  # a problem with the connection itself
     cancelled: bool = False
     done: bool = False
@@ -1038,6 +1040,7 @@ def send_import(
     started = time.perf_counter()
     items = _selected(scan, options)
     progress.total = len(items)
+    index = 0
     try:
         if not items:
             progress.message = "Nothing is selected to send."
@@ -1046,26 +1049,28 @@ def send_import(
         if len(contexts) > MAX_SOP_CLASSES:
             progress.message = f"The files use {len(contexts)} different SOP Classes; at most {MAX_SOP_CLASSES} can be sent at once."
             progress.not_attempted = len(items)
+            _not_sent(progress, items, progress.message)
             return progress
         uids = build_uid_map(_unique_studies(items)) if edits.new_uids else None
         assoc = _associate(local, remote, contexts)
         if not getattr(assoc, "is_established", False) or not assoc.accepted_contexts:
             progress.message = "The PACS did not accept the association (wrong AE title, address or port, or it does not take these SOP Classes)."
             progress.not_attempted = len(items)
+            _not_sent(progress, items, progress.message)
             return progress
         reconnects = RECONNECTS
-        index = 0
         while index < len(items):
             if cancel is not None and cancel.is_set():
                 progress.cancelled = True
                 progress.not_attempted = len(items) - index
+                _not_sent(progress, items[index:], "Stopped before this file was sent.")
                 break
             study, instance = items[index]
             progress.current = os.path.basename(instance.path)
             try:
                 ds = read_dataset(instance.path)
             except Exception as exc:  # noqa: BLE001
-                _fail(progress, instance, f"Could not read the file: {type(exc).__name__}: {exc}")
+                _fail(progress, study, instance, f"Could not read the file: {type(exc).__name__}: {exc}")
                 index += 1
                 continue
             apply_edits(ds, study.patient_key, study.uid, edits, uids)
@@ -1079,9 +1084,10 @@ def send_import(
                     continue
                 progress.message = "The connection to the PACS was lost and could not be re-established."
                 progress.not_attempted = len(items) - index
+                _not_sent(progress, items[index:], progress.message)
                 break
             if code is None:
-                _fail(progress, instance, reason)
+                _fail(progress, study, instance, reason)
             elif code == 0x0000:
                 progress.stored += 1
                 progress.bytes_sent += instance.size
@@ -1094,7 +1100,7 @@ def send_import(
                 if options.record_paths:
                     progress.sent_paths.append(instance.path)
             else:
-                _fail(progress, instance, f"C-STORE status 0x{code:04X}")
+                _fail(progress, study, instance, f"C-STORE status 0x{code:04X}")
             if was_decompressed and code is not None and (code == 0 or 0xB000 <= code <= 0xBFFF):
                 progress.decompressed += 1
             index += 1
@@ -1102,6 +1108,7 @@ def send_import(
     except Exception as exc:  # noqa: BLE001
         progress.message = f"{type(exc).__name__}: {exc}"
         progress.not_attempted = max(progress.total - progress.stored - progress.failed, 0)
+        _not_sent(progress, items[index:][: progress.not_attempted], progress.message)
     finally:
         close_sources()
         progress.current = ""
@@ -1117,7 +1124,23 @@ def _unique_studies(items: list[tuple[ImportedStudy, ImportedInstance]]) -> list
     return list(seen.values())
 
 
-def _fail(progress: SendProgress, instance: ImportedInstance, reason: str) -> None:
+def _describe(study: ImportedStudy, instance: ImportedInstance) -> str:
+    """Which image: patient, study and image number, so a row says more than a file name such as FILE6.DCM."""
+    parts = [study.patient_key, " ".join(part for part in (study.description, study.date) if part)]
+    if instance.number is not None:
+        parts.append(f"image {instance.number}")
+    return " · ".join(part for part in parts if part)
+
+
+def _fail(progress: SendProgress, study: ImportedStudy, instance: ImportedInstance, reason: str) -> None:
     progress.failed += 1
     if len(progress.failures) < MAX_FAILURES_LISTED:
-        progress.failures.append(SendFailure(path=instance.path, reason=reason))
+        progress.failures.append(SendFailure(path=instance.path, reason=reason, detail=_describe(study, instance)))
+
+
+def _not_sent(progress: SendProgress, items: list[tuple[ImportedStudy, ImportedInstance]], reason: str) -> None:
+    """Remember which files were never tried (the counter is set where the sending stops)."""
+    for study, instance in items:
+        if len(progress.unsent) >= MAX_FAILURES_LISTED:
+            break
+        progress.unsent.append(SendFailure(path=instance.path, reason=reason, detail=_describe(study, instance)))
