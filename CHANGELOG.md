@@ -8,7 +8,7 @@
 
 ### Fixes
 
-- **Dicom Import no longer ignores `.dcm` files that lack the DICOM marker.** A DICOM file on disk has 128 bytes followed by `DICM`; some exports leave that out, and such files were skipped as "not DICOM" unless *Also try headerless files* was ticked. A file whose name ends in `.dcm`, `.dicom` or `.dic` (also inside a ZIP) is now tried anyway, and imported when it carries the UIDs needed to send it (the same rule as before); other names still need the option. The note about ignored files now says so. Not tested with files from a real export.
+- **Dicom Import no longer ignores `.dcm` files that lack the DICOM marker.** A DICOM file on disk has 128 bytes followed by `DICM`; some exports leave that out, and such files were skipped as "not DICOM" unless *Also try headerless files* was ticked. A file whose name ends in `.dcm`, `.dicom` or `.dic` (also inside a ZIP) is now tried anyway, and imported when it carries the UIDs needed to send it (the same rule as before); other names still need the option. The note about ignored files now says so. **Sending such files works too:** they were listed with the option on but every one failed at the send with *File is missing DICOM File Meta Information header or the 'DICM' prefix*. A file without a header is now read as the bare data set it is, and its transfer syntax (implicit or explicit VR, little or big endian) is taken from how it was written instead of always being assumed implicit. Tested with generated files, not with files from a real export.
 
 ## 0.15.11
 

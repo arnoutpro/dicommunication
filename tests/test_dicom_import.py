@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import socket
 import threading
 import time
@@ -647,3 +648,28 @@ def test_a_dcm_member_of_a_zip_without_the_dicom_marker_is_imported(tmp_path: Pa
         handle.write(other, "study/b.dat")
     scan = di.scan_folder(archive)
     assert scan.instance_count == 1 and scan.skipped_files == 1
+
+
+def _strip_marker_in_place(path: Path, *, explicit: bool) -> None:
+    """A file with no preamble and no file meta, only the data set, as some old exports are."""
+    ds = dcmread(str(path))
+    ds.preamble = None
+    ds.file_meta = FileMetaDataset()
+    out = io.BytesIO()
+    ds.save_as(out, implicit_vr=not explicit, little_endian=True, enforce_file_format=False)
+    path.write_bytes(out.getvalue())
+    assert path.read_bytes()[128:132] != b"DICM"
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+def test_a_headerless_dcm_file_is_scanned_and_sent(tmp_path: Path, pacs: Pacs, explicit: bool) -> None:
+    path, _ = make_file(tmp_path, "FILE6.DCM")
+    _strip_marker_in_place(path, explicit=explicit)
+    scan = di.scan_folder(tmp_path)
+    assert scan.instance_count == 1
+    (instance,) = [i for s in scan.studies() for se in s.series.values() for i in se.instances]
+    assert instance.transfer_syntax_uid == str(ExplicitVRLittleEndian if explicit else ImplicitVRLittleEndian)
+    progress = _send(scan, di.ImportEdits(), pacs.node())
+    assert (progress.stored, progress.failed) == (1, 0), progress.failures
+    assert str(pacs.received[0].PatientID) == "P1"
+    assert str(pacs.received[0].StudyDescription) == "CT CHEST"

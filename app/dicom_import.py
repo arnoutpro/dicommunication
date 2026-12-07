@@ -30,8 +30,10 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 from pydicom import dcmread
-from pydicom.dataset import Dataset
+from pydicom.dataset import Dataset, FileMetaDataset
+from pydicom.errors import InvalidDicomError
 from pydicom.uid import (
+    ExplicitVRBigEndian,
     ExplicitVRLittleEndian,
     ImplicitVRLittleEndian,
     UID,
@@ -98,16 +100,47 @@ def _zip_for(archive: str) -> zipfile.ZipFile:
     return opened
 
 
+def complete_meta(ds: Dataset) -> Dataset:
+    """Give a data set read without a file meta header the one it needs to be sent.
+
+    A file that lacks the preamble and the file meta (some old exports) has no transfer syntax; it is taken from how the
+    data was written (implicit or explicit VR, little or big endian), which pydicom works out when it reads it."""
+    meta = getattr(ds, "file_meta", None)
+    if meta is None:
+        meta = ds.file_meta = FileMetaDataset()
+    if not str(meta.get("TransferSyntaxUID", "") or ""):
+        implicit, little = getattr(ds, "original_encoding", None) or (ds.is_implicit_VR, ds.is_little_endian)
+        if implicit:
+            meta.TransferSyntaxUID = ImplicitVRLittleEndian
+        else:
+            meta.TransferSyntaxUID = ExplicitVRLittleEndian if little in (True, None) else ExplicitVRBigEndian
+    if not str(meta.get("MediaStorageSOPClassUID", "") or "") and getattr(ds, "SOPClassUID", None):
+        meta.MediaStorageSOPClassUID = ds.SOPClassUID
+    if not str(meta.get("MediaStorageSOPInstanceUID", "") or "") and getattr(ds, "SOPInstanceUID", None):
+        meta.MediaStorageSOPInstanceUID = ds.SOPInstanceUID
+    return ds
+
+
+def _read_forgiving(source, **kwargs) -> Dataset:
+    """dcmread, and when the file has no DICOM marker read it as the bare data set it is (see complete_meta)."""
+    try:
+        return dcmread(source, **kwargs)
+    except InvalidDicomError:
+        if hasattr(source, "seek"):
+            source.seek(0)
+        return complete_meta(dcmread(source, force=True, **kwargs))
+
+
 def read_dataset(path: str, **kwargs) -> Dataset:
     """Read a DICOM file, from disk or from inside a ZIP, without writing anything."""
     archive, member = split_source(path)
     if not member:
-        return dcmread(path, **kwargs)
+        return _read_forgiving(path, **kwargs)
     archive_file = _zip_for(archive)
     info = archive_file.getinfo(member)
     if info.file_size > MAX_MEMBER_BYTES:
         raise ImportProblem(f"The file is larger than {MAX_MEMBER_BYTES // (1024 * 1024)} MB inside the ZIP.")
-    return dcmread(io.BytesIO(archive_file.read(info)), **kwargs)
+    return _read_forgiving(io.BytesIO(archive_file.read(info)), **kwargs)
 
 
 def discard_unpacked(scan: ScanResult | None) -> None:
@@ -403,12 +436,10 @@ def scan_folder(
         )
         study_uid = _text(ds, "StudyInstanceUID")
         series_uid = _text(ds, "SeriesInstanceUID")
-        transfer = str(getattr(meta, "TransferSyntaxUID", "") or "") if meta is not None else ""
         if not (sop_class and sop_instance and study_uid and series_uid):
             no_uids += 1
             return
-        if not transfer:
-            transfer = str(ImplicitVRLittleEndian)
+        transfer = str(complete_meta(ds).file_meta.TransferSyntaxUID)
         if sop_instance in seen_sop:
             duplicates += 1
             return
