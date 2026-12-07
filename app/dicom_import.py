@@ -54,6 +54,7 @@ MAX_SOP_CLASSES = 120  # one presentation context each; the protocol allows 128
 READ_DEFER_SIZE = "64 KB"  # large elements (waveforms, PDFs) are not loaded just to be indexed
 RECONNECTS = 2
 ARCHIVE_SUFFIXES = (".zip", ".7z")
+DICOM_SUFFIXES = (".dcm", ".dicom", ".dic")  # a file with one of these names is tried even without the DICM marker
 MAX_UNPACK_BYTES = 8 * 1024 * 1024 * 1024  # a 7z is unpacked to a temporary folder; refuse one that would be larger
 ARCHIVE_SEP = " \u25b8 "  # "export.zip ▸ study/IM0001": a file inside an archive, read in place, never unpacked to disk
 MAX_MEMBER_BYTES = 1024 * 1024 * 1024  # one file inside an archive is read into memory to send it
@@ -416,7 +417,7 @@ def scan_folder(
         found.add(os.path.normcase(os.path.abspath(path)))
         _add_instance(result, ds, path, size, sop_class, sop_instance, study_uid, series_uid, transfer)
     def consider_file(path: str, size: int, shown: str, in_archive: bool, part10: bool) -> None:
-        if not part10 and not include_headerless:
+        if not part10 and not include_headerless and not shown.lower().endswith(DICOM_SUFFIXES):
             result.skipped_files += 1
             if len(result.skipped_examples) < MAX_EXAMPLES:
                 result.skipped_examples.append(shown)
@@ -529,7 +530,7 @@ def scan_folder(
                     with archive_file.open(info) as handle:
                         head = handle.read(132)
                         part10 = head[128:132] == b"DICM"
-                        if not part10 and not include_headerless:
+                        if not part10 and not include_headerless and not info.filename.lower().endswith(DICOM_SUFFIXES):
                             result.skipped_files += 1
                             if len(result.skipped_examples) < MAX_EXAMPLES:
                                 result.skipped_examples.append(member_shown)
@@ -691,7 +692,7 @@ def _finish_warnings(
     if result.skipped_files:
         shown = ", ".join(result.skipped_examples)
         more = " …" if result.skipped_files > len(result.skipped_examples) else ""
-        add(ScanWarning("info", f"{result.skipped_files} file(s) are not DICOM and were ignored (for example {shown}{more})."))
+        add(ScanWarning("info", f"{result.skipped_files} file(s) are not DICOM and were ignored (for example {shown}{more}). A file without the DICOM marker is only tried when its name ends in .dcm, .dicom or .dic, or when \"Also try headerless files\" is ticked."))
     if result.dicomdirs and indexed:
         missing = sorted(path for path in indexed if path not in found and not os.path.exists(path))
         if missing:
