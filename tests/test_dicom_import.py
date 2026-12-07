@@ -673,3 +673,24 @@ def test_a_headerless_dcm_file_is_scanned_and_sent(tmp_path: Path, pacs: Pacs, e
     assert (progress.stored, progress.failed) == (1, 0), progress.failures
     assert str(pacs.received[0].PatientID) == "P1"
     assert str(pacs.received[0].StudyDescription) == "CT CHEST"
+
+
+def test_the_files_that_were_not_sent_are_named_and_a_failure_says_which_image_it_is(folder: Path) -> None:
+    scan = di.scan_folder(folder)
+    refused = _send(scan, di.ImportEdits(), RemoteNode(name="none", ae_title="NONE", host="127.0.0.1", port=_free_port()))
+    assert refused.not_attempted == 3 and len(refused.unsent) == 3 and refused.message
+    assert all(f.reason == refused.message and f.detail and f.path for f in refused.unsent)
+    assert any("DOE^JANE" in f.detail or "P1" in f.detail for f in refused.unsent)
+
+
+def test_a_failed_file_has_its_patient_study_and_image_in_the_row(folder: Path) -> None:
+    pacs = Pacs(fail_for=set())
+    try:
+        scan = di.scan_folder(folder)
+        victim = next(i.sop_instance_uid for s in scan.studies() for se in s.series.values() for i in se.instances)
+        pacs.fail_for = {victim}
+        progress = _send(scan, di.ImportEdits(), pacs.node())
+    finally:
+        pacs.stop()
+    (failure,) = progress.failures
+    assert "0xA700" in failure.reason and "CT CHEST" in failure.detail and "image" in failure.detail

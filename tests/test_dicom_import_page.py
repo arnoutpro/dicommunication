@@ -193,3 +193,15 @@ def test_the_zip_file_dialog_has_its_own_button_and_endpoint(client, monkeypatch
     monkeypatch.setattr(fs_dialog, "runtime_os_name", lambda: "nt")
     monkeypatch.setattr(fs_dialog, "_windows_zip", lambda title: seen.append(title) or r"C:\x.zip")
     assert fs_dialog.pick_zip_file() == r"C:\x.zip" and seen == [fs_dialog.ZIP_TITLE]
+
+
+def test_the_result_names_the_failed_and_the_unsent_images(client: TestClient, folder: Path, store: ConfigStore) -> None:
+    dead = RemoteNode(name="dead", ae_title="DEAD", host="127.0.0.1", port=1)  # nothing listens here
+    store.add_remote(dead)
+    sid = _start(client, folder)
+    fields = _form(_wait(client, sid, "What was found"))
+    studies = re.findall(r'name="send_study" value="([^"]+)"', client.get(f"/tools/dicom-import/{sid}/body", headers=HX).text)
+    client.post(f"/tools/dicom-import/{sid}/send", data={**fields, "remote_id": dead.id, "decompress": "on", "send_study": studies}, headers=HX)
+    done = _wait(client, sid, "Not sent (3)")
+    assert "IM1" in done and "IM3" in done and "P2" in done and "CT CHEST" in done
+    assert "<th>Image</th>" in done

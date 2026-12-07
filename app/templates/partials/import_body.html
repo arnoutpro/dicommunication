@@ -217,17 +217,32 @@
   {% if sp.cancelled %}<div class="flash fail">Stopped before everything was sent.</div>{% endif %}
   {% if sp.ok %}<div class="flash ok">All {{ sp.stored }} image{{ '' if sp.stored == 1 else 's' }} were stored.{% if session.edits.changed_count() %} {{ session.edits.changed_count() }} detail change{{ '' if session.edits.changed_count() == 1 else 's' }} applied.{% endif %}{% if session.edits.new_uids %} New UIDs were assigned.{% endif %}</div>{% endif %}
   {% if sp.failures %}
+  <h3 class="result-subhead">Failed ({{ sp.failed }})</h3>
   <div class="table-wrap">
     <table class="import-table">
-      <thead><tr><th>File</th><th>Reason</th></tr></thead>
+      <thead><tr><th>File</th><th>Image</th><th>Reason</th></tr></thead>
       <tbody>
         {% for f in sp.failures %}
-        <tr><td><code>{{ relative(f.path) }}</code></td><td>{{ f.reason }}</td></tr>
+        <tr><td><code>{{ relative(f.path) }}</code></td><td>{{ f.detail }}</td><td>{{ f.reason }}</td></tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
   {% if sp.failed > sp.failures | length %}<p class="hint">Showing the first {{ sp.failures | length }} of {{ sp.failed }} failures.</p>{% endif %}
+  {% endif %}
+  {% if sp.unsent %}
+  <h3 class="result-subhead">Not sent ({{ sp.not_attempted }})</h3>
+  <div class="table-wrap">
+    <table class="import-table">
+      <thead><tr><th>File</th><th>Image</th><th>Why</th></tr></thead>
+      <tbody>
+        {% for f in sp.unsent %}
+        <tr><td><code>{{ relative(f.path) }}</code></td><td>{{ f.detail }}</td><td>{{ f.reason }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if sp.not_attempted > sp.unsent | length %}<p class="hint">Showing the first {{ sp.unsent | length }} of {{ sp.not_attempted }} files that were not sent.</p>{% endif %}
   {% endif %}
   <div class="form-actions">
     <form method="post" action="{{ href(base ~ '/' ~ sid ~ '/again') }}" hx-post="{{ href(base ~ '/' ~ sid ~ '/again') }}" hx-target="#import-body" hx-swap="outerHTML" class="inline">
