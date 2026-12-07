@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import socket
 import threading
 import time
@@ -613,3 +614,62 @@ def test_sessions_remove_the_unpacked_folder_when_a_session_is_discarded(folder:
     left.mkdir(parents=True, exist_ok=True)
     ImportSessions(workdir=work)  # a new start removes what an earlier run left
     assert not left.exists()
+
+
+def _strip_marker(path: Path) -> None:
+    """Rewrite a file without its 128-byte preamble and DICM marker, as some old exports are."""
+    raw = path.read_bytes()
+    assert raw[128:132] == b"DICM"
+    path.write_bytes(raw[132:])
+
+
+def test_a_dcm_file_without_the_dicom_marker_is_imported_but_other_names_need_the_option(tmp_path: Path) -> None:
+    study = str(generate_uid())
+    for name in ("IM0001.DCM", "IM0002.bin", "IM0003"):
+        path, _ = make_file(tmp_path, name, study_uid=study)
+        _strip_marker(path)
+    scan = di.scan_folder(tmp_path)
+    assert scan.instance_count == 1 and scan.skipped_files == 2  # only the .DCM one is tried by name
+    assert any("ends in .dcm" in w.text for w in scan.warnings)
+    assert di.scan_folder(tmp_path, include_headerless=True).instance_count == 3
+
+
+def test_a_dcm_member_of_a_zip_without_the_dicom_marker_is_imported(tmp_path: Path) -> None:
+    import zipfile
+
+    src = tmp_path / "src"
+    path, _ = make_file(src, "a.dcm")
+    _strip_marker(path)
+    other, _ = make_file(src, "b.dat")
+    _strip_marker(other)
+    archive = tmp_path / "export.zip"
+    with zipfile.ZipFile(archive, "w") as handle:
+        handle.write(path, "study/a.dcm")
+        handle.write(other, "study/b.dat")
+    scan = di.scan_folder(archive)
+    assert scan.instance_count == 1 and scan.skipped_files == 1
+
+
+def _strip_marker_in_place(path: Path, *, explicit: bool) -> None:
+    """A file with no preamble and no file meta, only the data set, as some old exports are."""
+    ds = dcmread(str(path))
+    ds.preamble = None
+    ds.file_meta = FileMetaDataset()
+    out = io.BytesIO()
+    ds.save_as(out, implicit_vr=not explicit, little_endian=True, enforce_file_format=False)
+    path.write_bytes(out.getvalue())
+    assert path.read_bytes()[128:132] != b"DICM"
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+def test_a_headerless_dcm_file_is_scanned_and_sent(tmp_path: Path, pacs: Pacs, explicit: bool) -> None:
+    path, _ = make_file(tmp_path, "FILE6.DCM")
+    _strip_marker_in_place(path, explicit=explicit)
+    scan = di.scan_folder(tmp_path)
+    assert scan.instance_count == 1
+    (instance,) = [i for s in scan.studies() for se in s.series.values() for i in se.instances]
+    assert instance.transfer_syntax_uid == str(ExplicitVRLittleEndian if explicit else ImplicitVRLittleEndian)
+    progress = _send(scan, di.ImportEdits(), pacs.node())
+    assert (progress.stored, progress.failed) == (1, 0), progress.failures
+    assert str(pacs.received[0].PatientID) == "P1"
+    assert str(pacs.received[0].StudyDescription) == "CT CHEST"

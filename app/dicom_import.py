@@ -30,8 +30,10 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 from pydicom import dcmread
-from pydicom.dataset import Dataset
+from pydicom.dataset import Dataset, FileMetaDataset
+from pydicom.errors import InvalidDicomError
 from pydicom.uid import (
+    ExplicitVRBigEndian,
     ExplicitVRLittleEndian,
     ImplicitVRLittleEndian,
     UID,
@@ -54,6 +56,7 @@ MAX_SOP_CLASSES = 120  # one presentation context each; the protocol allows 128
 READ_DEFER_SIZE = "64 KB"  # large elements (waveforms, PDFs) are not loaded just to be indexed
 RECONNECTS = 2
 ARCHIVE_SUFFIXES = (".zip", ".7z")
+DICOM_SUFFIXES = (".dcm", ".dicom", ".dic")  # a file with one of these names is tried even without the DICM marker
 MAX_UNPACK_BYTES = 8 * 1024 * 1024 * 1024  # a 7z is unpacked to a temporary folder; refuse one that would be larger
 ARCHIVE_SEP = " \u25b8 "  # "export.zip ▸ study/IM0001": a file inside an archive, read in place, never unpacked to disk
 MAX_MEMBER_BYTES = 1024 * 1024 * 1024  # one file inside an archive is read into memory to send it
@@ -97,16 +100,47 @@ def _zip_for(archive: str) -> zipfile.ZipFile:
     return opened
 
 
+def complete_meta(ds: Dataset) -> Dataset:
+    """Give a data set read without a file meta header the one it needs to be sent.
+
+    A file that lacks the preamble and the file meta (some old exports) has no transfer syntax; it is taken from how the
+    data was written (implicit or explicit VR, little or big endian), which pydicom works out when it reads it."""
+    meta = getattr(ds, "file_meta", None)
+    if meta is None:
+        meta = ds.file_meta = FileMetaDataset()
+    if not str(meta.get("TransferSyntaxUID", "") or ""):
+        implicit, little = getattr(ds, "original_encoding", None) or (ds.is_implicit_VR, ds.is_little_endian)
+        if implicit:
+            meta.TransferSyntaxUID = ImplicitVRLittleEndian
+        else:
+            meta.TransferSyntaxUID = ExplicitVRLittleEndian if little in (True, None) else ExplicitVRBigEndian
+    if not str(meta.get("MediaStorageSOPClassUID", "") or "") and getattr(ds, "SOPClassUID", None):
+        meta.MediaStorageSOPClassUID = ds.SOPClassUID
+    if not str(meta.get("MediaStorageSOPInstanceUID", "") or "") and getattr(ds, "SOPInstanceUID", None):
+        meta.MediaStorageSOPInstanceUID = ds.SOPInstanceUID
+    return ds
+
+
+def _read_forgiving(source, **kwargs) -> Dataset:
+    """dcmread, and when the file has no DICOM marker read it as the bare data set it is (see complete_meta)."""
+    try:
+        return dcmread(source, **kwargs)
+    except InvalidDicomError:
+        if hasattr(source, "seek"):
+            source.seek(0)
+        return complete_meta(dcmread(source, force=True, **kwargs))
+
+
 def read_dataset(path: str, **kwargs) -> Dataset:
     """Read a DICOM file, from disk or from inside a ZIP, without writing anything."""
     archive, member = split_source(path)
     if not member:
-        return dcmread(path, **kwargs)
+        return _read_forgiving(path, **kwargs)
     archive_file = _zip_for(archive)
     info = archive_file.getinfo(member)
     if info.file_size > MAX_MEMBER_BYTES:
         raise ImportProblem(f"The file is larger than {MAX_MEMBER_BYTES // (1024 * 1024)} MB inside the ZIP.")
-    return dcmread(io.BytesIO(archive_file.read(info)), **kwargs)
+    return _read_forgiving(io.BytesIO(archive_file.read(info)), **kwargs)
 
 
 def discard_unpacked(scan: ScanResult | None) -> None:
@@ -402,12 +436,10 @@ def scan_folder(
         )
         study_uid = _text(ds, "StudyInstanceUID")
         series_uid = _text(ds, "SeriesInstanceUID")
-        transfer = str(getattr(meta, "TransferSyntaxUID", "") or "") if meta is not None else ""
         if not (sop_class and sop_instance and study_uid and series_uid):
             no_uids += 1
             return
-        if not transfer:
-            transfer = str(ImplicitVRLittleEndian)
+        transfer = str(complete_meta(ds).file_meta.TransferSyntaxUID)
         if sop_instance in seen_sop:
             duplicates += 1
             return
@@ -416,7 +448,7 @@ def scan_folder(
         found.add(os.path.normcase(os.path.abspath(path)))
         _add_instance(result, ds, path, size, sop_class, sop_instance, study_uid, series_uid, transfer)
     def consider_file(path: str, size: int, shown: str, in_archive: bool, part10: bool) -> None:
-        if not part10 and not include_headerless:
+        if not part10 and not include_headerless and not shown.lower().endswith(DICOM_SUFFIXES):
             result.skipped_files += 1
             if len(result.skipped_examples) < MAX_EXAMPLES:
                 result.skipped_examples.append(shown)
@@ -529,7 +561,7 @@ def scan_folder(
                     with archive_file.open(info) as handle:
                         head = handle.read(132)
                         part10 = head[128:132] == b"DICM"
-                        if not part10 and not include_headerless:
+                        if not part10 and not include_headerless and not info.filename.lower().endswith(DICOM_SUFFIXES):
                             result.skipped_files += 1
                             if len(result.skipped_examples) < MAX_EXAMPLES:
                                 result.skipped_examples.append(member_shown)
@@ -691,7 +723,7 @@ def _finish_warnings(
     if result.skipped_files:
         shown = ", ".join(result.skipped_examples)
         more = " …" if result.skipped_files > len(result.skipped_examples) else ""
-        add(ScanWarning("info", f"{result.skipped_files} file(s) are not DICOM and were ignored (for example {shown}{more})."))
+        add(ScanWarning("info", f"{result.skipped_files} file(s) are not DICOM and were ignored (for example {shown}{more}). A file without the DICOM marker is only tried when its name ends in .dcm, .dicom or .dic, or when \"Also try headerless files\" is ticked."))
     if result.dicomdirs and indexed:
         missing = sorted(path for path in indexed if path not in found and not os.path.exists(path))
         if missing:
