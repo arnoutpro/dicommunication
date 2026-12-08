@@ -1,0 +1,116 @@
+Dicommunication Licence
+Version 1.0, December 2026
+
+Copyright (c) 2026 Arnout van der Elst (Arnout.pro). All rights reserved, except for the permission granted below.
+
+This is a licence to use the Software. It is not a sale, and it is not an open-source licence.
+
+
+DEFINITIONS
+
+"The Software" is Dicommunication: the program with all its products and tools (including the HL7 Analyzer, the FHIR
+Analyzer and DICOM Tag Compare), in the form of the source code that the author publishes, the installers (Windows
+MSI, macOS DMG) and the Docker image that the author publishes, the documentation, and updates that the author
+publishes. It does not include the third-party components named in clause 4.
+
+"You" is the person or organisation that uses the Software.
+
+
+1. WHAT YOU MAY DO
+
+You may, free of charge:
+
+  a. install and run the Software on as many computers as you need, for yourself or inside your organisation, for
+     example a hospital, a clinic, a company, a laboratory or a consultancy;
+
+  b. use the Software in your work for other parties, for example as a PACS administrator, consultant or integrator
+     on a client's network, also when you are paid for that work, as long as you do not sell, rent or license the
+     Software itself;
+
+  c. copy the unmodified installers, Docker image and documentation, and pass them on to your colleagues and clients
+     or deploy them with your own software distribution, as long as you pass on this licence and
+     THIRD-PARTY-NOTICES.txt with them, and charge nothing for the Software itself;
+
+  d. read the published source code, and modify a copy of it for your own private testing, security review and
+     evaluation, as long as you do not share the modified copy with anyone.
+
+
+2. WHAT YOU MAY NOT DO
+
+You may not:
+
+  a. sell, rent, lease or sublicense the Software, or charge for access to it;
+
+  b. publish or distribute a modified version of the Software, or a work derived from it, including a fork of the
+     repository or a competing product built from the Software;
+
+  c. use the Software, or parts of it, as a library or component of another program, or in a service that you offer to
+     others;
+
+  d. remove or change the copyright notices, this licence, or the name of the author or of the Software;
+
+  e. use the names "Dicommunication", "Arnout.pro" or "PACS Administration" in a way that suggests that the author
+     endorses you or your product. This licence gives you no right to those names.
+
+
+3. PATIENT DATA, SAFETY AND LAW
+
+  a. The Software is a trusted-network administration and test workstation. It is not a medical device, it is not
+     CE-marked, and it must not be used for diagnosis, treatment or any decision about a patient.
+
+  b. The Software sends DICOM and HL7 messages over the network without encryption. It is meant for a trusted
+     network. The web interface asks for a sign-in when it can be reached from other computers; do not publish its
+     port to the internet. Use synthetic data where you can.
+
+  c. You are responsible for how you use the Software: for example for the data you point it at, for who may use it,
+     and for following the law (including data protection law such as the GDPR) and the rules of your organisation.
+
+
+4. THIRD-PARTY COMPONENTS
+
+The Software contains and uses components written by other people. Each of them stays under its own licence. These
+licences are in the file THIRD-PARTY-NOTICES.txt. Nothing in this licence limits any right that one of those licences
+gives you, including the right to replace, modify or inspect a component where its licence gives you that right.
+
+
+5. NO WARRANTY
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, ACCURACY AND NON-INFRINGEMENT. THE AUTHOR DOES NOT
+PROMISE THAT THE SOFTWARE WORKS WITHOUT ERRORS, OR THAT IT WORKS WITH ANY PARTICULAR SYSTEM.
+
+
+6. LIMITATION OF LIABILITY
+
+TO THE MAXIMUM EXTENT PERMITTED BY LAW, THE AUTHOR IS NOT LIABLE FOR ANY DAMAGE, LOSS OF DATA, LOSS OF PROFIT OR
+INTERRUPTION OF YOUR OPERATIONS THAT ARISES FROM THE USE OF, OR FROM THE INABILITY TO USE, THE SOFTWARE, EVEN IF THE
+AUTHOR WAS TOLD THAT SUCH DAMAGE MIGHT HAPPEN. WHERE LIABILITY CANNOT BE EXCLUDED BY LAW, IT IS LIMITED TO THE AMOUNT
+YOU PAID FOR THE SOFTWARE, WHICH IS ZERO. NOTHING IN THIS LICENCE LIMITS LIABILITY FOR INTENT OR DELIBERATE
+RECKLESSNESS, OR ANY OTHER LIABILITY THAT CANNOT BE LIMITED BY LAW.
+
+
+7. END OF THE LICENCE
+
+This licence ends by itself if you do not follow it. You must then stop using the Software and delete your copies.
+The author may also end the licence for a particular use that is unlawful or that harms others. Clauses 3 to 6 and
+this clause remain in force after the licence ends.
+
+
+8. FEEDBACK
+
+If you report a problem or suggest an improvement, you give the author the right to use it freely, without payment or
+obligation. Do not include patient data or confidential information in a report.
+
+
+9. GOVERNING LAW
+
+This licence is governed by the laws of the Netherlands. A dispute is brought before the competent court in the
+Netherlands, unless a mandatory rule of law says otherwise.
+
+
+10. CONTACT
+
+Questions about this licence, and requests for other terms (for example to build Dicommunication into a product, or
+to distribute modified copies), can be sent through the contact details on https://pacsadministration.com/about/.
+Problems and ideas go to the issues of the repository. Security problems go through the private security advisory
+of the repository, never through a public issue.

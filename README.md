@@ -7,7 +7,7 @@
 
 A low-code DICOM communication validator and PACS admin toolkit.
 
-**Published as-is. All rights reserved.** The source is public so you can read it and download builds. This is not an invitation to use it as a library, fork it, or send patches. Issues are welcome (see CONTRIBUTING.md); pull requests are not accepted. See [CONTRIBUTING.md](CONTRIBUTING.md).
+**Free to use, source available.** The source is public so you can read it and download builds. You may use Dicommunication, also inside your organisation and for clients, under the [Dicommunication Licence](LICENSE); you may not sell it, fork it, publish modified versions or use it as a library. The licences of the components inside it are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Issues are welcome (see [CONTRIBUTING.md](CONTRIBUTING.md)); pull requests are not accepted.
 
 Dicommunication is a web application for PACS administrators, imaging IT and biomedical engineering. Configure this computer as a DICOM Application Entity, register remote nodes (PACS, Orthanc, RIS/MWL, modalities), impersonate extra calling AE Titles, and run the checks a connectivity ticket actually needs: network PING, C-ECHO, simulated C-STORE, PDF to Encapsulated PDF Storage, Study Root C-FIND (Study, Series and Image level), Modality Worklist C-FIND, and HL7 v2 send over MLLP. On top of that it works on studies: query, retrieve and **anonymize** them, **redact** burned-in pixel data, **route** new studies on a schedule, **send** individual studies from one archive to another, **watch folders** for PDFs and DICOM files and forward what lands there, and **import** a folder, ZIP or 7z of DICOM files into a PACS.
 
@@ -923,7 +923,7 @@ Dicommunication stands on the work of many other people. Thank you.
 
 ### Software inside the program
 
-Each component stays under its own licence; the links lead to it. The licence is the one the package itself declares.
+Each component stays under its own licence; the links lead to it. The licence is the one the package itself declares. The full licence texts are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), which `python packaging/generate_notices.py` regenerates from the installed packages and which the installers and the image carry.
 
 | Component | What it does here | Made by | Licence |
 | --- | --- | --- | --- |

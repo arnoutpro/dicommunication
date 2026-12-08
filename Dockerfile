@@ -28,6 +28,7 @@ RUN --mount=type=bind,from=wheels,source=/wheels,target=/wheels \
     pip install --no-cache-dir --no-index --find-links=/wheels -r requirements.txt
 
 COPY app ./app
+COPY LICENSE THIRD-PARTY-NOTICES.txt /app/
 RUN mkdir -p /app/data
 
 EXPOSE 8080
@@ -39,4 +40,5 @@ CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080"]
 
 LABEL org.opencontainers.image.title="Dicommunication" \
       org.opencontainers.image.description="Low-code DICOM communication validator and PACS admin toolkit" \
-      org.opencontainers.image.source="https://github.com/arnoutpro/dicommunication"
+      org.opencontainers.image.source="https://github.com/arnoutpro/dicommunication" \
+      org.opencontainers.image.licenses="LicenseRef-Dicommunication"
