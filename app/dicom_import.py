@@ -22,9 +22,11 @@ import io
 import os
 import re
 import shutil
+import struct
 import threading
 import time
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable
@@ -100,6 +102,68 @@ def _zip_for(archive: str) -> zipfile.ZipFile:
     return opened
 
 
+# --- .ami files: a DICOM file packed in a small wrapper -------------------------
+
+AMI_HEAD = 64  # bytes needed to recognise the wrapper
+
+
+def ami_start(head: bytes) -> int | None:
+    """Where the packed data starts if ``head`` (the first bytes of a file) is an ``.ami`` wrapper, else ``None``.
+
+    The wrapper is eight little-endian 32-bit numbers (the file size, the number of blocks, where the first block
+    starts, its size when unpacked, its size as stored, where the second block starts, its unpacked size and its stored
+    size) and then zlib-packed blocks. The first block is a complete DICOM file; the others are not used here."""
+    if len(head) < 40:
+        return None
+    total, blocks, start, unpacked = struct.unpack_from("<4I", head, 0)
+    if blocks < 1 or not 16 <= start <= len(head) - 2 or not 0 < unpacked <= MAX_MEMBER_BYTES:
+        return None
+    first, second = head[start], head[start + 1]
+    if first & 0x0F != 8 or ((first << 8) | second) % 31 != 0:  # not the start of a zlib stream
+        return None
+    return start
+
+
+def ami_unpack(data: bytes) -> bytes | None:
+    """The DICOM file inside an ``.ami`` wrapper, or ``None`` when ``data`` is not one or does not hold a DICOM file."""
+    start = ami_start(data[:AMI_HEAD])
+    if start is None:
+        return None
+    unpacked = struct.unpack_from("<I", data, 12)[0]
+    try:
+        inflater = zlib.decompressobj()
+        out = inflater.decompress(memoryview(data)[start:], unpacked + 1)  # never more than the wrapper says
+    except zlib.error:
+        return None
+    return out if out[128:132] == b"DICM" else None
+
+
+def _unwrapped(source) -> io.BytesIO | None:
+    """The DICOM file inside ``source`` (a path or an in-memory file) if it is an ``.ami`` wrapper, else ``None``."""
+    try:
+        if isinstance(source, io.BytesIO):
+            data = source.getvalue()
+        else:
+            with open(source, "rb") as handle:
+                head = handle.read(AMI_HEAD)
+                if ami_start(head) is None:
+                    return None
+                data = head + handle.read()
+        inner = ami_unpack(data)
+    except OSError:
+        return None
+    return io.BytesIO(inner) if inner is not None else None
+
+
+def is_ami(path: str | os.PathLike[str]) -> bool:
+    """True if the file is an ``.ami`` wrapper (see ``ami_start``)."""
+    try:
+        with open(path, "rb") as handle:
+            return ami_start(handle.read(AMI_HEAD)) is not None
+    except OSError:
+        return False
+
+
 def complete_meta(ds: Dataset) -> Dataset:
     """Give a data set read without a file meta header the one it needs to be sent.
 
@@ -123,6 +187,9 @@ def complete_meta(ds: Dataset) -> Dataset:
 
 def _read_forgiving(source, **kwargs) -> Dataset:
     """dcmread, and when the file has no DICOM marker read it as the bare data set it is (see complete_meta)."""
+    inner = _unwrapped(source)
+    if inner is not None:
+        source = inner
     try:
         return dcmread(source, **kwargs)
     except InvalidDicomError:
@@ -336,7 +403,8 @@ def is_part10(path: str | os.PathLike[str]) -> bool:
 
 def _read_header(path: str, *, force: bool = False) -> Dataset | None:
     try:
-        return dcmread(path, stop_before_pixels=True, defer_size=READ_DEFER_SIZE, force=force)
+        inner = _unwrapped(path)
+        return dcmread(inner if inner is not None else path, stop_before_pixels=True, defer_size=READ_DEFER_SIZE, force=force)
     except Exception:  # noqa: BLE001 - not DICOM, or damaged: the caller counts it
         return None
 
@@ -560,14 +628,15 @@ def scan_folder(
                 try:
                     with archive_file.open(info) as handle:
                         head = handle.read(132)
-                        part10 = head[128:132] == b"DICM"
+                        part10 = head[128:132] == b"DICM" or ami_start(head) is not None
                         if not part10 and not include_headerless and not info.filename.lower().endswith(DICOM_SUFFIXES):
                             result.skipped_files += 1
                             if len(result.skipped_examples) < MAX_EXAMPLES:
                                 result.skipped_examples.append(member_shown)
                             continue
                     with archive_file.open(info) as handle:
-                        ds = dcmread(handle, stop_before_pixels=True, force=not part10)
+                        inner = _unwrapped(io.BytesIO(handle.read())) if ami_start(head) is not None else None
+                        ds = dcmread(inner if inner is not None else handle, stop_before_pixels=True, force=not part10)
                 except Exception:  # noqa: BLE001 - not DICOM, damaged, or an unsupported compression
                     result.skipped_files += 1
                     if len(result.skipped_examples) < MAX_EXAMPLES:
@@ -594,7 +663,7 @@ def scan_folder(
                 size = os.path.getsize(path)
             except OSError:
                 continue
-            part10 = is_part10(path)
+            part10 = is_part10(path) or is_ami(path)  # an .ami file is read as the DICOM file inside it
             lower = name.lower()
             if not part10 and lower.endswith(".zip"):
                 scan_zip(path, os.path.relpath(path, base))
