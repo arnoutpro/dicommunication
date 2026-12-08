@@ -1135,7 +1135,7 @@ class SendProgress:
         if any("0xA700" in failure.reason for failure in self.failures):
             hints.append(
                 "The PACS answered 0xA700, \"refused: out of resources\". Besides a full disk or too much load, some PACS "
-                "answer this when they already hold the image. If the images were imported before, tick New UIDs in step 3 "
+                "answer this when they already hold the image. If the images were imported before, tick New UIDs in step 4 "
                 "and send again: the images are then stored as a second copy and the first one stays as it is."
             )
         return hints
