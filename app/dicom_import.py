@@ -1129,6 +1129,17 @@ class SendProgress:
     def finished(self) -> int:
         return self.stored + self.failed + self.not_attempted
 
+    def hints(self) -> list[str]:
+        """What a person can try, for the failures seen (shown once above the list, not on every row)."""
+        hints = []
+        if any("0xA700" in failure.reason for failure in self.failures):
+            hints.append(
+                "The PACS answered 0xA700, \"refused: out of resources\". Besides a full disk or too much load, some PACS "
+                "answer this when they already hold the image. If the images were imported before, tick New UIDs in step 3 "
+                "and send again: the images are then stored as a second copy and the first one stays as it is."
+            )
+        return hints
+
     @property
     def ok(self) -> bool:
         return self.done and not self.failed and not self.not_attempted and not self.message and not self.cancelled

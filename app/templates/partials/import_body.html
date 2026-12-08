@@ -218,6 +218,7 @@
   {% if sp.ok %}<div class="flash ok">All {{ sp.stored }} image{{ '' if sp.stored == 1 else 's' }} were stored.{% if session.edits.changed_count() %} {{ session.edits.changed_count() }} detail change{{ '' if session.edits.changed_count() == 1 else 's' }} applied.{% endif %}{% if session.edits.new_uids %} New UIDs were assigned.{% endif %}</div>{% endif %}
   {% if sp.failures %}
   <h3 class="result-subhead">Failed ({{ sp.failed }})</h3>
+  {% for hint in sp.hints() %}<div class="flash fail">{{ hint }}</div>{% endfor %}
   <div class="table-wrap">
     <table class="import-table">
       <thead><tr><th>File</th><th>Image</th><th>Reason</th></tr></thead>
