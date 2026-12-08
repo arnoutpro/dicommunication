@@ -35,6 +35,7 @@ hiddenimports = (
     + collect_submodules("uvicorn")
     + collect_submodules("py7zr")  # Dicom Import reads .7z files
     + collect_submodules("argon2")  # password hashes
+    + ["gdcm", "_gdcmswig", "PIL.Image"]  # image decoders pydicom loads on demand (JPEG, JPEG Lossless, JPEG-LS)
     + collect_submodules("_argon2_cffi_bindings")
     + [
         "anyio",

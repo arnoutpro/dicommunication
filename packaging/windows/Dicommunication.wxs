@@ -108,6 +108,10 @@
       <Component Id="ServiceHostNotice" Guid="0d5a7e91-3c2b-4f68-a1d4-92b8e5f3c706" Bitness="always64">
         <File Id="WinSwLicense" Source="packaging\windows\WinSW-LICENSE.txt" KeyPath="yes" />
       </Component>
+      <Component Id="LegalNotices" Guid="e8f4d653-994d-41a2-9871-18597d29afb5" Bitness="always64">
+        <File Id="DicommunicationLicence" Source="LICENSE" Name="LICENSE.txt" KeyPath="yes" />
+        <File Id="ThirdPartyNotices" Source="THIRD-PARTY-NOTICES.txt" />
+      </Component>
     </ComponentGroup>
 
     <!-- Only when other computers may connect: open the port in Windows Firewall, for the local subnet only. -->
