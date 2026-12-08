@@ -1,8 +1,0 @@
-blank_issues_enabled: false
-contact_links:
-  - name: Read the user manual first
-    url: https://pacsadministration.com/tools/dicommunication/#manual
-    about: Installation, every tool, troubleshooting, and the DICOM Conformance Statement.
-  - name: Report a security problem (private)
-    url: https://github.com/arnoutpro/dicommunication/security/advisories/new
-    about: Do not open a public issue for a security problem.
