@@ -97,6 +97,18 @@ The screenshots follow your GitHub theme (light or dark). They come from a demo 
   <img alt="Worklist: query a DMWL or serve a local worklist" src="docs/screenshots/0.14/light/worklist.png">
 </picture>
 
+## What's new in 0.16
+
+The full list is in [CHANGELOG.md](CHANGELOG.md).
+
+**Dicom Import and the licence (0.16.0)**
+
+- **Dicom Import reads `.ami` files**: one file that packs a whole series of DICOM files. It is recognised by its content, whatever its name, and every DICOM file inside is scanned, previewed and sent; nothing is unpacked to disk.
+- **A refusal with 0xA700 comes with advice**: some PACS answer "refused: out of resources" for images they already hold; the result page says so and points at the New UIDs option.
+- **The GPL-3.0 JPEG decoder is replaced** by `python-gdcm` and Pillow (permissive licences). **12-bit JPEG Extended can no longer be decoded**, which affects the quick viewer, the Cleaner and Dicom Import's decompression. The installers and the image grow by about 50 MB; the Docker image now builds on Python 3.12.
+- **A licence and a list of third-party software**: the [Dicommunication Licence](LICENSE) (free to use, source available) and [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), which the installers and the image carry.
+- **Dicomtag Analytics** shows DICOM dates and times as dates and times in the table and the exports.
+
 ## What's new in 0.15
 
 The full list is in [CHANGELOG.md](CHANGELOG.md). 0.15.6 and 0.15.7 are **beta** releases; 0.15.8, 0.15.9, 0.15.10 and 0.15.11 are regular releases; 0.15.4 was never released.
@@ -176,6 +188,7 @@ Earlier highlights, each with its details in the changelog:
 ## Contents
 
 - [Screenshots](#screenshots)
+- [What's new in 0.16](#whats-new-in-016)
 - [What's new in 0.15](#whats-new-in-015)
 - [What's new in 0.14](#whats-new-in-014)
 - [What this is (and is not)](#what-this-is-and-is-not)
@@ -311,7 +324,7 @@ DICOMM_HTTP_BIND=0.0.0.0 DICOMM_ALLOWED_HOSTS=dicomm.example.org docker compose 
 Startup names the address the UI was published on, so `docker compose logs` answers "why can I not reach this from my laptop":
 
 ```
-Dicommunication 0.15.11 started (data dir /app/data, log level INFO)
+Dicommunication 0.16.0 started (data dir /app/data, log level INFO)
 Web UI published on 127.0.0.1:8080 — reachable from the Docker host only. This is the
 default. To reach it from another machine, restart with DICOMM_HTTP_BIND=0.0.0.0
 (that turns on sign-in and HTTPS).
