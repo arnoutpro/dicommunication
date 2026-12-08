@@ -270,7 +270,7 @@ explains a UI that will not load from another machine.
 
 ## Reporting something
 
-Do not open a public issue. This repository does not accept bug reports or patches.
+Do not open a public issue for a security problem. Ordinary bugs and ideas go to Issues.
 
 If you found a security problem, use **Security → Report a vulnerability** so the report stays private. Include the version from **About** (or `GET /health`), what you pointed the tool at, and the smallest reproduction you have. There is no bounty and no SLA — this is a single-maintainer tool.
 
