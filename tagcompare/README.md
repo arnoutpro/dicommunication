@@ -3,10 +3,10 @@
 The **DICOM Tag Compare** page (`/tools/dicom-compare`, group **General**) runs a script in the browser: tag dumps of one
 to three DICOM objects are pasted into the page and compared there. Nothing runs on the server and nothing is kept.
 
-**The code is not edited here.** It lives in its own repository,
-[`arnoutpro/dicomtagcompare`](https://github.com/arnoutpro/dicomtagcompare), which builds what Dicommunication takes. It
+**The code is not edited here.** It is developed in a separate
+project, which builds what Dicommunication takes. It
 began as the DICOM Tag Compare of [pacsadministration.com](https://pacsadministration.com) (same author); Dicommunication
-is the only site that builds from the shared repository so far.
+is the only site that builds from that project so far.
 
 | In Dicommunication | |
 | --- | --- |

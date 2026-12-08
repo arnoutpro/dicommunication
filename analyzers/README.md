@@ -3,12 +3,11 @@
 The **HL7 Analyzer** and **FHIR Analyzer** pages run a script in the browser: a message is pasted into the page and
 parsed, checked, scrubbed, compared and answered there. Nothing runs on the server, and nothing is kept.
 
-**The code is not edited here.** It lives in its own repository,
-[`arnoutpro/hl7-fhir-message-analyzers`](https://github.com/arnoutpro/hl7-fhir-message-analyzers) (private for now), which
+**The code is not edited here.** It is developed in a separate project, which
 builds what Dicommunication takes. The scripts began as the analyzers of [pacsadministration.com](https://pacsadministration.com)
-(same author); Dicommunication is the only site that builds from the shared repository so far.
+(same author); Dicommunication is the only site that builds from that project so far.
 
-What is here, all taken from a build of that repository:
+What is here, all taken from a build of that project:
 
 | In Dicommunication | |
 | --- | --- |
