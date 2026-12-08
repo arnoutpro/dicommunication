@@ -32,7 +32,10 @@ You may, free of charge:
      THIRD-PARTY-NOTICES.txt with them, and charge nothing for the Software itself;
 
   d. read the published source code, and modify a copy of it for your own private testing, security review and
-     evaluation, as long as you do not share the modified copy with anyone.
+     evaluation, as long as you do not share the modified copy with anyone;
+
+  e. fork the repository on GitHub, as GitHub's terms allow, to read the code and to test changes privately.
+     This does not let you publish or distribute a modified version.
 
 
 2. WHAT YOU MAY NOT DO
@@ -41,8 +44,8 @@ You may not:
 
   a. sell, rent, lease or sublicense the Software, or charge for access to it;
 
-  b. publish or distribute a modified version of the Software, or a work derived from it, including a fork of the
-     repository or a competing product built from the Software;
+  b. publish or distribute a modified version of the Software, or a work derived from it, or a competing product
+     built from the Software, including one made from a fork of the repository;
 
   c. use the Software, or parts of it, as a library or component of another program, or in a service that you offer to
      others;
