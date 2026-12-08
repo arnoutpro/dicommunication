@@ -930,7 +930,8 @@ Each component stays under its own licence; the links lead to it. The licence is
 | [pydicom](https://github.com/pydicom/pydicom) | Reads and writes DICOM data, the data dictionary, pixel data | Darcy Mason and the pydicom contributors | MIT |
 | [pynetdicom](https://github.com/pydicom/pynetdicom) | DICOM networking: associations, C-ECHO, C-FIND, C-MOVE, C-STORE and the local SCPs | The pynetdicom contributors (pydicom project) | MIT |
 | [pylibjpeg](https://github.com/pydicom/pylibjpeg) and [pylibjpeg-openjpeg](https://github.com/pydicom/pylibjpeg-openjpeg) | Decoding of compressed images (JPEG 2000) | The pydicom project | MIT |
-| [pylibjpeg-libjpeg](https://github.com/pydicom/pylibjpeg-libjpeg) | Decoding of other JPEG images | The pydicom project, around the libjpeg decoder | **GPL-3.0** |
+| [python-gdcm](https://github.com/tfmoraes/python-gdcm) | Decoding of JPEG, JPEG Lossless and JPEG-LS images (GDCM, Grassroots DICOM). 12-bit JPEG Extended is not decoded | The GDCM project; the wheels by Thiago Franco de Moraes | Apache-2.0 (as the package declares; GDCM itself is under a BSD-style licence) |
+| [Pillow](https://python-pillow.org/) | Decoding of baseline JPEG images | The Pillow contributors | MIT-CMU (HPND) |
 | [NumPy](https://numpy.org/) | Pixel arrays for the Cleaner and the image previews | The NumPy developers | BSD-3-Clause (and others for bundled parts) |
 | [FastAPI](https://fastapi.tiangolo.com/) | The web application and the JSON API | Sebastián Ramírez and contributors | MIT |
 | [Starlette](https://www.starlette.io/) and [Uvicorn](https://www.uvicorn.org/) | The web toolkit and the server under FastAPI | Encode and contributors | BSD-3-Clause |

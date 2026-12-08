@@ -1,13 +1,14 @@
 # Stage 1 builds wheels for every requirement. The full image has a compiler; the slim one does not. A few
 # dependencies (py7zr's inflate64, pybcj and pyppmd) have no prebuilt wheel for the newest Python yet, and
 # without a compiler `pip install` fails on them ("No such file or directory: 'gcc'"). No apt-get needed.
-FROM python:3.15-bookworm AS wheels
+# Python 3.12, like the Windows and macOS installers: python-gdcm and Pillow publish no Linux wheels for 3.15 yet.
+FROM python:3.12-bookworm AS wheels
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /build
 COPY requirements.txt .
 RUN pip wheel --no-cache-dir --wheel-dir /wheels -r requirements.txt
 
-FROM python:3.15-slim-bookworm
+FROM python:3.12-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

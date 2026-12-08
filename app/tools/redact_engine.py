@@ -6,8 +6,7 @@ a single-frame color image and a multi-frame grayscale image can both come
 back from pydicom as a 3-D array, so shape alone can't tell them apart.
 
 Compressed Transfer Syntaxes (JPEG Baseline/Lossless, RLE, ...) are
-decompressed first via ``Dataset.decompress()``. That needs pylibjpeg or
-gdcm installed, same as pydicom's own ``pixel_array`` always has for those
+decompressed first via ``Dataset.decompress()``. That needs the image decoders that ship with the program (GDCM, Pillow, OpenJPEG), same as pydicom's own ``pixel_array`` always has for those
 syntaxes — this module doesn't do anything pydicom couldn't already do, it
 just surfaces the failure as a readable RedactionError instead of letting
 whatever pydicom/pillow exception bubble up.
@@ -83,7 +82,7 @@ def redact_pixels(ds: Dataset, region: RedactRegion, label: str = "") -> Dataset
         except Exception as exc:  # noqa: BLE001
             raise RedactionError(
                 f"Could not decode compressed pixel data ({exc}). "
-                "Install pylibjpeg or gdcm so pydicom can decode this Transfer Syntax."
+                "This program cannot decode this Transfer Syntax (12-bit JPEG Extended is not supported)."
             ) from exc
 
     try:

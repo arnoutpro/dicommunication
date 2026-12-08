@@ -108,7 +108,7 @@ def render_preview_png(ds: Dataset, frame_index: int = 0, stretch: bool = False)
         except Exception as exc:  # noqa: BLE001
             raise PreviewError(
                 f"Could not decode compressed pixel data ({exc}). "
-                "Install pylibjpeg or gdcm so pydicom can decode this Transfer Syntax."
+                "This program cannot decode this Transfer Syntax (12-bit JPEG Extended is not supported)."
             ) from exc
 
     try:
