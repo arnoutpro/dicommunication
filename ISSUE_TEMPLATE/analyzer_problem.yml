@@ -1,0 +1,38 @@
+name: HL7, FHIR or DICOM Tag Compare problem
+description: Something is wrong in the HL7 Analyzer, the FHIR Analyzer or DICOM Tag Compare
+labels: ["analyzers"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        These three tools run in the browser and keep nothing. Reports are welcome; the fix is made in a separate component and reaches Dicommunication in a later release.
+        **Only paste made-up data.** Never paste a real HL7 message, FHIR resource or tag dump from a patient.
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Which tool
+      options:
+        - HL7 Analyzer
+        - FHIR Analyzer
+        - DICOM Tag Compare
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Dicommunication version
+      description: Shown under About in the top bar.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong
+      description: For example a field that is read wrong, a check that is missing or false, a format that is not recognised.
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: A sample that shows it (made-up data only)
+      render: text
