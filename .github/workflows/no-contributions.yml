@@ -10,22 +10,20 @@ permissions:
 
 jobs:
   close-pr:
-    # Dependabot's update PRs are wanted, so they are left open.
-    if: github.event.pull_request.user.login != 'dependabot[bot]' && !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)
+    # Dependabot's update PRs are wanted, so they are left open, and so are the owner's own.
+    if: >-
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      github.event.pull_request.author_association != 'OWNER' &&
+      github.event.pull_request.author_association != 'MEMBER' &&
+      github.event.pull_request.author_association != 'COLLABORATOR'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/github-script@v9
-        with:
-          script: |
-            await github.rest.pulls.update({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: context.issue.number,
-              state: "closed",
-            });
-            await github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              body: "This repository does not accept pull requests. If you found a problem or have an idea, please open an issue instead (see CONTRIBUTING.md).",
-            });
+      - name: Close the pull request with a note
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api -X POST "repos/$REPO/issues/$NUMBER/comments" \
+            -f body="This repository does not accept pull requests. If you found a problem or have an idea, please open an issue instead (see CONTRIBUTING.md)."
+          gh api -X PATCH "repos/$REPO/pulls/$NUMBER" -f state=closed
