@@ -85,6 +85,7 @@ def close_sources() -> None:
     """Close the ZIP this thread has open (it is kept open between files, then released here)."""
     cached = getattr(_open_zip, "cached", None)
     _open_zip.cached = None
+    _open_zip.member = None
     if cached is not None:
         try:
             cached[1].close()
@@ -102,66 +103,88 @@ def _zip_for(archive: str) -> zipfile.ZipFile:
     return opened
 
 
-# --- .ami files: a DICOM file packed in a small wrapper -------------------------
+# --- .ami files: several DICOM files packed in one file ------------------------
 
-AMI_HEAD = 64  # bytes needed to recognise the wrapper
+AMI_SEP = " \u25b8# "  # "export.ami ▸# 17": the 18th DICOM file (counting from 0) packed in an .ami file
+MAX_AMI_HEADER = 4 * 1024 * 1024
 
 
-def ami_start(head: bytes) -> int | None:
-    """Where the packed data starts if ``head`` (the first bytes of a file) is an ``.ami`` wrapper, else ``None``.
+@dataclass(frozen=True)
+class AmiBlock:
+    offset: int
+    stored: int
+    unpacked: int
 
-    The wrapper is eight little-endian 32-bit numbers (the file size, the number of blocks, where the first block
-    starts, its size when unpacked, its size as stored, where the second block starts, its unpacked size and its stored
-    size) and then zlib-packed blocks. The first block is a complete DICOM file; the others are not used here."""
-    if len(head) < 40:
+
+def ami_header_size(head: bytes, total: int) -> int | None:
+    """Where the packed data starts if ``head`` (the first bytes of a file of ``total`` bytes) is an ``.ami`` file, else ``None``.
+
+    An ``.ami`` file starts with little-endian 32-bit numbers: the file size, the number of blocks and the size of the
+    header, which is 12 bytes per block plus 8. Then comes, per block, its size when unpacked and its size as stored, and
+    for every block but the last the place where the next one starts. The packed blocks follow, zlib streams back to back;
+    each is a complete DICOM file."""
+    if len(head) < 12:
         return None
-    total, blocks, start, unpacked = struct.unpack_from("<4I", head, 0)
-    if blocks < 1 or not 16 <= start <= len(head) - 2 or not 0 < unpacked <= MAX_MEMBER_BYTES:
-        return None
-    first, second = head[start], head[start + 1]
-    if first & 0x0F != 8 or ((first << 8) | second) % 31 != 0:  # not the start of a zlib stream
+    size, count, start = struct.unpack_from("<3I", head)
+    if size != total or count < 1 or start != 12 * count + 8 or not start <= min(total, MAX_AMI_HEADER):
         return None
     return start
 
 
-def ami_unpack(data: bytes) -> bytes | None:
-    """The DICOM file inside an ``.ami`` wrapper, or ``None`` when ``data`` is not one or does not hold a DICOM file."""
-    start = ami_start(data[:AMI_HEAD])
-    if start is None:
+def ami_blocks(header: bytes, total: int) -> list[AmiBlock] | None:
+    """The blocks listed in an ``.ami`` header (see ``ami_header_size``), or ``None`` if the numbers do not add up."""
+    start = ami_header_size(header, total)
+    if start is None or len(header) < start:
         return None
-    unpacked = struct.unpack_from("<I", data, 12)[0]
+    count = struct.unpack_from("<I", header, 4)[0]
+    blocks: list[AmiBlock] = []
+    offset = start
+    for number in range(count):
+        if number < count - 1:
+            unpacked, stored, following = struct.unpack_from("<3I", header, 12 + 12 * number)
+            if following != offset + stored:
+                return None
+        else:
+            unpacked, stored = struct.unpack_from("<2I", header, 12 + 12 * number)
+        if not 0 < unpacked <= MAX_MEMBER_BYTES or stored <= 0 or offset + stored > total:
+            return None
+        blocks.append(AmiBlock(offset, stored, unpacked))
+        offset += stored
+    return blocks
+
+
+def ami_unpack_block(stored: bytes, block: AmiBlock) -> bytes | None:
+    """The DICOM file in one block (``stored`` is the block as it is in the file), or ``None`` if it is not one."""
     try:
-        inflater = zlib.decompressobj()
-        out = inflater.decompress(memoryview(data)[start:], unpacked + 1)  # never more than the wrapper says
+        out = zlib.decompressobj().decompress(stored, block.unpacked + 1)  # never more than the header says
     except zlib.error:
         return None
-    return out if out[128:132] == b"DICM" else None
+    return out if len(out) <= block.unpacked and out[128:132] == b"DICM" else None
 
 
-def _unwrapped(source) -> io.BytesIO | None:
-    """The DICOM file inside ``source`` (a path or an in-memory file) if it is an ``.ami`` wrapper, else ``None``."""
+def ami_blocks_of_bytes(data: bytes) -> list[AmiBlock] | None:
+    start = ami_header_size(data[:12], len(data))
+    return ami_blocks(data[:start], len(data)) if start is not None else None
+
+
+def ami_blocks_of_file(path: str | os.PathLike[str]) -> list[AmiBlock] | None:
+    """The blocks of an ``.ami`` file on disk, or ``None`` when the file is not one."""
     try:
-        if isinstance(source, io.BytesIO):
-            data = source.getvalue()
-        else:
-            with open(source, "rb") as handle:
-                head = handle.read(AMI_HEAD)
-                if ami_start(head) is None:
-                    return None
-                data = head + handle.read()
-        inner = ami_unpack(data)
+        total = os.path.getsize(path)
+        with open(path, "rb") as handle:
+            start = ami_header_size(handle.read(12), total)
+            if start is None:
+                return None
+            handle.seek(0)
+            return ami_blocks(handle.read(start), total)
     except OSError:
         return None
-    return io.BytesIO(inner) if inner is not None else None
 
 
-def is_ami(path: str | os.PathLike[str]) -> bool:
-    """True if the file is an ``.ami`` wrapper (see ``ami_start``)."""
-    try:
-        with open(path, "rb") as handle:
-            return ami_start(handle.read(AMI_HEAD)) is not None
-    except OSError:
-        return False
+def split_ami(path: str) -> tuple[str, int | None]:
+    """``(file, number)``: number is ``None`` for a path that does not point into an ``.ami`` file."""
+    base, sep, number = path.rpartition(AMI_SEP)
+    return (base, int(number)) if sep and number.isdigit() else (path, None)
 
 
 def complete_meta(ds: Dataset) -> Dataset:
@@ -187,9 +210,6 @@ def complete_meta(ds: Dataset) -> Dataset:
 
 def _read_forgiving(source, **kwargs) -> Dataset:
     """dcmread, and when the file has no DICOM marker read it as the bare data set it is (see complete_meta)."""
-    inner = _unwrapped(source)
-    if inner is not None:
-        source = inner
     try:
         return dcmread(source, **kwargs)
     except InvalidDicomError:
@@ -198,16 +218,54 @@ def _read_forgiving(source, **kwargs) -> Dataset:
         return complete_meta(dcmread(source, force=True, **kwargs))
 
 
-def read_dataset(path: str, **kwargs) -> Dataset:
-    """Read a DICOM file, from disk or from inside a ZIP, without writing anything."""
-    archive, member = split_source(path)
-    if not member:
-        return _read_forgiving(path, **kwargs)
+def _zip_member_bytes(archive: str, member: str) -> bytes:
+    """A file inside a ZIP, whole. The last one is kept, so that the many DICOM files in an .ami file need one read."""
+    cached = getattr(_open_zip, "member", None)
+    if cached is not None and cached[0] == (archive, member):
+        return cached[1]
     archive_file = _zip_for(archive)
     info = archive_file.getinfo(member)
     if info.file_size > MAX_MEMBER_BYTES:
         raise ImportProblem(f"The file is larger than {MAX_MEMBER_BYTES // (1024 * 1024)} MB inside the ZIP.")
-    return _read_forgiving(io.BytesIO(archive_file.read(info)), **kwargs)
+    data = archive_file.read(info)
+    _open_zip.member = ((archive, member), data)
+    return data
+
+
+def _ami_member(base: str, number: int) -> bytes:
+    """The DICOM file with this number inside an .ami file (on disk or inside a ZIP)."""
+    archive, member = split_source(base)
+    if member:
+        data = _zip_member_bytes(archive, member)
+        blocks = ami_blocks_of_bytes(data)
+        fetch = lambda block: data[block.offset : block.offset + block.stored]  # noqa: E731
+    else:
+        blocks = ami_blocks_of_file(base)
+        fetch = None
+    if blocks is None or number >= len(blocks):
+        raise ImportProblem(f"{os.path.basename(base)} is not the .ami file it was when it was scanned.")
+    block = blocks[number]
+    if fetch is None:
+        with open(base, "rb") as handle:
+            handle.seek(block.offset)
+            stored = handle.read(block.stored)
+    else:
+        stored = fetch(block)
+    unpacked = ami_unpack_block(stored, block)
+    if unpacked is None:
+        raise ImportProblem(f"File {number} in {os.path.basename(base)} could not be unpacked.")
+    return unpacked
+
+
+def read_dataset(path: str, **kwargs) -> Dataset:
+    """Read a DICOM file, from disk, from inside a ZIP or from inside an .ami file, without writing anything."""
+    base, number = split_ami(path)
+    if number is not None:
+        return _read_forgiving(io.BytesIO(_ami_member(base, number)), **kwargs)
+    archive, member = split_source(path)
+    if not member:
+        return _read_forgiving(path, **kwargs)
+    return _read_forgiving(io.BytesIO(_zip_member_bytes(archive, member)), **kwargs)
 
 
 def discard_unpacked(scan: ScanResult | None) -> None:
@@ -403,8 +461,7 @@ def is_part10(path: str | os.PathLike[str]) -> bool:
 
 def _read_header(path: str, *, force: bool = False) -> Dataset | None:
     try:
-        inner = _unwrapped(path)
-        return dcmread(inner if inner is not None else path, stop_before_pixels=True, defer_size=READ_DEFER_SIZE, force=force)
+        return dcmread(path, stop_before_pixels=True, defer_size=READ_DEFER_SIZE, force=force)
     except Exception:  # noqa: BLE001 - not DICOM, or damaged: the caller counts it
         return None
 
@@ -515,7 +572,50 @@ def scan_folder(
         state.dicom_files += 1
         found.add(os.path.normcase(os.path.abspath(path)))
         _add_instance(result, ds, path, size, sop_class, sop_instance, study_uid, series_uid, transfer)
+    def index_ami(path: str, shown: str, in_archive: bool, blocks: list[AmiBlock], unpack) -> None:
+        """Index the DICOM files packed in one .ami file; ``unpack(block)`` gives a block's DICOM file or ``None``."""
+        nonlocal stopped_at_limit
+        for number, block in enumerate(blocks):
+            if cancel is not None and cancel.is_set():
+                result.cancelled = True
+                return
+            if number:
+                if state.files_seen >= max_files:
+                    stopped_at_limit = True
+                    return
+                state.files_seen += 1
+            part_path, part_shown = f"{path}{AMI_SEP}{number}", f"{shown}{AMI_SEP}{number}"
+            if number % 25 == 0:
+                tick(part_shown)
+            data = unpack(block)
+            ds = None
+            if data is not None:
+                try:
+                    ds = dcmread(io.BytesIO(data), stop_before_pixels=True, defer_size=READ_DEFER_SIZE)
+                except Exception:  # noqa: BLE001 - not DICOM, or damaged: counted below
+                    ds = None
+            if ds is None:
+                result.skipped_files += 1
+                if len(result.skipped_examples) < MAX_EXAMPLES:
+                    result.skipped_examples.append(part_shown)
+                continue
+            index_dataset(ds, part_path, block.unpacked, part_shown, in_archive)
+
     def consider_file(path: str, size: int, shown: str, in_archive: bool, part10: bool) -> None:
+        if not part10:
+            blocks = ami_blocks_of_file(path)  # an .ami file holds several DICOM files, found by its content
+            if blocks is not None:
+                try:
+                    with open(path, "rb") as handle:
+
+                        def unpack_from_disk(block: AmiBlock) -> bytes | None:
+                            handle.seek(block.offset)
+                            return ami_unpack_block(handle.read(block.stored), block)
+
+                        index_ami(path, shown, in_archive, blocks, unpack_from_disk)
+                except OSError:
+                    result.skipped_files += 1
+                return
         if not part10 and not include_headerless and not shown.lower().endswith(DICOM_SUFFIXES):
             result.skipped_files += 1
             if len(result.skipped_examples) < MAX_EXAMPLES:
@@ -628,15 +728,23 @@ def scan_folder(
                 try:
                     with archive_file.open(info) as handle:
                         head = handle.read(132)
-                        part10 = head[128:132] == b"DICM" or ami_start(head) is not None
+                        part10 = head[128:132] == b"DICM"
+                        if not part10 and ami_header_size(head[:12], info.file_size) is not None:
+                            data = head + handle.read()
+                            blocks = ami_blocks_of_bytes(data)
+                            if blocks is not None:
+                                index_ami(
+                                    member_path, member_shown, True, blocks,
+                                    lambda block: ami_unpack_block(data[block.offset : block.offset + block.stored], block),
+                                )
+                                continue
                         if not part10 and not include_headerless and not info.filename.lower().endswith(DICOM_SUFFIXES):
                             result.skipped_files += 1
                             if len(result.skipped_examples) < MAX_EXAMPLES:
                                 result.skipped_examples.append(member_shown)
                             continue
                     with archive_file.open(info) as handle:
-                        inner = _unwrapped(io.BytesIO(handle.read())) if ami_start(head) is not None else None
-                        ds = dcmread(inner if inner is not None else handle, stop_before_pixels=True, force=not part10)
+                        ds = dcmread(handle, stop_before_pixels=True, force=not part10)
                 except Exception:  # noqa: BLE001 - not DICOM, damaged, or an unsupported compression
                     result.skipped_files += 1
                     if len(result.skipped_examples) < MAX_EXAMPLES:
@@ -663,7 +771,7 @@ def scan_folder(
                 size = os.path.getsize(path)
             except OSError:
                 continue
-            part10 = is_part10(path) or is_ami(path)  # an .ami file is read as the DICOM file inside it
+            part10 = is_part10(path)
             lower = name.lower()
             if not part10 and lower.endswith(".zip"):
                 scan_zip(path, os.path.relpath(path, base))
@@ -802,7 +910,7 @@ def _finish_warnings(
             for study in result.studies()
             for series in study.series.values()
             for instance in series.instances
-            if not instance.in_dicomdir and ARCHIVE_SEP not in instance.path
+            if not instance.in_dicomdir and ARCHIVE_SEP not in instance.path and AMI_SEP not in instance.path
         )
         if unlisted:
             add(ScanWarning("info", f"{unlisted} DICOM file(s) are in the folder but not in the DICOMDIR. They are included."))
