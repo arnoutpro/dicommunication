@@ -10,6 +10,6 @@ Please do not:
 - send patches
 - fork this as a place to send changes back
 
-Pull requests from outside collaborators are closed.
+Pull requests from outside collaborators are closed without review.
 
 If you found a security problem, do not open an issue. Use **Security → Report a vulnerability** (private advisory). There is no bounty and no SLA.
