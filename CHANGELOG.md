@@ -9,6 +9,8 @@
 
 ### Fixes
 
+- **Dicom Import says what to try when the PACS refuses with 0xA700.** The result page showed only the status code. Some PACS answer "refused: out of resources" when they already hold an image; the page now says so once, above the list of failures, and points at the *New UIDs* option, which stores the images as a second copy.
+
 - **Dicom Import reads `.ami` files.** An export from Weasis held files with the ending `.ami`, which the scan ignored (or, with *Also try headerless files*, read as garbage and left out for lacking UIDs). An `.ami` file packs a whole series: a header (the file size, the number of DICOM files and, per file, its unpacked and stored size) followed by the zlib-packed DICOM files. It is recognised by its content, whatever its name; every DICOM file inside is unpacked in memory, scanned and sent, also from a ZIP or 7z. A file whose header does not add up, or a block that is not DICOM, is left out and counted. Nothing is written to disk and the originals are untouched. (The first version of this fix read only the first DICOM file of each `.ami` file.)
 
 - **Dicom Import's result names every file that was not delivered.** The failed files were listed by file name only (`FILE6.DCM`), and files that were never tried because the sending stopped (the PACS refused the connection, the connection was lost, or you pressed Stop) were only counted. The result now has a **Failed** table and a **Not sent** table; each row gives the file, which image it is (patient, study description and date, image number) and the reason. Each table lists the first 200 rows, with a note when there are more.

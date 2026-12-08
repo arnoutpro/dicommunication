@@ -412,6 +412,7 @@ def test_failures_are_counted_and_listed_while_the_rest_goes_on(folder: Path) ->
         progress = _send(scan, di.ImportEdits(), server.node())
         assert (progress.stored, progress.failed) == (2, 1) and not progress.ok
         assert progress.failures[0].reason == "C-STORE status 0xA700" and progress.failures[0].path.endswith("IM1")
+        assert "New UIDs" in progress.hints()[0]  # a refusal with 0xA700 comes with what to try
     finally:
         server.stop()
 
