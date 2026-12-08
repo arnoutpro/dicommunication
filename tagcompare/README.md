@@ -22,22 +22,12 @@ They are committed, so running, testing and packaging Dicommunication needs no N
 
 ## Updating
 
-**A new release of the shared repository opens a pull request here by itself.** Its *Release* workflow builds the files,
-runs `tagcompare/vendor.py --changelog` on a clone of this repository, pushes a branch `tagcompare/v<version>` and opens a
-pull request with the four files, the new `UPSTREAM.json` and a line in the CHANGELOG. The *Tag Compare check* workflow
-tests that pull request on Linux and Windows. You review and merge it; nothing is merged for you. After merging, run
-**Windows MSI** on `main` as for any change.
-
-That needs one secret, **`DICOMMUNICATION_TOKEN`**, in the shared repository (Settings, Secrets and variables, Actions):
-a fine-grained personal access token for this repository only, with *Contents: read and write* and *Pull requests: read
-and write* (the same value as in the analyzers repository). Without it the release still works and only says so in its
-log. The token expires; a new one goes in the same place.
-
-To take a release in by hand:
+These files are not edited here. A new build of the separate project is taken in with `vendor.py`, which checks every
+file against the build's `manifest.json`, copies it to the place above, rewrites `UPSTREAM.json` and adds a line to the
+CHANGELOG:
 
 ```bash
 python3 tagcompare/vendor.py /path/to/dist/dicommunication --changelog
 ```
 
-It checks every file against the build's `manifest.json`, copies them to the places above, rewrites `UPSTREAM.json` and
-adds the CHANGELOG line. Then run the tests and commit.
+Then run the tests and commit. `tests/test_tagcompare.py` fails when one of the files was edited here instead.
