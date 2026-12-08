@@ -47,7 +47,7 @@ def instances(scan):
 
 
 def test_the_header_numbers_of_real_files_are_recognised() -> None:
-    """Sizes from three files of a Weasis export (numbers only, no patient data): the header is 12 bytes per block plus 8."""
+    """Sizes from three real `.ami` files (numbers only, no patient data): the header is 12 bytes per block plus 8."""
     for total, count, start in ((314564, 2, 32), (11895317, 48, 584), (100523782, 388, 4664)):
         head = struct.pack("<3I", total, count, start)
         assert di.ami_header_size(head, total) == start
