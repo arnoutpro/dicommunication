@@ -4,6 +4,7 @@
 
 ### Changes
 
+- **The Help page links to the PDF manual.** A *PDF manual* link at the top of Help and in its contents opens the manual in a new tab. It points to the hosted manual by default (this needs internet access from the browser, and the link sends no referrer). If a build includes `app/static/manual/Dicommunication-manual.pdf`, Help serves that copy from the installation instead (`/manual.pdf`, for any signed-in user), which is how to give workstations without internet the manual; see `app/static/manual/README.md`. The hosted manual describes 0.16.0 and still says there is no C-GET, so it needs updating before a bundled copy is made.
 - **Help, About and tool text now describe C-GET.** The Help page has a section *Retrieve with C-GET or C-MOVE* (settings, the difference, the Auto fallback, Test connection, its limits and where the method shows), its tool tables and troubleshooting list C-GET, and the Router, Dicom Send, Tag Editor, Analytics and About text no longer say every retrieve is a C-MOVE or that Accept C-STORE is always needed. The README has the same section.
 
 ## 0.17.1

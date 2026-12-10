@@ -7,7 +7,7 @@
     {% include "partials/page_icon.html" %}
     <div>
     <h1>Help</h1>
-    <p class="lede">How Dicommunication works, and a detailed description of every screen and tool for IT staff and PACS administrators. Version <strong>v{{ app_version }}</strong> · <a href="/about">About this installation</a>.</p>
+    <p class="lede">How Dicommunication works, and a detailed description of every screen and tool for IT staff and PACS administrators. Version <strong>v{{ app_version }}</strong> · <a href="/about">About this installation</a> · <a href="{{ href(manual_url) if manual_is_local else manual_url }}" target="_blank" rel="noopener noreferrer">PDF manual</a>.</p>
     </div>
   </div>
 </header>
@@ -17,6 +17,7 @@
     <h2>On this page</h2>
   </header>
   <ul class="help-toc">
+    <li><a href="{{ href(manual_url) if manual_is_local else manual_url }}" target="_blank" rel="noopener noreferrer"><strong>PDF manual</strong> (opens in a new tab{% if not manual_is_local %}, from the internet{% endif %})</a></li>
     <li><a href="#what-it-is">What this is (and is not)</a></li>
     <li><a href="#security">Security, sign-in and roles</a></li>
     <li><a href="#ui">The user interface</a></li>
