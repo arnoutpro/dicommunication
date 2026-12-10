@@ -25,6 +25,7 @@ BUILTIN_TOOL_MODULES = (
     "fhir_analyzer",
     "hl7",
     "hl7_analyzer",
+    "label_text",
     "mwl",
     "pdf_store",
     "ping",
