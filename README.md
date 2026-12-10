@@ -212,6 +212,7 @@ Earlier highlights, each with its details in the changelog:
 - [What's new in 0.15](#whats-new-in-015)
 - [What's new in 0.14](#whats-new-in-014)
 - [What this is (and is not)](#what-this-is-and-is-not)
+- [Known gaps](#known-gaps)
 - [How it's made](#how-its-made)
 - [DICOM services this tool distinguishes](#dicom-services-this-tool-distinguishes)
 - [Run it](#run-it)
@@ -263,6 +264,34 @@ It **does not**:
 - Run HL7 messages through an interface engine: the HL7 Analyzer is a reading and checking aid in the browser, not a conformance validator or a router
 
 A successful C-ECHO only proves Verification. Orthanc (or any PACS) can accept C-ECHO and still reject Storage, Query/Retrieve, or Modality Worklist. That difference is the point of the Testbench.
+
+## Known gaps
+
+What is not built yet, or not proven yet, in rough order of how much it matters for use in a hospital. This list is deliberately plain; it is also the to-do list.
+
+**Blockers for some hospitals**
+
+- **No DICOM TLS.** DICOM and HL7 traffic to the PACS is sent in the clear, so the tool belongs on the PACS VLAN, a lab or a jumphost. Many clinical networks now require encrypted DICOM.
+- **Unsigned installers.** The Windows MSI and the macOS DMG are not code-signed, so SmartScreen and Gatekeeper warn the first time.
+- **Not proven against many real systems.** C-GET is tested against a pynetdicom test server and against one PACS that has no C-GET (the fallback to C-MOVE worked), but **not yet against a PACS that offers C-GET**. The HL7 options for Philips IS Link are on the [To verify](#to-verify) list. A table of what has been tried on which vendor is still to be written.
+
+**DICOM**
+
+- **Compressed images are not accepted by the local Storage SCP or on a C-GET association.** Only uncompressed transfer syntaxes (Implicit and Explicit VR Little Endian, Deflated, Explicit VR Big Endian) are proposed, so a PACS that holds JPEG, JPEG-LS, JPEG 2000 or RLE images has to send them uncompressed, or the retrieve fails for those objects. The program can decompress, but does not negotiate compressed syntaxes yet.
+- **C-GET proposes 127 of the 204 storage SOP Classes** (the DICOM limit is 128 presentation contexts per association, one is the GET itself). An object of a class that is not proposed fails on a C-GET; C-MOVE and the Auto fallback still work. Choosing the contexts from the study's modalities would remove this.
+- **Not supported:** Patient Root MOVE and GET, Storage Commitment, Modality Performed Procedure Step, Unified Procedure Step, Print, and the DICOMweb services (QIDO-RS, WADO-RS, STOW-RS). There is no Q/R SCP: the tool queries and retrieves, it does not answer queries.
+
+**HL7 and FHIR**
+
+- **HL7 is send-only.** There is an HL7 sender (MLLP) and an analyzer in the browser, but no HL7 listener or interface engine. FHIR is an analyzer only; the tool does not talk to a FHIR server.
+
+**Day-to-day use**
+
+- **No monitoring or alerts.** The C-ECHO board is run by hand. There is no scheduled health check that sends an email, Teams message or webhook when a node stops answering.
+- **No test report.** A result can be read on screen but not exported as one PDF or text file to attach to a ticket or send to a vendor.
+- **The manual is a PDF**, so there is no in-app search and no link from a screen to its chapter. Some manual screenshots (Remote nodes form, Anonymizer result) still show 0.16.
+
+If one of these blocks you, [open an issue](https://github.com/arnoutpro/dicommunication/issues) and say which; that decides the order.
 
 ## How it's made
 
