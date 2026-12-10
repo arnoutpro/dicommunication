@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.17.3
+## 0.17.5
+
+This release has the changes that 0.17.3 was meant to have. The tags `v0.17.3` and `v0.17.4` were set on the wrong commit and do not contain them; use 0.17.5.
 
 ### Changes
 
