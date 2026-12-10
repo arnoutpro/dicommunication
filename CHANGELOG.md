@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- **The README has a *Known gaps* section** that lists plainly what is not built or not proven yet: no DICOM TLS, unsigned installers, C-GET untested against a PACS that offers it, compressed transfer syntaxes not accepted by the local Storage SCP or on a C-GET association, the 127-context limit on C-GET, unsupported services (Patient Root MOVE and GET, Storage Commitment, MPPS, DICOMweb), HL7 send-only, and no monitoring, alerts or test report.
+
 ## 0.17.2
 
 ### Changes
