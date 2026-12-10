@@ -15,9 +15,10 @@ from typing import Any
 
 from app.dicom_client import capture_pynetdicom_log
 from app.models import LocalAE, RemoteNode, ToolResult, ToolStep
-from app.tools.anonymize import _retrieve_selections
+from app.tools.anonymize import _method_suffix, _retrieve_selections
 from app.tools.base import elapsed_ms
 from app.tools.cleaner import MAX_QUERY_RESULTS, CleanerTool, _send_back, _study_query
+from app.retrieve import retrieve_gate
 from app.tools.find_advanced import retrieve_storage_gate_message
 from app.tools.find_keys import validate_study_values
 from app.tools.registry import register
@@ -87,6 +88,7 @@ class DicomSendTool(CleanerTool):
             running=bool(options.get("_storage_running", False)),
             storage_error=str(options.get("_storage_error") or "").strip(),
         )
+        blocked, move_ready = retrieve_gate(remote, blocked)
         if blocked:
             return fail(blocked)
 
@@ -95,10 +97,10 @@ class DicomSendTool(CleanerTool):
         records: list[dict[str, Any]] = []
         with capture_pynetdicom_log() as log_stream:
             move_started = time.perf_counter()
-            datasets, move_error, contexts, outcomes = _retrieve_selections(local, remote, entities, dest_ae)
+            datasets, move_error, contexts, outcomes = _retrieve_selections(local, remote, entities, dest_ae, move_ready)
             if not datasets:
                 steps.append(ToolStep(
-                    name="C-MOVE", ok=False, message=move_error or "No instances were stored on this AE.",
+                    name="Retrieve", ok=False, message=move_error or "No instances were stored on this AE.",
                     duration_ms=elapsed_ms(move_started),
                 ))
                 return ToolResult(
@@ -113,8 +115,9 @@ class DicomSendTool(CleanerTool):
                 for item in outcomes
             )
             steps.append(ToolStep(
-                name="C-MOVE", ok=not empty,
+                name="Retrieve", ok=not empty,
                 message=f"Retrieved {len(datasets)} instance(s) from {remote.name}, for {len(entities) - len(empty)} of {len(entities)} selection(s)"
+                + _method_suffix(outcomes)
                 + (f". Nothing came back for: {'; '.join(item['label'] + (' (' + item['error'] + ')' if item['error'] else '') for item in empty)}" if empty else "")
                 + (f". Last error: {move_error}" if move_error and not empty else ""),
                 duration_ms=elapsed_ms(move_started),

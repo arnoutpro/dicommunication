@@ -4,7 +4,7 @@
   <dl class="viewer-facts">
     <dt>This computer</dt><dd>calling AE <code>{{ details.calling_ae }}</code>, listening on <code>{{ details.listener }}</code></dd>
     <dt>PACS</dt><dd>{{ details.remote }}</dd>
-    <dt>C-MOVE destination</dt><dd><code>{{ details.dest_ae }}</code> (the PACS must know this AE and where it listens)</dd>
+    <dt>C-MOVE destination</dt><dd><code>{{ details.dest_ae }}</code> (only used when the images come by C-MOVE: the PACS must know this AE and where it listens)</dd>
   </dl>
   {% if details.refused and details.clean %}
   <p class="hint">What you asked for arrived in full. The PACS also offered {{ details.refused | length }} SOP Class{{ "es" if details.refused | length != 1 }} this computer does not accept (listed below). That is normal: a PACS offers every class it can send, and none of them was needed here.</p>

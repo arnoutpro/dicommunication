@@ -24,7 +24,7 @@ from app.tools.cleaner import (
     UID_MODES,
     browse_study_images,
     retrieve_preview_instance,
-    storage_gate_message,
+    storage_gate,
 )
 from app.tools.dicom_preview import PreviewError, render_preview_png
 from app.tools.find_keys import normalize_da
@@ -208,14 +208,14 @@ async def cleaner_preview_image(request: Request) -> HTMLResponse:
     local, remote = resolved
 
     options = _preview_options(request)
-    blocked = storage_gate_message(local, options)
+    blocked, move_ready = storage_gate(local, options, remote)
     if blocked:
         return templates.TemplateResponse(
             request, "partials/cleaner_preview_canvas.html", {"request": request, "error": blocked}
         )
 
     dest_ae = str(options.get("_listen_ae") or local.ae_title)
-    ds, error = retrieve_preview_instance(local, remote, study_uid, series_uid, sop_uid, dest_ae)
+    ds, error = retrieve_preview_instance(local, remote, study_uid, series_uid, sop_uid, dest_ae, move_ready)
     if ds is None:
         return templates.TemplateResponse(
             request,

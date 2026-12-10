@@ -37,6 +37,30 @@
     {% call field("Port", "port", "Common values: 104, 11112, 4242 (Orthanc).", required=True) %}
     <input id="port" name="port" class="w-xs" type="number" min="1" max="65535" required value="{{ editing.port if editing else 11112 }}">
     {% endcall %}
+    {% set rm = editing.retrieve_method if editing else 'auto' %}
+    {% call field("Retrieve images with", "retrieve_method", "How this node sends images to this workstation when a tool retrieves studies, series or images (Anonymizer, Cleaner, Dicom Send, Tag Editor, Router, Dicomtag Analytics).", wide=True) %}
+    <select id="retrieve_method" name="retrieve_method" class="w-lg">
+      <option value="auto" {% if rm == 'auto' %}selected{% endif %}>Auto: try C-GET, fall back to C-MOVE (recommended)</option>
+      <option value="c-get" {% if rm == 'c-get' %}selected{% endif %}>C-GET only</option>
+      <option value="c-move" {% if rm == 'c-move' %}selected{% endif %}>C-MOVE only</option>
+    </select>
+    {% endcall %}
+    <div class="retrieve-explainer-wrap">
+      <div class="retrieve-explainer">
+        <p class="hint"><strong>C-MOVE and C-GET both ask the PACS for images. They differ in how the images come back.</strong></p>
+        <table class="compare">
+          <thead><tr><th></th><th>C-GET</th><th>C-MOVE</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">How the images travel</th><td>Back on the <em>same</em> connection that made the request.</td><td>The PACS opens a <em>new</em> connection to a destination AE and sends them there. Here that destination is this workstation's own Storage SCP.</td></tr>
+            <tr><th scope="row">Set-up on the PACS</th><td>None.</td><td>This workstation's AE Title, host and listen port must be registered on the PACS as a move destination.</td></tr>
+            <tr><th scope="row">Set-up here</th><td>None. <em>Accept C-STORE</em> on Local DICOM AE is not needed.</td><td><em>Accept C-STORE</em> must be on under Local DICOM AE, and the listen port must be reachable from the PACS.</td></tr>
+            <tr><th scope="row">Firewall / NAT / VPN</th><td>Works wherever this workstation can reach the PACS.</td><td>The PACS must be able to connect <em>back</em> to this workstation; NAT and firewalls often block that.</td></tr>
+            <tr><th scope="row">Support</th><td>Not every PACS offers it (many only do C-MOVE). Orthanc, dcm4chee and Conquest do.</td><td>Offered by practically every PACS.</td></tr>
+          </tbody>
+        </table>
+        <p class="hint"><strong>Auto</strong> tries C-GET first. If the PACS does not support it, or answers with an error and sends nothing, it falls back to C-MOVE (when Accept C-STORE is on) and remembers for ten minutes which one worked. Choose <strong>C-GET only</strong> or <strong>C-MOVE only</strong> to force one, for example when you already know your PACS only does C-MOVE, or when you want a failed C-GET reported instead of retried with C-MOVE.</p>
+      </div>
+    </div>
     <details class="advanced" {% if editing %}open{% endif %}>
       <summary>Advanced settings</summary>
       <div class="fields cols-2">
@@ -89,6 +113,7 @@
           <td>
             <span class="badge">{{ remote.kind_label }}</span>
             {% if remote.provides_mwl %}<span class="badge">MWL</span>{% endif %}
+            {% if remote.retrieve_method != 'auto' %}<span class="badge">{{ remote.retrieve_method | upper }} only</span>{% endif %}
           </td>
           <td><code>{{ remote.ae_title }}</code></td>
           <td>

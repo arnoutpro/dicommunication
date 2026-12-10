@@ -226,7 +226,7 @@ It **does**:
 - Send Verification (C-ECHO), a tiny Secondary Capture (C-STORE), Encapsulated PDF Storage (PDF to DICOM), Study Root Query/Retrieve C-FIND at Study, Series, or Image level, and Modality Worklist C-FIND
 - Optionally serve a local web worklist as an MWL SCP on the listen port
 - Optionally accept C-STORE on that same port, so it can receive what a PACS moves to it: Structured Reports for Dicomtag Analytics (the Content Sequence is parsed, no language model), and the images that the Anonymizer, Cleaner and Router retrieve
-- Retrieve studies, series and images with C-MOVE to this workstation, then anonymize them and write files to a folder or ZIP (Dicom Anonymizer), black out a rectangle and send them back (Dicom Cleaner), forward them to other nodes on a schedule (Dicom Router), or copy chosen studies from one registered archive to another once (Dicom Send)
+- Retrieve studies, series and images with C-GET or C-MOVE (per remote node: Auto tries C-GET and falls back to C-MOVE, or force one; C-MOVE goes to this workstation's own Storage SCP, which must be enabled and registered on the PACS as a destination), then anonymize them and write files to a folder or ZIP (Dicom Anonymizer), black out a rectangle and send them back (Dicom Cleaner), forward them to other nodes on a schedule (Dicom Router), or copy chosen studies from one registered archive to another once (Dicom Send)
 - Watch a folder for PDFs or DICOM files and send what lands there to a PACS, on a schedule (Dicom Router)
 - Scan a folder, ZIP or 7z file of DICOM files and send them to a PACS, with optional edits applied on the way (Dicom Import)
 - Send an HL7 v2 message over TCP (MLLP by default) to a host:port
@@ -236,7 +236,6 @@ It **does**:
 
 It **does not**:
 
-- Use C-GET. Every retrieve is a C-MOVE to this workstation's own Storage SCP, which must be enabled and registered on the PACS as a destination
 - Keep an archive of clinical images. Retrieved images are held in memory while a run is going; what the Anonymizer exports is written where you tell it, and Dicom Import only reads
 - Speak DICOM TLS (DICOM and HL7 traffic to the PACS is not encrypted)
 - Encrypt its own data folder (use an encrypted volume; see [Security](#security))

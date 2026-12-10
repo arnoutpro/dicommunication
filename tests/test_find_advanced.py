@@ -1004,7 +1004,7 @@ def test_combine_series_does_not_chain_when_no_studies_match() -> None:
 
 
 def test_retrieve_sr_requires_storage_scp() -> None:
-    remote = RemoteNode(name="pacs", ae_title="QR_SCP", host="127.0.0.1", port=9)
+    remote = RemoteNode(name="pacs", ae_title="QR_SCP", host="127.0.0.1", port=9, retrieve_method="c-move")
     result = CFindAdvancedTool().run(
         LocalAE(ae_title="MICROdicom", timeout_seconds=2),
         remote,
@@ -1031,7 +1031,9 @@ def test_retrieve_sr_requires_storage_scp() -> None:
     assert "not to a viewer" in gate
 
 
-def test_retrieve_sr_form_links_local_ae(client, remote, store) -> None:
+def test_retrieve_sr_form_links_local_ae(client, store) -> None:
+    remote = RemoteNode(name="Move only", ae_title="TEST_SCP", host="127.0.0.1", port=11112, retrieve_method="c-move")
+    store.add_remote(remote)
     identity = VirtualAE(name="MicroDicom", ae_title="MicroDicom")
     store.add_identity(identity)
     html = client.post(

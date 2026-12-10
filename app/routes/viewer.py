@@ -16,7 +16,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from app.routes._shared import _href, templates
 from app.routes.cleaner import _preview_options, _resolve_local_remote
-from app.tools.cleaner import browse_study_series, retrieve_series, storage_gate_message
+from app.tools.cleaner import browse_study_series, retrieve_series, storage_gate
 from app.tools.dicom_preview import PreviewError
 from app.mwl_scp import STORAGE_INBOX
 from app.sr import MAX_SR_ITEMS, is_structured_report, parse_sr
@@ -61,9 +61,11 @@ def _load_stage(
         ctx["error"] = "Another retrieve is still running on this computer. Try again in a moment."
         return ctx
     try:
-        dest_ae = str(_preview_options(request).get("_listen_ae") or local.ae_title)
+        options = _preview_options(request)
+        dest_ae = str(options.get("_listen_ae") or local.ae_title)
+        _blocked, move_ready = storage_gate(local, options, remote)
         datasets, error, move_contexts, outcomes = retrieve_series(
-            local, remote, study_uid, row.get("SeriesInstanceUID", ""), dest_ae
+            local, remote, study_uid, row.get("SeriesInstanceUID", ""), dest_ae, move_ready
         )
         incoming = STORAGE_INBOX.associations()
     finally:
@@ -137,7 +139,7 @@ def _prepare(request: Request, form: Any) -> tuple[Any, Any, str, str, str, str]
     if isinstance(resolved, str):
         return resolved
     local, remote = resolved
-    blocked = storage_gate_message(local, _preview_options(request))
+    blocked, _move_ready = storage_gate(local, _preview_options(request), remote)
     if blocked:
         return blocked
     return local, remote, remote_id, identity_id, study_uid, series_uid

@@ -3042,3 +3042,12 @@ body.page-find .find-head {
 .viewer-blob-image { max-width: 100%; max-height: 28rem; object-fit: contain; align-self: flex-start; border: 1px solid var(--line); }
 .viewer-attributes td, .viewer-attributes th { white-space: nowrap; }
 .viewer-attributes td:last-child { white-space: normal; overflow-wrap: anywhere; }
+
+/* Remote node form: C-GET vs C-MOVE explainer */
+.fields > .retrieve-explainer-wrap { grid-column: 1 / -1; padding-left: calc(var(--label-w) + 0.75rem); margin: 0.1rem 0 0.4rem; }
+.retrieve-explainer { display: grid; gap: 0.6rem; max-width: 62rem; }
+.retrieve-explainer table.compare { width: 100%; border-collapse: collapse; font-size: var(--text-xs); }
+.retrieve-explainer table.compare th,
+.retrieve-explainer table.compare td { text-align: left; vertical-align: top; padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--border, rgba(127,127,127,.25)); font-weight: 500; line-height: 1.35; }
+.retrieve-explainer table.compare thead th { font-weight: 700; }
+.retrieve-explainer table.compare tbody th { white-space: nowrap; color: var(--muted); }

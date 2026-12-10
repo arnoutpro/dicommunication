@@ -131,7 +131,7 @@ def test_push_requires_at_least_one_new_value(store) -> None:
 
 
 def test_gate_blocks_when_storage_scp_disabled() -> None:
-    remote = RemoteNode(name="pacs", ae_title="QR_SCP", host="127.0.0.1", port=9)
+    remote = RemoteNode(name="pacs", ae_title="QR_SCP", host="127.0.0.1", port=9, retrieve_method="c-move")
     result = TagEditorTool().run(
         LocalAE(ae_title="DICOMM", timeout_seconds=2),
         remote,
