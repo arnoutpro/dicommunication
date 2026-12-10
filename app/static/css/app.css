@@ -3051,3 +3051,11 @@ body.page-find .find-head {
 .retrieve-explainer table.compare td { text-align: left; vertical-align: top; padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--border, rgba(127,127,127,.25)); font-weight: 500; line-height: 1.35; }
 .retrieve-explainer table.compare thead th { font-weight: 700; }
 .retrieve-explainer table.compare tbody th { white-space: nowrap; color: var(--muted); }
+
+/* Remote node test (Test connection) */
+.dot.warn { background: var(--amber); color: var(--amber); }
+.dot.info { background: var(--muted); color: var(--muted); }
+.node-test:not(:empty) { margin-top: 0.9rem; }
+.node-test.htmx-request::after { content: "Testing…"; color: var(--muted); font-size: var(--text-sm); }
+.node-test .dot.ok { background: var(--ok); }
+.node-test .dot.fail { background: var(--fail); }

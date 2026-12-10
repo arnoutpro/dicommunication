@@ -82,8 +82,13 @@
     </details>
     <div class="form-actions">
       <button class="button primary" type="submit">{% if editing %}Save remote node{% else %}Add remote node{% endif %}</button>
+      <button class="button" type="button"
+              hx-post="{{ href('/config/remotes/test') }}" hx-include="closest form" hx-target="#node-test-result"
+              hx-swap="innerHTML" hx-disabled-elt="this" hx-indicator="#node-test-result"
+              title="Associates with the node and checks C-ECHO, C-FIND, C-GET and C-MOVE. Nothing is saved, stored or retrieved.">Test connection</button>
     </div>
   </form>
+  <div id="node-test-result" class="node-test" aria-live="polite"></div>
 </section>
 
 <section class="panel">
@@ -124,6 +129,10 @@
           </td>
           <td class="actions">
             <a href="{{ href('/config/remotes?edit=' ~ remote.id) }}">Edit</a>
+            <button type="button" class="link-button"
+                    hx-post="{{ href('/config/remotes/test') }}" hx-vals='{"remote_id": "{{ remote.id }}"}'
+                    hx-target="#node-test-result" hx-swap="innerHTML" hx-disabled-elt="this"
+                    onclick="document.getElementById('node-test-result').scrollIntoView({block: 'center'})">Test</button>
             <form autocomplete="off" method="post" action="{{ href('/config/remotes/' ~ remote.id ~ '/delete') }}" class="inline" data-confirm="Delete remote node {{ remote.name }}?">
               <button type="submit" class="link-button danger">Delete</button>
             </form>
