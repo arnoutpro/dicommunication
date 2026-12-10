@@ -263,3 +263,37 @@ def test_remote_defaults_to_auto_and_rejects_an_unknown_method(client, store) ->
         data={"name": "B", "ae_title": "B", "host": "10.0.0.6", "port": "104", "retrieve_method": "c-fetch"},
     )
     assert bad.status_code == 400
+
+
+# -- what the user sees: the summary line and the log -----------------------------------
+
+
+def test_summary_names_the_method_and_why_auto_fell_back(storage_scp) -> None:
+    from app.tools.anonymize import retrieve_summary
+
+    with pacs(get=False, move_to=storage_scp) as (port, _calls):
+        *_rest, outcomes = _retrieve_selections(LOCAL, _remote(port), [ENTITY], "DICOMM")
+    text = retrieve_summary(outcomes)
+    assert text.startswith(" Retrieved with C-MOVE.")
+    assert "C-GET did not work" in text and "fell back to C-MOVE" in text
+
+    with pacs(get=True) as (port, _calls):
+        *_rest, outcomes = _retrieve_selections(LOCAL, _remote(port, C_GET), [ENTITY], "DICOMM", move_ready=False)
+    assert retrieve_summary(outcomes) == " Retrieved with C-GET."
+    assert retrieve_summary([{"count": 0, "method": "C-GET"}]) == ""
+
+
+def test_the_log_says_which_method_was_used_and_why(storage_scp, caplog) -> None:
+    import logging
+
+    with caplog.at_level(logging.INFO, logger="dicommunication"):
+        with pacs(get=False, move_to=storage_scp) as (port, _calls):
+            _retrieve_selections(LOCAL, _remote(port), [ENTITY], "DICOMM")
+        with pacs(get=True) as (port, _calls):
+            _retrieve_selections(LOCAL, _remote(port, C_GET), [ENTITY], "DICOMM", move_ready=False)
+    lines = [record.getMessage() for record in caplog.records]
+    assert any("setting Auto, will try C-GET then C-MOVE" in line for line in lines)
+    assert any("C-GET did not work" in line and "falling back to C-MOVE" in line for line in lines)
+    assert any("2 object(s) received with C-MOVE" in line for line in lines)
+    assert any("setting C-GET, will try C-GET" in line for line in lines)
+    assert any("2 object(s) received with C-GET" in line for line in lines)

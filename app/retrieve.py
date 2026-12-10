@@ -26,6 +26,7 @@ from pynetdicom.sop_class import (
     StudyRootQueryRetrieveInformationModelMove,
 )
 
+from app.applog import log
 from app.dicom_client import associate, associate_get, context_rows, reject_reason, rejected_sop_message
 from app.models import LocalAE, RemoteNode
 from app.mwl_scp import STORAGE_INBOX
@@ -212,6 +213,7 @@ class Retriever:
         self._assoc_method = ""
         self._plan = method_plan(remote, move_ready)
         self.used: list[str] = []
+        self._announced = False
 
     @property
     def plan(self) -> list[str]:
@@ -321,11 +323,21 @@ class Retriever:
         """Retrieve one selection with the first method of the plan that delivers."""
         notes: list[str] = []
         result = Fetch()
+        name = f"{self.remote.name} ({self.remote.ae_title} {self.remote.endpoint})"
+        if not self._announced:
+            self._announced = True
+            order = " then ".join(METHOD_LABELS[m] for m in self._plan)
+            log.info(
+                "Retrieve from %s: setting %s, will try %s%s",
+                name, METHOD_LABELS[remote_method(self.remote)], order,
+                "" if self.move_ready or remote_method(self.remote) != AUTO else " (C-MOVE not available: Accept C-STORE is off or the Storage SCP is not listening)",
+            )
         for position, method in enumerate(self._plan):
             result = self._run(method, identifier)
             failed = result.got == 0 and (result.error or result.open_failed)
             if not failed:
                 if result.got > 0:
+                    log.info("Retrieve from %s: %d object(s) received with %s", name, result.got, METHOD_LABELS[method])
                     self.used.append(method)
                     if remote_method(self.remote) == AUTO:
                         _remember(self.remote, method)
@@ -334,8 +346,14 @@ class Retriever:
                 break
             if position + 1 < len(self._plan):
                 following = METHOD_LABELS[self._plan[position + 1]]
-                notes.append(f"{METHOD_LABELS[method]} did not work ({_short(result.error)}); trying {following}")
+                notes.append(f"{METHOD_LABELS[method]} did not work ({_short(result.error)}); fell back to {following}")
+                log.warning(
+                    "Retrieve from %s: %s did not work (%s); falling back to %s",
+                    name, METHOD_LABELS[method], _short(result.error, 300), following,
+                )
                 self.close()
+            else:
+                log.warning("Retrieve from %s: %s failed (%s)", name, METHOD_LABELS[method], _short(result.error, 300))
         result.notes = notes
         if not self.reuse_association:
             self.close()

@@ -331,6 +331,19 @@ def _method_suffix(outcomes: list[dict[str, Any]]) -> str:
     return f" (with {' and '.join(used)})" if used else ""
 
 
+def retrieve_summary(outcomes: list[dict[str, Any]]) -> str:
+    """" Retrieved with C-GET." for a result's summary line, plus why Auto fell back when it did; "" when
+    nothing was retrieved."""
+    used = [m for m in dict.fromkeys(item.get("method") for item in outcomes if item.get("count")) if m]
+    if not used:
+        return ""
+    text = f" Retrieved with {' and '.join(used)}."
+    notes = [note for item in outcomes for note in item.get("notes") or []]
+    if notes:
+        text += f" {notes[0]}."
+    return text
+
+
 def _retrieve_many(
     local: LocalAE, remote: RemoteNode, entities: list[dict[str, Any]], dest_ae: str, move_ready: bool = True
 ) -> tuple[list[Dataset], str | None, list[dict[str, Any]]]:
@@ -657,7 +670,10 @@ class AnonymizeTool(BaseTool):
                 )
             empty = [item for item in outcomes if not item["count"]]
             table = "\n".join(
-                f"{item['label']}: {item['count']} instance(s)" + (f" ({item['error']})" if item["error"] else "")
+                f"{item['label']}: {item['count']} instance(s)"
+                + (f" via {item['method']}" if item.get("method") and item["count"] else "")
+                + (f" ({item['error']})" if item["error"] else "")
+                + "".join(f"\n    note: {note}" for note in item.get("notes") or [])
                 for item in outcomes
             )
             steps.append(
@@ -758,10 +774,10 @@ class AnonymizeTool(BaseTool):
 
         ok = bool(anonymized) and bool(steps) and all(step.ok for step in steps)
         if ok:
-            summary = f"Anonymized and exported {len(anonymized)} instance(s) to {final_path}"
+            summary = f"Anonymized and exported {len(anonymized)} instance(s) to {final_path}." + retrieve_summary(outcomes)
         elif anonymized:
             problems = [step.message for step in steps if not step.ok and step.name != "Export"]
-            summary = f"Exported {len(anonymized)} instance(s) to {final_path}, but not everything: " + " | ".join(problems)
+            summary = f"Exported {len(anonymized)} instance(s) to {final_path}, but not everything: " + " | ".join(problems) + retrieve_summary(outcomes)
         else:
             summary = next((s.message for s in steps if not s.ok), "Anonymize run failed")
         return ToolResult(

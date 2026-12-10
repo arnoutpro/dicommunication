@@ -15,7 +15,7 @@ from typing import Any
 
 from app.dicom_client import capture_pynetdicom_log
 from app.models import LocalAE, RemoteNode, ToolResult, ToolStep
-from app.tools.anonymize import _method_suffix, _retrieve_selections
+from app.tools.anonymize import _method_suffix, _retrieve_selections, retrieve_summary
 from app.tools.base import elapsed_ms
 from app.tools.cleaner import MAX_QUERY_RESULTS, CleanerTool, _send_back, _study_query
 from app.retrieve import retrieve_gate
@@ -111,7 +111,10 @@ class DicomSendTool(CleanerTool):
                 )
             empty = [item for item in outcomes if not item["count"]]
             table = "\n".join(
-                f"{item['label']}: {item['count']} instance(s)" + (f" ({item['error']})" if item["error"] else "")
+                f"{item['label']}: {item['count']} instance(s)"
+                + (f" via {item['method']}" if item.get("method") and item["count"] else "")
+                + (f" ({item['error']})" if item["error"] else "")
+                + "".join(f"\n    note: {note}" for note in item.get("notes") or [])
                 for item in outcomes
             )
             steps.append(ToolStep(
@@ -156,11 +159,11 @@ class DicomSendTool(CleanerTool):
 
         ok = bool(steps) and all(step.ok for step in steps)
         if ok:
-            summary = f"Sent {stored} instance(s) from {remote.name} to {destination.name}"
+            summary = f"Sent {stored} instance(s) from {remote.name} to {destination.name}." + retrieve_summary(outcomes)
         elif stored:
             summary = f"Sent {stored} instance(s) from {remote.name} to {destination.name}, but not everything: " + " | ".join(
                 step.message for step in steps if not step.ok
-            )
+            ) + retrieve_summary(outcomes)
         else:
             summary = next((step.message for step in steps if not step.ok), "Dicom Send failed")
         return ToolResult(
