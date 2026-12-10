@@ -489,6 +489,7 @@ POLICY: tuple[Rule, ...] = (
     _rule(r"^/logout$", PUBLIC, "Sign out", POST),
     # Any signed-in user.
     _rule(r"^/(help|about)$", VIEWER, "Read help", GET),
+    _rule(r"^/manual\.pdf$", VIEWER, "Read the PDF manual", GET),
     _rule(r"^/lite(/api/(status|history))?$", VIEWER, "View the status dashboard", GET),
     _rule(r"^/account(/password)?$", VIEWER, "Own account", "GET POST"),
     # Administrators only. These come before the broader operator rules below.

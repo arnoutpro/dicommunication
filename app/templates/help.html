@@ -7,7 +7,7 @@
     {% include "partials/page_icon.html" %}
     <div>
     <h1>Help</h1>
-    <p class="lede">How Dicommunication works, and a detailed description of every screen and tool for IT staff and PACS administrators. Version <strong>v{{ app_version }}</strong> · <a href="/about">About this installation</a>.</p>
+    <p class="lede">How Dicommunication works, and a detailed description of every screen and tool for IT staff and PACS administrators. Version <strong>v{{ app_version }}</strong> · <a href="/about">About this installation</a> · <a href="{{ href(manual_url) if manual_is_local else manual_url }}" target="_blank" rel="noopener noreferrer">PDF manual</a>.</p>
     </div>
   </div>
 </header>
@@ -17,6 +17,7 @@
     <h2>On this page</h2>
   </header>
   <ul class="help-toc">
+    <li><a href="{{ href(manual_url) if manual_is_local else manual_url }}" target="_blank" rel="noopener noreferrer"><strong>PDF manual</strong> (opens in a new tab{% if not manual_is_local %}, from the internet{% endif %})</a></li>
     <li><a href="#what-it-is">What this is (and is not)</a></li>
     <li><a href="#security">Security, sign-in and roles</a></li>
     <li><a href="#ui">The user interface</a></li>
@@ -27,6 +28,7 @@
     <li><a href="#local-ae">Local DICOM AE</a></li>
     <li><a href="#virtual-aes">Virtual AEs</a></li>
     <li><a href="#remote-nodes">Remote nodes</a></li>
+    <li><a href="#retrieve">Retrieve with C-GET or C-MOVE</a></li>
     <li><a href="#logs">Logs</a></li>
     <li><a href="#testbench">Testbench</a></li>
     <li><a href="#echo-board">C-ECHO board</a></li>
@@ -135,7 +137,7 @@
           <td><strong>Dicomtag Analytics</strong></td>
           <td>C-FIND</td>
           <td>Study Root Query/Retrieve FIND</td>
-          <td>Reached at <code>/tools/c-find-advanced</code> in the sidebar (formerly C-FIND Advanced). Study, Series, or Image plus Vue ELSCINT1 keys. List SR series from Study results; optional C-MOVE of those reports onto this AE.</td>
+          <td>Reached at <code>/tools/c-find-advanced</code> in the sidebar (formerly C-FIND Advanced). Study, Series, or Image plus Vue ELSCINT1 keys. List SR series from Study results; optional retrieve (C-GET or C-MOVE) of those reports and of the quick viewer's images.</td>
         </tr>
         <tr>
           <td><strong>MWL C-FIND / Worklist</strong></td>
@@ -151,27 +153,27 @@
         </tr>
         <tr>
           <td><strong>Dicom Router</strong></td>
-          <td>C-FIND, optional C-MOVE + C-STORE</td>
-          <td>Study Root Query/Retrieve FIND (MOVE/STORE for retrieve-and-forward)</td>
+          <td>C-FIND, optional C-GET or C-MOVE + C-STORE</td>
+          <td>Study Root Query/Retrieve FIND (GET or MOVE, then Storage, for retrieve-and-forward)</td>
           <td>Reached at <code>/router</code> in the sidebar. Same FIND as Dicomtag Analytics, but scheduled/automatic instead of manual, with an optional automatic retrieve-and-forward to one or more destination nodes.</td>
         </tr>
         <tr>
           <td><strong>Dicom Anonymizer</strong></td>
-          <td>C-FIND, C-MOVE</td>
-          <td>Study Root Query/Retrieve FIND and MOVE</td>
-          <td>Reached at <code>/tools/anonymize</code> in the sidebar. A Study-level C-FIND, an optional Series-level C-FIND to list a study's series, then a C-MOVE of the chosen studies or series to this workstation's Storage SCP. The instances are anonymized in memory and written to a folder or ZIP; nothing is sent back.</td>
+          <td>C-FIND, C-GET or C-MOVE</td>
+          <td>Study Root Query/Retrieve FIND and GET or MOVE</td>
+          <td>Reached at <code>/tools/anonymize</code> in the sidebar. A Study-level C-FIND, an optional Series-level C-FIND to list a study's series, then a C-GET (the images come back on the same connection) or a C-MOVE (to this workstation's Storage SCP) of the chosen studies or series, as the node's <em>Retrieve images with</em> setting says. The instances are anonymized in memory and written to a folder or ZIP; nothing is sent back.</td>
         </tr>
         <tr>
           <td><strong>Tag Editor</strong></td>
-          <td>C-FIND, C-MOVE, C-STORE</td>
-          <td>Study Root Query/Retrieve FIND and MOVE, then storage back</td>
+          <td>C-FIND, C-GET or C-MOVE, C-STORE</td>
+          <td>Study Root Query/Retrieve FIND and GET or MOVE, then storage back</td>
           <td>Reached at <code>/tools/tag-editor</code> in the sidebar. Corrects two private Vue report tags on a study and stores it back.</td>
         </tr>
         <tr>
           <td><strong>Dicom Cleaner</strong></td>
-          <td>C-FIND, C-MOVE, C-STORE</td>
-          <td>Study Root Query/Retrieve FIND/MOVE, then Storage back out</td>
-          <td>Reached at <code>/tools/dicom-cleaner</code> in the sidebar. Study-level C-FIND, C-MOVE retrieve, blacks out one operator-configured rectangle of pixel data on every retrieved instance, then C-STOREs the cleaned instances back to a PACS.</td>
+          <td>C-FIND, C-GET or C-MOVE, C-STORE</td>
+          <td>Study Root Query/Retrieve FIND/GET/MOVE, then Storage back out</td>
+          <td>Reached at <code>/tools/dicom-cleaner</code> in the sidebar. Study-level C-FIND, C-GET or C-MOVE retrieve, blacks out one operator-configured rectangle of pixel data on every retrieved instance, then C-STOREs the cleaned instances back to a PACS.</td>
         </tr>
         <tr>
           <td><strong>Dicom Import</strong></td>
@@ -290,7 +292,7 @@
         <tr>
           <td>Accept C-STORE (same listen port)</td>
           <td>off</td>
-          <td>Accept storage SOP Classes on the same port, so a PACS can send here what this workstation asks it to C-MOVE: Structured Reports for Dicomtag Analytics, and the images that the Dicom Anonymizer, Dicom Cleaner, Dicom Router (retrieve and forward) and Tag Editor (Fetch and Push) retrieve. The PACS must list this AE Title as a C-MOVE destination at this host and port. What arrives is held in memory for that run, not kept as an archive. Nothing can be retrieved while this is off; those tools say so.</td>
+          <td>Accept storage SOP Classes on the same port, so a PACS can send here what this workstation asks it to C-MOVE: Structured Reports for Dicomtag Analytics, and the images that the Dicom Anonymizer, Dicom Cleaner, Dicom Send, Dicom Router (retrieve and forward) and Tag Editor (Fetch and Push) retrieve. <strong>Only needed for C-MOVE.</strong> A remote node set to Auto or C-GET only gets its images back on the same connection and does not need it; a node set to C-MOVE only does, and the PACS must list this AE Title as a C-MOVE destination at this host and port. What arrives is held in memory for that run, not kept as an archive. A retrieve that needs it says so when it is off.</td>
         </tr>
       </tbody>
     </table>
@@ -378,12 +380,46 @@
           <td>Marks the node as an MWL SCP. Choosing type <strong>DMWL</strong> also sets this. The Worklist page only offers remotes marked this way as query sources.</td>
         </tr>
         <tr>
+          <td>Retrieve images with</td>
+          <td><strong>Auto</strong> (default), <strong>C-GET only</strong> or <strong>C-MOVE only</strong>: how this node sends images here when a tool retrieves them. See <a href="#retrieve">Retrieve with C-GET or C-MOVE</a>.</td>
+        </tr>
+        <tr>
           <td>Notes</td>
           <td>VLAN, TLS front-end, vendor, contact — not sent on the wire</td>
         </tr>
       </tbody>
     </table>
   </div>
+  <p><strong>Test connection</strong> (a button on the form, which works before you save, and a <em>Test</em> link per saved node) checks the association, C-ECHO, C-FIND and C-GET (negotiated like a real retrieve), whether the node knows this workstation as a C-MOVE destination (it asks for a study that cannot exist, so no patient data is involved), and whether Accept C-STORE is ready here. It ends with what the <em>Retrieve images with</em> setting will do for that node. Nothing is stored or retrieved.</p>
+</section>
+
+<section class="panel help-section" id="retrieve">
+  <header class="panel-head">
+    <h2>Retrieve with C-GET or C-MOVE</h2>
+  </header>
+  <p>The Dicom Anonymizer, Dicom Cleaner, Dicom Send, Tag Editor, Dicom Router, the quick viewer in Dicomtag Analytics and Retrieve report text all ask a PACS for images. DICOM has two ways to do that. Each remote node has a setting for it, <strong>Retrieve images with</strong>, under Configuration &gt; Remote DICOM nodes.</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th></th><th>C-GET</th><th>C-MOVE</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>How the images travel</td><td>Back on the same connection that made the request.</td><td>The PACS opens a new connection to a destination AE and sends them there. Here that is this workstation's own Storage SCP.</td></tr>
+        <tr><td>Set-up on the PACS</td><td>None.</td><td>This workstation's AE Title, host and listen port registered as a move destination.</td></tr>
+        <tr><td>Set-up here</td><td>None. Accept C-STORE is not needed.</td><td>Accept C-STORE on Local DICOM AE, and the listen port reachable from the PACS.</td></tr>
+        <tr><td>Firewall, NAT, VPN</td><td>Works wherever this workstation can reach the PACS.</td><td>The PACS must be able to connect back to this workstation.</td></tr>
+        <tr><td>Support</td><td>Not every PACS offers it (many only do C-MOVE). Orthanc, dcm4chee and Conquest support C-GET.</td><td>Offered by practically every PACS.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ul>
+    <li><strong>Auto</strong> (default) tries C-GET first. If the PACS does not support it, or answers with an error and sends nothing, it falls back to C-MOVE, but only when Accept C-STORE is on and the Storage SCP listens. It remembers for 10 minutes which method worked for that node.</li>
+    <li><strong>C-GET only</strong> and <strong>C-MOVE only</strong> force one method, with no fallback. Choose C-MOVE only when you know the PACS has no C-GET and want to skip the attempt, or C-GET only when you want a failed C-GET reported instead of retried.</li>
+    <li><strong>Limits.</strong> A C-GET association offers the first 127 of the 204 storage SOP classes (DICOM allows 128 presentation contexts per association) and only uncompressed or deflated transfer syntaxes, the same as the Storage SCP offers for C-MOVE. Objects of a later SOP class, or stored only in a compressed syntax, are not sent.</li>
+    <li><strong>Where you see the method.</strong> The Anonymizer, Cleaner and Dicom Send summary line ends with <em>Retrieved with C-GET.</em> (or C-MOVE) and says why Auto fell back when it did. The step in a tool result is called <strong>Retrieve</strong>. The Logs page records the method and any fallback.</li>
+    <li><strong>Test connection</strong> on the Remote nodes page shows what a node supports before you rely on it.</li>
+    <li><strong>How well it is tested.</strong> C-GET and the Auto fallback were tested against a pynetdicom test PACS, and the fallback to C-MOVE against one real PACS that does not support C-GET. The C-GET success path has not been verified against a commercial PACS, so run Test connection on yours.</li>
+  </ul>
 </section>
 
 <section class="panel help-section" id="logs">
@@ -507,7 +543,7 @@
   <p><strong>Add other DICOM tags</strong> (under More filters) reaches every other attribute in the standard DICOM dictionary. Type a name, keyword or tag number such as <code>patient weight</code> or <code>0010,1030</code>, tick one or more of the matches (ticks are kept while you search again) and press <strong>Add selected</strong>. Each added tag becomes a row you can return as a column, match on a value, or both, at the query level you chose; <strong>Remove</strong> takes it off again. Sequences and binary data cannot be used as keys and are not offered; tags already on the form are marked. <strong>Add a private (vendor) tag</strong> takes a tag with an odd group number, the private creator string and the value type (VR), for example <code>(07a1,102a)</code>, <code>ELSCINT1</code>, <code>CS</code>. Added tags are saved with the query and used by Dicom Router rules loaded from it. A PACS ignores, or may reject, a tag it does not support, so check the results, and type a value the way its type expects: dates as <code>YYYYMMDD</code>, age as <code>030Y</code>, codes in capitals.</p>
   <p>Study Root FIND at Study, Series, or Image, including optional Tamar / ELSCINT1 keys. Hierarchical FIND: Series needs Study Instance UID; Image needs Study and Series Instance UID. <strong>Tamar Assign To Doctor</strong> <code>(07a1,1042)</code> is a confirmed matching key on Vue 12.2.8 (used with Modalities in Study, for example <code>CT</code>). Study Date is required at Study level — use the <strong>period menu</strong> (Any date, Today, Yesterday, Last 7 days, Last 30 days, This month, or Date range…; a range shows two date boxes) instead of typing <code>YYYYMMDD</code> by hand; the text box beside it still shows the exact value being sent and still accepts manual DICOM date syntax (a single day, or an open-ended range like <code>-20260101</code>). Modalities in Study is a dropdown checklist of the common codes (CR, CT, DX, MG, MR, NM, OT, PT, RF, SC, SR, US, XA) that shows what is ticked ("CT, MR" or "Any") — tick several (for example CR and DX) to match any of them; typing an uncommon code directly into the value box still works and is kept alongside whatever is ticked. After a Study query, <strong>List SR reports</strong> runs Series C-FIND with modality SR for every study in the table. <strong>List series</strong> is the same per-study drill-down for any Series Description — type a value (e.g. <code>POSITIVE</code>, from an AI tool that writes its result there) or leave it blank for every series; Series Description, like any Series key, needs a Study Instance UID in the hierarchical model, so this is how it searches across many studies without one typed in by hand. Both run one Series-level C-FIND per study in the table, so narrow the Study-level filters first on a large result. Checking <strong>Also search series</strong> (under Level, Study only) does both passes in one submission instead of two: the Study query runs, then every matched study is drilled into Series automatically, and the combined series table is what comes back — equivalent to running the Study query and then clicking List series yourself, just in one click. A Series Description there uses the same wildcard syntax as any other field: <code>*POSITIVE*</code> matches anywhere in the value, not just an exact match. A comma-separated list (<code>POSITIVE, NEGATIVE, DOUBT</code>) ORs several values together — DICOM has no OR for one matching key, so that is one C-FIND per study per value, merged into one table. A series-level result (from either path) still carries each row's Study Instance UID, so <strong>List SR reports</strong> and <strong>List series</strong> stay available to chain further from there. <strong>Retrieve report text</strong> retrieves each listed report on its own association (C-GET, or C-MOVE onto this AE when Accept C-STORE is on; set per remote node under Configuration) and parses the DICOM Content Sequence — no language model. JSON/CSV export includes Findings and Impression as columns plus the full report text. The Query page is a compact key tree on the left and the result table on the right.</p>
   <p><strong>Result columns.</strong> Drag a column header (or press Alt+Left / Alt+Right on it) to move that column. The order is kept in this browser, applies to later results with those columns, and the exports follow it; <strong>Reset column order</strong> puts them back. The View column always stays first.</p>
-  <p><strong>Quick view.</strong> Study and Series results have a <strong>View</strong> column with a small ribcage button. It opens a window with the study's series on the left and one series' images on the right; scroll, use the arrow keys or the slider to go through them, and <strong>Stretch contrast</strong> if an image looks too dark or bright. Patient name, ID and accession stay hidden until you press <strong>Show patient details</strong> (text burned into an image cannot be hidden). It is a quick look, not for diagnosis: no measurements or annotations, images are scaled down, and a series of more than 600 images is not opened. An image in 12-bit JPEG Extended, a rare format from some older modalities, cannot be shown. The images are fetched with a C-MOVE to this computer, so <em>Accept C-STORE</em> must be on and the PACS must know this AE as a move destination, as for SR reports. They are kept in memory only, for at most 10 minutes or until you close the window. An <strong>SR</strong> series is shown as text, an <strong>encapsulated PDF</strong> series in your browser's own PDF viewer (with an Open in a new tab link), and an object with no picture (Raw Data Storage, a private object, ...) shows what it holds: a PDF, PNG or JPEG inside it, XML or text it contains, and a collapsed list of its attributes, and an <strong>ECG</strong> series is drawn as stacked leads on one common scale (a quick look, not a measurement). <strong>Retrieve details</strong> under each series shows the associations, the C-MOVE answer (status and sub-operation counts) and which SOP Classes this computer accepted or turned away; it opens by itself when something fails.</p>
+  <p><strong>Quick view.</strong> Study and Series results have a <strong>View</strong> column with a small ribcage button. It opens a window with the study's series on the left and one series' images on the right; scroll, use the arrow keys or the slider to go through them, and <strong>Stretch contrast</strong> if an image looks too dark or bright. Patient name, ID and accession stay hidden until you press <strong>Show patient details</strong> (text burned into an image cannot be hidden). It is a quick look, not for diagnosis: no measurements or annotations, images are scaled down, and a series of more than 600 images is not opened. An image in 12-bit JPEG Extended, a rare format from some older modalities, cannot be shown. The images are retrieved with C-GET or C-MOVE, as the node's <em>Retrieve images with</em> setting says. Only C-MOVE needs <em>Accept C-STORE</em> on and the PACS to know this AE as a move destination, as for SR reports. They are kept in memory only, for at most 10 minutes or until you close the window. An <strong>SR</strong> series is shown as text, an <strong>encapsulated PDF</strong> series in your browser's own PDF viewer (with an Open in a new tab link), and an object with no picture (Raw Data Storage, a private object, ...) shows what it holds: a PDF, PNG or JPEG inside it, XML or text it contains, and a collapsed list of its attributes, and an <strong>ECG</strong> series is drawn as stacked leads on one common scale (a quick look, not a measurement). <strong>Retrieve details</strong> under each series shows the associations, the C-GET or C-MOVE answer (status and sub-operation counts) and which SOP Classes this computer accepted or turned away; it opens by itself when something fails.</p>
   <p><strong>Saved queries.</strong> After a study, series or image query returns, <strong>Save this query</strong> under the results keeps it under a name: the remote node, Present as identity, level, checked columns, filter values and report-text options. Saved queries are listed in the product's sidebar; opening one fills the form in, and you press <strong>Run query</strong> yourself. A Study Date set with a preset (Today, Yesterday, Last 7 days, Last 30 days, This month) stays relative, so "Last 7 days" means the last seven days whenever you open it; a date you typed or picked stays fixed. Saving under a name that already exists replaces that query, and <strong>Delete</strong> on an opened query removes it. Follow-up runs (List SR reports, Retrieve report text) aren't saved; save the query they started from. Saved queries are kept in <code>saved_queries.json</code> in the data folder.</p>
   <p>There is no separate Patient-level query — Patient Name, Modality, Study Date, and <strong>Tamar Practice Settings Code</strong> <code>(07a3,105c)</code> (the radiology department) are all already Study-level keys, so filter on those at Study level and use them together in one query. A Study result table that includes Patient Name shows a <strong>Count patients by name</strong> button: it groups the rows by the first letter of the patient's family name (for example "A: 500, B: 1300, ...", with <code>#</code> for anything that isn't a letter), counting each distinct patient once — deduplicated by Patient ID, or by Patient Name when Patient ID is blank — not once per study, so a patient with several studies in range is not over-counted. It shows an approximate count immediately from the table already on screen. If that table was capped at 2000 studies, it automatically re-runs the same query in the background — asking only for Patient Name and Patient ID, with the cap raised to 50000 — and swaps in the exact count once that returns; nothing to click, nothing to narrow by hand. Only past 50000 matching studies does it give up and ask you to narrow Study Date (or another filter) yourself.</p>
 </section>
@@ -617,7 +653,7 @@
   <ul>
     <li><strong>Seed test studies</strong> C-STOREs two throwaway studies (patient <code>ARNPRO^TESTBENCH</code>) — one with both tags present but blank, one with them entirely absent — so Push can be tested against the actual missing-data case without touching a real patient. Needs no Accept C-STORE, same as the C-STORE test tool.</li>
     <li><strong>Find Study Instance UID</strong> resolves it from Accession Number and Study Date (both required) with a plain Study-level C-FIND — no Accept C-STORE needed for this step. Exactly one match fills in Study Instance UID below; more than one lists them so you can pick the right one.</li>
-    <li><strong>Fetch</strong> C-MOVEs the study (or one series, if you give a Series Instance UID) to this AE and shows the current value of both tags per instance, same as Dicomtag Analytics report retrieve — Accept C-STORE must be on and this AE must be a C-MOVE destination Vue knows about.</li>
+    <li><strong>Fetch</strong> retrieves the study (or one series, if you give a Series Instance UID) here with C-GET or C-MOVE, as the node's <em>Retrieve images with</em> setting says, and shows the current value of both tags per instance, same as Dicomtag Analytics report retrieve. Accept C-STORE must be on, and this AE a C-MOVE destination Vue knows about, only when C-MOVE is used.</li>
     <li><strong>Push</strong> retrieves fresh, overwrites only the field(s) you filled in, and C-STOREs every retrieved instance back — Vue mirrors both tags onto every instance in a study, so a partial fix would leave the study inconsistent.</li>
     <li>Only overwrites a tag that is already present. An instance that never had one of these tags is left alone for that tag and noted as skipped — this tool never invents a compose/sign event. If the real stuck case turns out to have the tag <em>entirely absent</em> rather than present-and-blank, Push cannot fix it as built; that would need deliberately relaxing this safety rule.</li>
     <li><strong>Tested once against a real Vue archive, on an already-complete study: C-MOVE and C-STORE both reported success, but the stored object was not actually replaced</strong> — a Fetch right after a Push still showed the old values. That only shows Vue ignores a C-STORE that changes an already-filled field; it says nothing about the actual target case (a genuinely missing value), which Seed test studies exists to let you check. Two things worth ruling out first regardless: whether Vue's report UI has a "re-open / re-sign" action for a stuck report (would go through the same internal path that sets these fields correctly on every normal report), and whether this is a one-off vendor-side bug worth a Philips/Vue support escalation. A separate distribution log shows these fields are <strong>required input to Vue's own report-distribution step</strong>, not something an inbound HL7 message could supply — so fixing this via HL7 sent to Vue is not a workable direction.</li>
@@ -632,7 +668,7 @@
   <ul>
     <li><strong>Find studies</strong> is a Study-level C-FIND on Patient ID, Accession Number, Study Date (required), and Modality — the same fields, wildcards (<code>*123*</code>, or <code>%123%</code>) and rules as Dicomtag Analytics. Modalities is one dropdown checklist. The result is a checkbox table; check the studies you want to anonymize.</li>
     <li><strong>Anonymize at</strong> chooses the granularity. <strong>Study</strong> retrieves and anonymizes exactly the checked studies. <strong>Series</strong> or <strong>Image</strong> first walks down from each checked study (an internal C-FIND to every series, and for Image every image in every series) and anonymizes <em>all</em> of them.</li>
-    <li><strong>Show series</strong>, under each study row, picks series yourself. It lists that study's series (number, modality, description, number of images), all ticked; untick what to leave out, and only the ticked series are retrieved and anonymized, one C-MOVE per series. A study whose series you never opened is handled by the level above. For an opened study the ticked series win over the level.</li>
+    <li><strong>Show series</strong>, under each study row, picks series yourself. It lists that study's series (number, modality, description, number of images), all ticked; untick what to leave out, and only the ticked series are retrieved and anonymized, one retrieve per series. A study whose series you never opened is handled by the level above. For an opened study the ticked series win over the level.</li>
     <li><strong>Nuke all information</strong> rebuilds each instance from only the tags a DICOM viewer needs to open it — Rows, Columns, pixel data, Modality, and fresh Study/Series/SOP Instance UIDs — and drops every other tag entirely, including ones this page doesn't otherwise know about.</li>
     <li><strong>Fuzz all data</strong> keeps every tag present but replaces its value with scrambled placeholder data (dates become <code>1900-01-01</code>, names and free text become random letters, numbers become <code>0</code>). Pixel data and the same handful of image-structure tags as Nuke are left alone so the image still decodes; UIDs are remapped, not fuzzed as text.</li>
     <li><strong>Remove patient information</strong> only touches a curated list of roughly 50 patient-identifying tags (patient name/ID/birth date/sex/address/phone, referring and performing physicians, operator, institution and station name, and a few more — not the full DICOM standard list) — erased blank or scrambled, your choice. Everything else on the instance (Study Description, Series Description, equipment fields not on that list, and so on) is left untouched.</li>
@@ -640,8 +676,8 @@
     <li>Every mode routes Study/Series/SOP Instance UIDs it changes through one shared map for the whole run, so instances that shared a UID before anonymizing (the same study, the same series) still share one afterward instead of each becoming its own orphan study.</li>
     <li><strong>Output folder</strong> is a folder on the computer the app runs on, and the app's own account must be allowed to write there. Type the path: the <strong>Browse…</strong> button opens a folder dialog on that computer, so the Windows and macOS services (no desktop) grey it out, and operators may only use folders an administrator lists under Configuration &gt; Security. <strong>Archive</strong> is no archive (loose files in a new timestamped subfolder) or a ZIP. 7z archiving is not implemented yet.</li>
     <li><strong>Folder layout</strong>: <em>Subfolder per series</em> (the default: a folder per study, a folder per series inside it) or <em>All files in one folder</em>. With subfolders you can choose the <strong>study folder name</strong> (the Study UID, or the study description) and the <strong>series folder name</strong> (number and modality such as <code>series-3-CT</code>, or the series description such as <code>TLC Inspiratory 0,6</code>). A description is taken from the original and is <strong>not anonymized</strong>, so it can contain identifying text; that is why the default is the UID or the number. Characters Windows does not allow in a folder name become <code>_</code>, names are cut at 80 characters, a series with no description is named by number and modality, and two with the same name get the series number or the end of the UID added. File names are always built from the <em>anonymized</em> UIDs, never the originals.</li>
-    <li>The result lists <strong>every selection with how many images came back</strong>, then a table with one row per anonymized study (series and instance count). Some PACS close the association after a few C-MOVEs; a selection that gets nothing for that reason is retried once on a new association. If a selection still returns nothing (it is named with the reason, for example <code>601 · TLC Inspiratory 0,5 (C-MOVE status 0xC000)</code>) or some instances could not be anonymized, the run is a <strong>Fail</strong> that says what was exported and what was not, not a plain success.</li>
-    <li>Retrieve needs Accept C-STORE on and this AE listed as a C-MOVE destination, same as Dicomtag Analytics and Tag Editor retrieve.</li>
+    <li>The result lists <strong>every selection with how many images came back</strong>, then a table with one row per anonymized study (series and instance count). Some PACS close the association after a few retrieves; a selection that gets nothing for that reason is retried once on a new association. If a selection still returns nothing (it is named with the reason, for example <code>601 · TLC Inspiratory 0,5 (C-MOVE status 0xC000)</code>) or some instances could not be anonymized, the run is a <strong>Fail</strong> that says what was exported and what was not, not a plain success.</li>
+    <li>The summary line says which method delivered the images (<em>Retrieved with C-GET.</em>) and why Auto fell back to C-MOVE when it did. Only C-MOVE needs Accept C-STORE on and this AE listed as a C-MOVE destination; see <a href="#retrieve">Retrieve with C-GET or C-MOVE</a>.</li>
   </ul>
 </section>
 
@@ -661,7 +697,7 @@
   <p>Adding a rule can start from a saved Dicomtag Analytics query (Study level only, the "Load saved query" row at the top of the form): it copies the query's remote node, Modality, and any other filter it had — a one-time copy, not a live link. Study Date is not copied; the rule's own "Study date" control re-derives that on every scheduled run instead of replaying a one-off snapshot.</p>
   <ul>
     <li>A rule with no destination nodes only tracks new studies (find-only) — nothing is retrieved or moved.</li>
-    <li>Add one or more destination nodes and the scheduler additionally C-MOVEs each new match to this workstation's local Storage SCP — same Accept C-STORE setting Dicomtag Analytics' SR retrieve and Tag Editor Fetch use — and C-STOREs it on to every destination, using the retrieved object's own SOP Class. There is nothing to pre-register per rule.</li>
+    <li>Add one or more destination nodes and the scheduler additionally retrieves each new match (C-GET or C-MOVE, as the source node's <em>Retrieve images with</em> setting says; only C-MOVE uses this workstation's local Storage SCP and so needs Accept C-STORE) and C-STOREs it on to every destination, using the retrieved object's own SOP Class. There is nothing to pre-register per rule.</li>
     <li>A study is only marked "seen" once it is fully handled (found-only for a find-only rule, forwarded to every destination for one that has them), so a failed retrieve or forward is retried automatically on the next run instead of silently dropped.</li>
     <li>Set an <strong>Export folder</strong> and each run also writes (or overwrites) <code>&lt;rule-name&gt;-YYYY-MM-DD.json</code> there — that run's matches as Study Instance UID, Study Date, Accession Number, Modality, Study Description and status, deliberately without Patient Name or Patient ID. <strong>File layout</strong> can instead be <em>One file per rule</em>: a single <code>&lt;rule-name&gt;.json</code> that keeps every study the rule has matched, each listed once with <code>first_seen</code>, <code>last_seen</code> and its latest status (at most 5000 studies; the oldest drop out). This is independent of destination nodes: a find-only rule can export too. It is a plain data drop for a separate reporting/graphing tool to read, not something this app displays — a daily rule with Study Date set to "Today" gives that tool one file per day.</li>
   </ul>
@@ -684,7 +720,7 @@
     <li><strong>2. Find studies</strong> is the Dicomtag Analytics query form at Study level (no Series or Image level): Study Date with its period menu, Accession Number, Modalities, and under <em>More filters</em> Patient Name and ID, Study Description, Referring Physician and the other study keys, the Vue private ones (Study Body Part, Patient Class, Study Reason and more) and <em>Add other DICOM tags</em>. Tick <em>Return</em> for the columns you want in the list; a value you type is matched whether or not it is returned. A text value is checked before it is sent: no backslash or line breaks, no longer than the field allows, Latin-1 characters only. <code>%</code> works as <code>*</code>.</li>
     <li><strong>3. Choose studies</strong>: tick the studies and choose the level to send at: Study, Series or Image. <em>Show series</em> under a study lets you tick single series.</li>
     <li><strong>The receiving archive must know this AE.</strong> The studies are sent from this workstation as the calling AE Title chosen under <em>Present as</em>. That AE Title must be registered as a known AE on the <em>Send to</em> archive, with this computer's address and port, and be allowed to store; otherwise the archive rejects the association and the send fails. The <em>Send from</em> archive needs it too, as a C-MOVE destination. If the archive does not know your AE Title, present as one it does know (<em>Type an AE Title…</em>).</li>
-    <li><strong>4. Send</strong> asks for confirmation (it names both archives), then C-MOVEs each selection to this workstation and C-STOREs it to the destination <strong>with its original UIDs</strong>. The destination holds an identical copy; the source keeps its own. Accept C-STORE must be on, and this AE must be a C-MOVE destination at the source. The images only pass through memory.</li>
+    <li><strong>4. Send</strong> asks for confirmation (it names both archives), then retrieves each selection to this workstation (C-GET or C-MOVE, as the source node's <em>Retrieve images with</em> setting says) and C-STOREs it to the destination <strong>with its original UIDs</strong>. The destination holds an identical copy; the source keeps its own. Accept C-STORE must be on, and this AE a C-MOVE destination at the source, only when C-MOVE is used. The images only pass through memory.</li>
   </ul>
   <p>The result lists how many images came back for every selection. A run with anything missing, or an image the destination refused, is a Fail that says what. Nothing is edited on the way: use Dicom Import to change patient or study details, or the Dicom Anonymizer to anonymize. One run handles up to 200 selections; for recurring or very large forwards use the Dicom Router. Nothing about the patients is stored.</p>
 </section>
@@ -703,7 +739,7 @@
     <li><strong>Send back as</strong> chooses the SOP Instance UID strategy for the C-STORE back to PACS: <strong>New UID</strong> (default) sends the cleaned image as a new object, leaving the original untouched on the PACS; <strong>Same UID</strong> reuses the original SOP Instance UID, which only replaces the stored instance if the destination PACS actually overwrites on a duplicate — check that behavior before relying on it.</li>
     <li><strong>Assign a new Series Instance UID</strong> groups the cleaned images into a brand-new series instead of merging back into the original one — every image retrieved from the same source series shares one new Series UID, not one each. Checking this always assigns a fresh SOP Instance UID too, regardless of the "Send back as" choice above, since keeping the original SOP Instance UID while moving it to a different series would be ambiguous.</li>
     <li><strong>Send to</strong> defaults to the same node the study was retrieved from; pick a different configured remote node to send the cleaned instances somewhere else instead.</li>
-    <li>Retrieve needs Accept C-STORE on and this AE listed as a C-MOVE destination, same as Dicomtag Analytics and Dicom Anonymizer retrieve.</li>
+    <li>The summary line says which method delivered the images and why Auto fell back to C-MOVE when it did. Only C-MOVE needs Accept C-STORE on and this AE listed as a C-MOVE destination; see <a href="#retrieve">Retrieve with C-GET or C-MOVE</a>.</li>
     <li>The cleaned images are written back to a PACS, so a gap matters. If the PACS closes the association part-way, a selection that got nothing is retried once on a new association, and the result lists every series (or image) with how many images came back. If anything is missing, or an image could not be redacted, the run is a <strong>Fail</strong> that says how many instances were sent and what was not.</li>
   </ul>
 </section>
@@ -881,15 +917,31 @@
         </tr>
         <tr>
           <td>Retrieve report text returns one report from a long list</td>
-          <td>Vue accepted one C-MOVE per association. Retrieve opens a new association per report. The buttons show the row count; the summary is Retrieved N of M. A clicked row does not limit retrieve to that exam.</td>
+          <td>Vue accepted one retrieve (C-MOVE) per association. Retrieve opens a new association per report. The buttons show the row count; the summary is Retrieved N of M. A clicked row does not limit retrieve to that exam.</td>
         </tr>
         <tr>
           <td>Retrieve report text: Move Destination unknown</td>
-          <td>Vue does not have this workstation AE as a C-MOVE destination. Register the Local AE Title at this host:port. Enable Accept C-STORE on Local DICOM AE.</td>
+          <td>The node was retrieved with C-MOVE and Vue does not have this workstation AE as a C-MOVE destination. Register the Local AE Title at this host:port and enable Accept C-STORE on Local DICOM AE, or leave the node's <em>Retrieve images with</em> on Auto so C-GET is tried first.</td>
+        </tr>
+        <tr>
+          <td>The PACS does not support C-GET</td>
+          <td>With <strong>Auto</strong> (the default) a refusal, or an error with nothing sent, makes the retrieve fall back to C-MOVE (needs Accept C-STORE and this AE registered as a destination on the PACS), and the result says so. The fallback is remembered for 10 minutes. Set the node to <strong>C-MOVE only</strong> to skip the C-GET attempt. Many PACS only implement C-MOVE.</td>
+        </tr>
+        <tr>
+          <td>"C-GET only" is set and the retrieve fails</td>
+          <td>That node does not offer C-GET to this workstation, or refused it. Run <strong>Test connection</strong> on the node; if C-GET fails there, set <em>Retrieve images with</em> to Auto or C-MOVE only.</td>
+        </tr>
+        <tr>
+          <td>C-GET succeeded but some images are missing</td>
+          <td>A C-GET association offers the first 127 of the 204 storage SOP classes (DICOM allows 128 presentation contexts per association) and only uncompressed or deflated transfer syntaxes. Objects of a later SOP class, or stored only in a compressed syntax, are not sent. Check the PACS log and try C-MOVE only for that node.</td>
+        </tr>
+        <tr>
+          <td>Not sure what a PACS supports, or why a retrieve fails</td>
+          <td>Use <strong>Test connection</strong> (Configuration &gt; Remote DICOM nodes, on the form or the <em>Test</em> link of a saved node). It checks the association, C-ECHO, C-FIND, C-GET, whether the node knows this workstation as a C-MOVE destination and whether Accept C-STORE is ready here, then says what the retrieve setting will do. Nothing is stored or retrieved.</td>
         </tr>
         <tr>
           <td>Anonymizer or Cleaner: some series are missing and the run says Fail</td>
-          <td>The PACS closed the association or refused those series. The C-MOVE step lists every series with how many images came back and the reason (for example <code>C-MOVE status 0xC000</code>, or no response). A dropped association is retried once on its own; if a series still comes back empty, check the PACS log, and that this Local AE is registered as a C-MOVE destination.</td>
+          <td>The PACS closed the association or refused those series. The C-MOVE step lists every series with how many images came back and the reason (for example <code>C-MOVE status 0xC000</code>, or no response). A dropped association is retried once on its own; if a series still comes back empty, check the PACS log, and, if the result says the images came by C-MOVE, that this Local AE is registered as a C-MOVE destination.</td>
         </tr>
         <tr>
           <td>The … / Browse button is greyed out (Anonymizer, Import, PDF to DICOM)</td>
