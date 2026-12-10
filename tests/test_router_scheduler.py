@@ -321,7 +321,9 @@ def test_run_rule_without_storage_scp_running_marks_failed(store: ConfigStore) -
     server = scp.start_server(("127.0.0.1", port), block=False, evt_handlers=[(evt.EVT_C_FIND, handle_find)])
     try:
         time.sleep(0.05)
-        remote = store.add_remote(RemoteNode(name="pacs", ae_title="QR_SCP", host="127.0.0.1", port=port))
+        remote = store.add_remote(
+            RemoteNode(name="pacs", ae_title="QR_SCP", host="127.0.0.1", port=port, retrieve_method="c-move")
+        )
         pacs_node = remote.remotes[-1]
         dest = store.add_remote(RemoteNode(name="dest", ae_title="DEST_SCP", host="127.0.0.1", port=104))
         dest_node = dest.remotes[-1]

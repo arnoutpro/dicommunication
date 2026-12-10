@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- **C-GET, with Auto-detect and fallback to C-MOVE.** Until now every retrieve was a C-MOVE to this workstation's own Storage SCP, which needs this AE registered on the PACS and a connection from the PACS back to this computer. Each remote node now has **Retrieve images with** (Configuration, Remote DICOM nodes): **Auto** (the default) tries C-GET first, where the PACS sends the images back on the same connection and nothing has to be registered or opened, and falls back to C-MOVE when the PACS does not support C-GET or answers with an error and sends nothing; it remembers for ten minutes which one worked, so it does not probe again for every selection. **C-GET only** and **C-MOVE only** force one. The form explains the difference in a table. The Anonymizer, Cleaner, Dicom Send, Tag Editor, Dicom Router, the quick viewer and Retrieve report text all use it, and the result says which method delivered. **Accept C-STORE** is now needed only for C-MOVE: Auto and C-GET only no longer stop with "Accept C-STORE is off" (Auto then simply does not fall back to C-MOVE), while C-MOVE only still does. The step in a tool's result that was called *C-MOVE* is now called *Retrieve*. Tested against a pynetdicom C-GET and C-MOVE PACS, not yet against a commercial PACS.
 ## 0.16.0
 
 ### Changes

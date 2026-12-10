@@ -31,11 +31,11 @@ from pydicom.dataset import Dataset
 from pydicom.multival import MultiValue
 from pynetdicom.sop_class import (
     StudyRootQueryRetrieveInformationModelFind,
-    StudyRootQueryRetrieveInformationModelMove,
 )
 
 from app.applog import log
 from app.dicom_client import associate
+from app.retrieve import C_MOVE, Retriever, remote_method
 from app.models import LocalAE, RemoteNode, ROUTE_RUN_MAX_MATCHES, RouteMatch, RouteRule, RouteRun, utc_now
 from app.mwl_scp import STORAGE_INBOX, WorklistSCP
 from app.dicom_watch import run_watch as run_dicom_watch
@@ -349,39 +349,25 @@ def _retrieve(
     dest_ae: str,
     study_instance_uid: str,
     series_instance_uid: str = "",
+    move_ready: bool = True,
 ) -> tuple[list[Dataset], str]:
-    """C-MOVE one study or series to dest_ae; return what landed on the local Storage SCP.
+    """Retrieve one study or series (C-GET or C-MOVE, see app/retrieve.py); return what arrived.
 
-    An error is only reported when nothing arrived — a C-MOVE that fails after
+    An error is only reported when nothing arrived — a retrieve that fails after
     partially storing objects still hands back what was received, same as the
     Structured Report retrieve in app/tools/find_advanced.py.
     """
-    assoc = None
     error = ""
     STORAGE_INBOX.begin()
+    retriever = Retriever(local, remote, dest_ae, move_ready=move_ready)
     try:
-        _ae, assoc = associate(local, remote, [StudyRootQueryRetrieveInformationModelMove])
-        if not _assoc_up(assoc) or not assoc.accepted_contexts:
-            error = "Study Root Query/Retrieve MOVE was not accepted."
-        else:
-            identifier = _move_identifier(study_instance_uid, series_instance_uid)
-            for status, _remaining in assoc.send_c_move(
-                identifier, dest_ae, StudyRootQueryRetrieveInformationModelMove
-            ):
-                if not status:
-                    error = "No C-MOVE response (timeout, abort, or invalid PDU)."
-                    break
-                code = int(status.Status)
-                if code in PENDING:
-                    continue
-                if code == 0x0000:
-                    break
-                error = f"C-MOVE status 0x{code:04X}"
-                break
+        result = retriever.fetch(_move_identifier(study_instance_uid, series_instance_uid))
+        error = result.error
+        retriever.close()
     except Exception as exc:  # noqa: BLE001
         error = f"{type(exc).__name__}: {exc}"
+        retriever.abort()
     finally:
-        _release(assoc)
         time.sleep(0.05)
         datasets = STORAGE_INBOX.finish()
     return datasets, ("" if datasets else error)
@@ -823,7 +809,8 @@ class RouterScheduler:
         destinations: list[RemoteNode],
         match: RouteMatch,
     ) -> bool:
-        if not local.storage_scp_enabled or not self.storage_scp.running:
+        move_ready = bool(local.storage_scp_enabled and self.storage_scp.running)
+        if not move_ready and remote_method(remote) == C_MOVE:
             match.status = "failed"
             match.error = "Local Storage SCP is not enabled/listening; cannot C-MOVE here."
             return False
@@ -834,11 +821,11 @@ class RouterScheduler:
 
         dest_ae = local.ae_title
         datasets, error = _retrieve(
-            local, remote, dest_ae, match.study_instance_uid, match.series_instance_uid
+            local, remote, dest_ae, match.study_instance_uid, match.series_instance_uid, move_ready
         )
         if not datasets:
             match.status = "failed"
-            match.error = error or "C-MOVE returned no objects."
+            match.error = error or "The retrieve returned no objects."
             return False
         match.status = "retrieved"
 

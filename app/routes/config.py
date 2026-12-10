@@ -8,6 +8,7 @@ from pydantic import ValidationError
 
 from app.applog import log
 from app.models import LocalAE, RemoteNode, VirtualAE
+from app.retrieve import forget_detected
 from app.routes._shared import _as_bool, _first_error, page, templates
 
 router = APIRouter()
@@ -168,6 +169,7 @@ def add_or_update_remote(
     remote_id: str = Form(""),
     kind: str = Form("other"),
     provides_mwl: str | None = Form(None),
+    retrieve_method: str = Form("auto"),
 ):
     try:
         remote = RemoteNode(
@@ -179,6 +181,7 @@ def add_or_update_remote(
             notes=notes,
             kind=kind,  # type: ignore[arg-type]
             provides_mwl=_as_bool(provides_mwl),
+            retrieve_method=retrieve_method,  # type: ignore[arg-type]
         )
     except ValidationError as exc:
         config = request.app.state.store.load()
@@ -195,6 +198,7 @@ def add_or_update_remote(
             request.app.state.store.update_remote(remote_id, remote)
         except KeyError:
             raise HTTPException(status_code=404, detail="Remote node not found") from None
+        forget_detected()
         log.info("Updated remote %s (%s %s)", remote.name, remote.ae_title, remote.endpoint)
         return RedirectResponse("/config/remotes?saved=remote", status_code=303)
     request.app.state.store.add_remote(remote)

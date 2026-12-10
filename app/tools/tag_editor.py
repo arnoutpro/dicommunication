@@ -25,7 +25,6 @@ from pydicom.dataset import Dataset
 from pynetdicom.sop_class import (
     SecondaryCaptureImageStorage,
     StudyRootQueryRetrieveInformationModelFind,
-    StudyRootQueryRetrieveInformationModelMove,
 )
 
 from app.dicom_client import (
@@ -39,6 +38,7 @@ from app.dicom_client import (
 from app.models import LocalAE, RemoteNode, ToolResult, ToolStep
 from app.mwl_scp import STORAGE_INBOX
 from app.tools.base import BaseTool, elapsed_ms
+from app.retrieve import retrieve_gate, Retriever
 from app.tools.find_advanced import retrieve_storage_gate_message
 from app.tools.find_keys import normalize_da, record_from_dataset
 from app.tools.registry import register
@@ -199,48 +199,19 @@ def _lookup_study(
 
 
 def _retrieve(
-    local: LocalAE, remote: RemoteNode, study_uid: str, series_uid: str, dest_ae: str
+    local: LocalAE, remote: RemoteNode, study_uid: str, series_uid: str, dest_ae: str, move_ready: bool = True
 ) -> tuple[list[Dataset], str | None, list[dict[str, Any]]]:
-    """One C-MOVE at STUDY or SERIES level. Returns (datasets, error, contexts)."""
+    """One retrieve (C-GET or C-MOVE, see app/retrieve.py) at STUDY or SERIES level.
+    Returns (datasets, error, contexts)."""
     STORAGE_INBOX.begin()
-    contexts: list[dict[str, Any]] = []
-    assoc = None
+    retriever = Retriever(local, remote, dest_ae, move_ready=move_ready)
     try:
-        ae, assoc = associate(local, remote, [StudyRootQueryRetrieveInformationModelMove])
-        contexts = context_rows(assoc)
-        rejected = rejected_sop_message(
-            contexts,
-            "Study Root Query/Retrieve MOVE",
-            "Vue must accept C-MOVE (not C-GET) and know this AE as a destination.",
-        )
-        if not getattr(assoc, "is_established", False):
-            return [], rejected or reject_reason(assoc), contexts
-        if not assoc.accepted_contexts:
-            assoc.release()
-            return [], rejected or "Study Root Query/Retrieve MOVE was not accepted.", contexts
-        identifier = _move_identifier(study_uid, series_uid)
-        error = None
-        for status, _remaining in assoc.send_c_move(
-            identifier, dest_ae, StudyRootQueryRetrieveInformationModelMove
-        ):
-            if not status:
-                error = "No C-MOVE response (timeout, abort, or invalid PDU)."
-                break
-            code = int(status.Status)
-            if code in PENDING:
-                continue
-            if code != 0x0000:
-                error = _move_status_message(code)
-            break
-        assoc.release()
+        result = retriever.fetch(_move_identifier(study_uid, series_uid))
+        retriever.close()
         time.sleep(0.05)
-        return STORAGE_INBOX.finish(), error, contexts
+        return STORAGE_INBOX.finish(), result.error or None, retriever.contexts
     finally:
-        if assoc is not None and getattr(assoc, "is_established", False):
-            try:
-                assoc.abort()
-            except Exception:  # noqa: BLE001
-                pass
+        retriever.abort()
         STORAGE_INBOX.finish()
 
 
@@ -344,6 +315,7 @@ class TagEditorTool(BaseTool):
             running=storage_running,
             storage_error=storage_error,
         )
+        blocked, move_ready = retrieve_gate(remote, blocked)
         if blocked:
             return ToolResult(
                 tool_id=self.id, tool_name=self.name, ok=False, summary=blocked,
@@ -351,8 +323,8 @@ class TagEditorTool(BaseTool):
             )
 
         if action == "push":
-            return self._push(local, remote, study_uid, series_uid, dest_ae, options)
-        return self._fetch(local, remote, study_uid, series_uid, dest_ae)
+            return self._push(local, remote, study_uid, series_uid, dest_ae, options, move_ready)
+        return self._fetch(local, remote, study_uid, series_uid, dest_ae, move_ready)
 
     def _seed_test(self, local: LocalAE, remote: RemoteNode) -> ToolResult:
         """C-STORE two synthetic test studies (patient ARNPRO^TESTBENCH), one with
@@ -485,17 +457,18 @@ class TagEditorTool(BaseTool):
         )
 
     def _fetch(
-        self, local: LocalAE, remote: RemoteNode, study_uid: str, series_uid: str, dest_ae: str
+        self, local: LocalAE, remote: RemoteNode, study_uid: str, series_uid: str, dest_ae: str,
+        move_ready: bool = True,
     ) -> ToolResult:
         started = time.perf_counter()
         steps: list[ToolStep] = []
         with capture_pynetdicom_log() as log_stream:
             move_started = time.perf_counter()
-            datasets, error, contexts = _retrieve(local, remote, study_uid, series_uid, dest_ae)
+            datasets, error, contexts = _retrieve(local, remote, study_uid, series_uid, dest_ae, move_ready)
             datasets = datasets[:MAX_INSTANCES]
             if error and not datasets:
                 steps.append(
-                    ToolStep(name="C-MOVE", ok=False, message=error, duration_ms=elapsed_ms(move_started))
+                    ToolStep(name="Retrieve", ok=False, message=error, duration_ms=elapsed_ms(move_started))
                 )
             else:
                 message = f"Retrieved {len(datasets)} instance(s) from {study_uid} to {dest_ae}"
@@ -503,7 +476,7 @@ class TagEditorTool(BaseTool):
                     message += f". Last error: {error}"
                 steps.append(
                     ToolStep(
-                        name="C-MOVE",
+                        name="Retrieve",
                         ok=bool(datasets),
                         message=message if datasets else (error or "No instances were stored on this AE."),
                         duration_ms=elapsed_ms(move_started),
@@ -534,6 +507,7 @@ class TagEditorTool(BaseTool):
         series_uid: str,
         dest_ae: str,
         options: dict[str, Any],
+        move_ready: bool = True,
     ) -> ToolResult:
         new_values: dict[str, str] = {}
         raw_timestamp = str(options.get("final_sign_timestamp") or "").strip()
@@ -568,14 +542,14 @@ class TagEditorTool(BaseTool):
         with capture_pynetdicom_log() as log_stream:
             move_started = time.perf_counter()
             datasets, move_error, move_contexts = _retrieve(
-                local, remote, study_uid, series_uid, dest_ae
+                local, remote, study_uid, series_uid, dest_ae, move_ready
             )
             datasets = datasets[:MAX_INSTANCES]
             contexts = move_contexts
             if not datasets:
                 steps.append(
                     ToolStep(
-                        name="C-MOVE",
+                        name="Retrieve",
                         ok=False,
                         message=move_error or "No instances were stored on this AE.",
                         duration_ms=elapsed_ms(move_started),
@@ -590,7 +564,7 @@ class TagEditorTool(BaseTool):
                 )
             steps.append(
                 ToolStep(
-                    name="C-MOVE",
+                    name="Retrieve",
                     ok=True,
                     message=f"Retrieved {len(datasets)} instance(s) from {study_uid} to {dest_ae}",
                     duration_ms=elapsed_ms(move_started),

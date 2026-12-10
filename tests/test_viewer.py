@@ -168,7 +168,7 @@ def _app(tmp_path, *, storage: bool = True):
     server, _received = _start_browsable_scp(find_port, local_port, STUDY, instance)
     store = ConfigStore(tmp_path / "config")
     store.save_local(LocalAE(ae_title="DICOMM", host="127.0.0.1", port=local_port, storage_scp_enabled=storage))
-    remote = RemoteNode(name="pacs", ae_title="QR_SCP", host="127.0.0.1", port=find_port)
+    remote = RemoteNode(name="pacs", ae_title="QR_SCP", host="127.0.0.1", port=find_port, retrieve_method="c-move")
     store.add_remote(remote)
     return server, create_app(store), remote
 

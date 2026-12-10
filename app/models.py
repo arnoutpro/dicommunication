@@ -144,6 +144,8 @@ class RemoteNode(BaseModel):
     notes: str = ""
     kind: Literal["pacs", "mwl", "modality", "vna", "other"] = "other"
     provides_mwl: bool = False
+    # How images are fetched from this node: "auto" tries C-GET and falls back to C-MOVE; see app/retrieve.py.
+    retrieve_method: Literal["auto", "c-get", "c-move"] = "auto"
     created_at: datetime = Field(default_factory=utc_now)
 
     @field_validator("name")
