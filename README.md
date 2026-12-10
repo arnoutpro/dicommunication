@@ -107,7 +107,7 @@ The full list is in [CHANGELOG.md](CHANGELOG.md).
 - **Per remote node**, under Configuration, *Retrieve images with*: **Auto** (default) tries C-GET and falls back to C-MOVE, **C-GET only**, or **C-MOVE only**. The form explains the difference.
 - **Accept C-STORE is only needed for C-MOVE** now. The Anonymizer, Cleaner, Dicom Send, Tag Editor, Dicom Router, the quick viewer and Retrieve report text all use the new setting, and the result says which method delivered. Tested against a pynetdicom PACS, not yet against a commercial one.
 
-**A smoother Cleaner label and Known gaps (0.17.3)**
+**A smoother Cleaner label and Known gaps (0.17.5)**
 
 - **The Dicom Cleaner's label is drawn smoothly.** The optional text stamped on the black box is now anti-aliased, in normal upper and lower case, and sized to fit the box.
 - **A *Known gaps* section** in this README says plainly what is not built or not proven yet.
@@ -378,7 +378,7 @@ DICOMM_HTTP_BIND=0.0.0.0 DICOMM_ALLOWED_HOSTS=dicomm.example.org docker compose 
 Startup names the address the UI was published on, so `docker compose logs` answers "why can I not reach this from my laptop":
 
 ```
-Dicommunication 0.17.3 started (data dir /app/data, log level INFO)
+Dicommunication 0.17.5 started (data dir /app/data, log level INFO)
 Web UI published on 127.0.0.1:8080 — reachable from the Docker host only. This is the
 default. To reach it from another machine, restart with DICOMM_HTTP_BIND=0.0.0.0
 (that turns on sign-in and HTTPS).
