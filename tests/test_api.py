@@ -76,19 +76,13 @@ def test_health_and_pages(client) -> None:
     assert b"Study Root" in testbench.content
     assert b"1.2.840.10008.5.1.4.31" in testbench.content
     assert b'href="/about"' in home.content
-    assert b'href="/help"' in home.content
+    assert b'href="/manual.pdf"' in home.content
     about = client.get("/about")
     assert about.status_code == 200
     assert f"v{__version__}".encode() in about.content
     assert b"trusted-network DICOM and HL7 connectivity workstation" in about.content
-    help_page = client.get("/help")
-    assert help_page.status_code == 200
-    assert b"C-ECHO" in help_page.content
-    assert b"Modality Worklist" in help_page.content
-    assert b"Adjust before sending" in help_page.content
-    assert b"Dicomtag Analytics" in help_page.content
-    assert b"HL7 send" in help_page.content
-    assert b"Encapsulated PDF" in help_page.content
+    help_page = client.get("/help", follow_redirects=False)
+    assert help_page.status_code == 307 and help_page.headers["location"] == "/manual.pdf"
     pdf_store = client.get("/tools/pdf-store")
     assert pdf_store.status_code == 200
     assert b"PDF to DICOM" in pdf_store.content

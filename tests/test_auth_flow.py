@@ -189,7 +189,7 @@ def test_a_viewer_sees_only_the_status_dashboard(secured) -> None:
     client = make_client(secured)
     assert sign_in(client, "vera").headers["location"] == "/lite"
     assert client.get("/lite").status_code == 200 and client.get("/lite/api/status").status_code == 200
-    assert client.get("/help").status_code == 200 and client.get("/account").status_code == 200
+    assert client.get("/about").status_code == 200 and client.get("/account").status_code == 200
     for path in ("/", "/tools/dicom-import", "/router", "/worklist", "/testbench", "/config"):
         assert client.get(path).status_code == 403, path
     assert client.post("/tools/c-find-advanced/run", data={}).status_code == 403
