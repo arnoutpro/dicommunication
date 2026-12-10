@@ -23,7 +23,7 @@ It is **one application with seven products**, picked with the tool switcher at 
 | **Dicom Cleaner** | Query, retrieve (C-GET or C-MOVE), black out a rectangle of burned-in pixel data and send the result back over C-STORE |
 | **Dicom Import** | Scan a folder, ZIP or 7z file (DICOMDIR and/or loose DICOM files, also inside .zip and .7z files, and `.ami` files that pack a whole series), change patient and exam details, and send the images to a PACS |
 
-**Configuration** (Local AE, virtual AE titles, remote nodes, import / export of settings, users, security, audit log and logs) sits at the bottom of the left sidebar and is shared by every product. It is for administrators. **About** (the running version) and **Help** (the in-app guide) are in the top bar, next to the theme switcher (light, dark, follows the device, professional dark).
+**Configuration** (Local AE, virtual AE titles, remote nodes, import / export of settings, users, security, audit log and logs) sits at the bottom of the left sidebar and is shared by every product. It is for administrators. **About** (the running version) and **Help** (the PDF manual, opened in a new tab) are in the top bar, next to the theme switcher (light, dark, follows the device, professional dark).
 
 Three ways to run it:
 
@@ -267,7 +267,7 @@ Dicommunication is made by one person: me, Arnout van der Elst. I'm not a softwa
 In practice the split looks like this:
 
 - **I decide what gets built and why.** The problems come from real connectivity tickets and reading-room workflows: a node that answers C-ECHO but rejects Storage, a report stuck in Vue, a study that needs anonymizing before it leaves the hospital. I set the requirements, the order of the steps on each page, and what counts as safe.
-- **The AI writes most of the code, tests and documentation** under that direction: the FastAPI and HTMX pages, the pynetdicom and pydicom work, the design, this README and the in-app Help.
+- **The AI writes most of the code, tests and documentation** under that direction: the FastAPI and HTMX pages, the pynetdicom and pydicom work, the design, this README and the manual.
 - **I review and test it**, and so does the test suite: about 880 automated tests, including ones that talk to small DICOM and HL7 servers running on the same machine. Where it matters, behaviour is checked against the standards themselves, such as the HL7 v2 code tables and the DICOM data dictionary, and against vendor documentation.
 - **Anything not yet proven on a real system says so.** For example, the HL7 send options for Philips IS Link are still on a [To verify](#to-verify) list until they have been tested on a live server.
 
@@ -676,7 +676,7 @@ Corrects the two private ELSCINT1 tags Vue's CS PACS REPORT writes onto every in
 3. **Check current values** — **Fetch** retrieves the study here (C-GET or C-MOVE, per the node's setting) and shows both tags per instance. **Accept C-STORE** on Local DICOM AE is needed only when C-MOVE is used; an amber caution says so when it is off.
 4. **Push new values** — retrieves fresh, overwrites only the field(s) you filled in, and C-STOREs every retrieved instance back. It only overwrites a tag that is already present; it never adds one. Whether Vue treats a C-STORE of a known SOP Instance UID as a replacement or a duplicate is PACS-specific, so Fetch first.
 
-**Practise on test studies** (folded, at the bottom) seeds two throwaway studies for patient `ARNPRO^TESTBENCH`, one with both tags present but blank and one without them, so Push can be tried without touching a real patient. A first test on a real Vue archive, on an already-complete study, showed C-MOVE and C-STORE succeeding but the stored values unchanged; see the in-app Help for details.
+**Practise on test studies** (folded, at the bottom) seeds two throwaway studies for patient `ARNPRO^TESTBENCH`, one with both tags present but blank and one without them, so Push can be tried without touching a real patient. A first test on a real Vue archive, on an already-complete study, showed C-MOVE and C-STORE succeeding but the stored values unchanged; see the manual for details.
 
 ### Dicom Import (`/tools/dicom-import`)
 

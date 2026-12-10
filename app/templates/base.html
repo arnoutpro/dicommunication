@@ -40,7 +40,7 @@
       </div>
       <div class="topbar-actions">
         <a href="{{ href('/about') }}" class="button{% if nav == 'about' %} is-active{% endif %}">About</a>
-        <a href="{{ href('/help') }}" class="button{% if nav == 'help' %} is-active{% endif %}">Help</a>
+        <a href="{{ href('/manual.pdf') }}" class="button" target="_blank" rel="noopener noreferrer" title="Open the PDF manual in a new tab">Help</a>
         {% if request.state.auth_required and request.state.user %}
         <span class="topbar-user">
           <a href="{{ href('/account') }}" class="button" title="Your account and password">{{ request.state.user.username }}</a>

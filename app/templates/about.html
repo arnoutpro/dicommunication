@@ -24,7 +24,7 @@
   <p>Dicommunication is a <strong>trusted-network DICOM and HL7 connectivity workstation</strong> for IT staff and PACS administrators. Configure this computer as a DICOM Application Entity, register remote nodes (PACS, Orthanc, RIS/MWL, modalities), optionally impersonate extra calling AE Titles, and run the checks a connectivity ticket actually needs. Images are retrieved with C-GET (tried first, so nothing has to be registered on the PACS and no connection back to this computer is needed) or C-MOVE, chosen per remote node, and Test connection shows what a node supports.</p>
   <p>It is written by <strong>arnout.pro</strong> (Arnout). The web UI is FastAPI + HTMX. DICOM uses pynetdicom / pydicom. The Windows and macOS installers run it as a background service that you open in a browser; Docker Compose and a local Python process serve the same UI in a browser at <code>http://127.0.0.1:8080</code>.</p>
   <p>This is <strong>not</strong> a PACS, not an image viewer, and not a replacement for a vendor modality simulator. It does not store a clinical archive. The web UI asks for a sign-in as soon as the first account exists or other computers can reach it (see Configuration → Security); until then treat it like a diagnostic console on this computer.</p>
-  <p><a class="button" href="/help">Open Help</a> for how each screen and tool works, including C-ECHO versus C-STORE versus Study Root C-FIND versus Modality Worklist, and HL7 send to Vue / IS Link.</p>
+  <p><a class="button" href="/manual.pdf" target="_blank" rel="noopener noreferrer">Open the manual</a> (PDF) for how each screen and tool works, including C-ECHO versus C-STORE versus Study Root C-FIND versus Modality Worklist, and HL7 send to Vue / IS Link.</p>
 </section>
 
 <section class="panel">

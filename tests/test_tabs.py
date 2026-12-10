@@ -52,7 +52,7 @@ def test_every_page_shows_the_tab_row_with_one_active_tab(client) -> None:
 
 
 def test_configuration_is_a_sidebar_item_not_a_product_tab(client) -> None:
-    for path in ("/", "/router", "/help"):
+    for path in ("/", "/router", "/about"):
         body = client.get(path).text
         assert '<a href="/config" class="sidebar-config-link"' in body, path
         assert 'topbar-config' not in body, path
