@@ -39,7 +39,7 @@
     </div>
     <p class="caution" role="note">
       <strong>The receiving archive must know this AE.</strong>
-      The studies are sent from this workstation as the calling AE Title chosen under <em>Present as</em> (now {{ config.local.ae_title }} unless you pick another). That AE Title must be registered as a known AE on the <em>Send to</em> archive, with this computer's address and port ({{ config.local.port }}), and be allowed to store. Otherwise the archive rejects the association and the send fails. The <em>Send from</em> archive needs it too, as a C-MOVE destination.
+      The studies are sent from this workstation as the calling AE Title chosen under <em>Present as</em> (now {{ config.local.ae_title }} unless you pick another). That AE Title must be registered as a known AE on the <em>Send to</em> archive, with this computer's address and port ({{ config.local.port }}), and be allowed to store. Otherwise the archive rejects the association and the send fails. If the <em>Send from</em> archive retrieves by C-MOVE, it needs this AE as a C-MOVE destination too; with C-GET it does not.
     </p>
   </section>
 

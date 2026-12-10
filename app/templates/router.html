@@ -9,7 +9,7 @@
     {% include "partials/page_icon.html" %}
     <div>
     <h1>Route rules</h1>
-    <p class="lede">Each rule runs on a timer or daily schedule. A query rule runs a C-FIND against a PACS; add destination nodes to also C-MOVE new matches here and C-STORE them onward, or leave them empty to just track new studies. A PDF rule watches a folder and sends each new PDF to a PACS. A DICOM rule watches a folder and sends the DICOM files, study folders and .zip / .7z files in it.</p>
+    <p class="lede">Each rule runs on a timer or daily schedule. A query rule runs a C-FIND against a PACS; add destination nodes to also retrieve new matches here (C-GET or C-MOVE, per the node's Retrieve images with setting) and C-STORE them onward, or leave them empty to just track new studies. A PDF rule watches a folder and sends each new PDF to a PACS. A DICOM rule watches a folder and sends the DICOM files, study folders and .zip / .7z files in it.</p>
     </div>
   </div>
   <div class="actions">
@@ -250,7 +250,7 @@
       <summary>Forwarding (optional)</summary>
       <div class="fields">
         <div class="fld">
-          <span class="fld-label">Destination node(s){{ tip("Leave all unchecked to only track new studies (no C-MOVE/C-STORE). Retrieving requires the local Storage SCP (Configured nodes → Local DICOM AE → Accept C-STORE).") }}</span>
+          <span class="fld-label">Destination node(s){{ tip("Leave all unchecked to only track new studies (no retrieve or C-STORE). Retrieving with C-MOVE requires the local Storage SCP (Configured nodes → Local DICOM AE → Accept C-STORE); C-GET does not, see the source node's Retrieve images with setting.") }}</span>
           <div class="fld-control">
             {% set selected_destinations = values.destination_remote_ids if values else [] %}
             <div class="find-modality-chips">

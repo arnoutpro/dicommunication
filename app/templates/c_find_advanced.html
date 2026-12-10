@@ -82,7 +82,7 @@
         <a
           class="find-sr-warning"
           href="{{ href('/config/local') }}"
-          title="Vue C-MOVEs reports to {{ listen_ae|default(config.local.ae_title) }} (listen port {{ listen_port|default(config.local.port) }}), not to the Present as calling AE."
+          title="Only needed when the node retrieves by C-MOVE: Vue then sends reports to {{ listen_ae|default(config.local.ae_title) }} (listen port {{ listen_port|default(config.local.port) }}), not to the Present as calling AE. A node set to Auto or C-GET only does not need it."
         >needs Accept C-STORE</a>
         {% endif %}
         </span>

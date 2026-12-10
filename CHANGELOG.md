@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- **Help, About and tool text now describe C-GET.** The Help page has a section *Retrieve with C-GET or C-MOVE* (settings, the difference, the Auto fallback, Test connection, its limits and where the method shows), its tool tables and troubleshooting list C-GET, and the Router, Dicom Send, Tag Editor, Analytics and About text no longer say every retrieve is a C-MOVE or that Accept C-STORE is always needed. The README has the same section.
+
 ## 0.17.1
 
 ### New
