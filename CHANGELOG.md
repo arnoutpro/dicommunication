@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- **Test connection for Remote DICOM nodes.** A **Test connection** button on the form (works before you save) and a **Test** link per saved node. It associates with the node and reports C-ECHO, whether Study Root C-FIND is accepted, whether C-GET works (negotiated exactly the way a real retrieve does it), whether the node knows this workstation as a C-MOVE destination (a request for a study that cannot exist, so no patient data is involved) and whether Accept C-STORE is ready here. It ends with what *Retrieve images with* will do for that node, for example *Auto will use C-GET*. Nothing is stored or retrieved.
+
+### Changes
+
+- **The result says which method retrieved the images.** The Anonymizer, Cleaner and Dicom Send now end their summary line with *Retrieved with C-GET.* (or C-MOVE), and when Auto had to fall back it says why (*C-GET did not work (...); fell back to C-MOVE*). The list of selections under Show details names the method per selection. Before, this was only in the folded steps.
+- **The log records it too (Logs page).** Each retrieve logs the setting and the order it will try (*setting Auto, will try C-GET then C-MOVE*), a warning when a method did not work and the next one is tried, and how many objects arrived with which method.
+
 ## 0.17.0
 
 ### New

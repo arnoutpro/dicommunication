@@ -8,6 +8,7 @@ from pydantic import ValidationError
 
 from app.applog import log
 from app.models import LocalAE, RemoteNode, VirtualAE
+from app.node_test import test_remote
 from app.retrieve import forget_detected
 from app.routes._shared import _as_bool, _first_error, page, templates
 
@@ -204,6 +205,55 @@ def add_or_update_remote(
     request.app.state.store.add_remote(remote)
     log.info("Added remote %s (%s %s)", remote.name, remote.ae_title, remote.endpoint)
     return RedirectResponse("/config/remotes?saved=remote", status_code=303)
+
+
+@router.post("/config/remotes/test", response_class=HTMLResponse)
+def test_remote_node(
+    request: Request,
+    remote_id: str = Form(""),
+    name: str = Form(""),
+    ae_title: str = Form(""),
+    host: str = Form(""),
+    hostname: str = Form(""),
+    port: str = Form(""),
+    retrieve_method: str = Form("auto"),
+):
+    """Test a node from the form (before saving) or a saved node (its id only). Nothing is stored."""
+    config = request.app.state.store.load()
+    node = None
+    problem = ""
+    if ae_title.strip() or host.strip() or hostname.strip():
+        try:
+            node = RemoteNode(
+                name=name.strip() or "Test node",
+                ae_title=ae_title,
+                host=host,
+                hostname=hostname,
+                port=int(port) if port.strip().isdigit() else 0,
+                retrieve_method=retrieve_method,  # type: ignore[arg-type]
+            )
+        except (ValidationError, ValueError) as exc:
+            problem = _first_error(exc) if isinstance(exc, ValidationError) else str(exc)
+    elif remote_id:
+        node = config.get_remote(remote_id)
+        problem = "" if node else "That remote node no longer exists."
+    else:
+        problem = "Fill in at least the AE Title, the address and the port first."
+    if node is None:
+        return templates.TemplateResponse(
+            request, "partials/node_test.html", {"request": request, "problem": problem or "Nothing to test."}
+        )
+    scp = getattr(request.app.state, "mwl_scp", None)
+    storage_ready = bool(scp and scp.running and config.local.storage_scp_enabled)
+    outcome = test_remote(config.local, node, dest_ae=config.local.ae_title, storage_ready=storage_ready)
+    log.info(
+        "Tested remote %s (%s %s): %s",
+        node.name, node.ae_title, node.endpoint,
+        "; ".join(f"{check.name} {check.status}" for check in outcome.checks),
+    )
+    return templates.TemplateResponse(
+        request, "partials/node_test.html", {"request": request, "node": node, "outcome": outcome}
+    )
 
 
 @router.post("/config/remotes/{remote_id}/delete")

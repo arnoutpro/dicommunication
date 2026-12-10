@@ -29,7 +29,7 @@ from pynetdicom.sop_class import (
 
 from app.dicom_client import associate, capture_pynetdicom_log, context_rows, reject_reason, rejected_sop_message
 from app.models import LocalAE, RemoteNode, ToolResult, ToolStep
-from app.tools.anonymize import _method_suffix, _retrieve_selections
+from app.tools.anonymize import _method_suffix, _retrieve_selections, retrieve_summary
 from app.tools.base import BaseTool, elapsed_ms
 from app.retrieve import retrieve_gate
 from app.tools.find_advanced import retrieve_storage_gate_message
@@ -479,7 +479,10 @@ class CleanerTool(BaseTool):
                 )
             empty = [item for item in outcomes if not item["count"]]
             table = "\n".join(
-                f"{item['label']}: {item['count']} instance(s)" + (f" ({item['error']})" if item["error"] else "")
+                f"{item['label']}: {item['count']} instance(s)"
+                + (f" via {item['method']}" if item.get("method") and item["count"] else "")
+                + (f" ({item['error']})" if item["error"] else "")
+                + "".join(f"\n    note: {note}" for note in item.get("notes") or [])
                 for item in outcomes
             )
             steps.append(ToolStep(
@@ -552,10 +555,10 @@ class CleanerTool(BaseTool):
 
         ok = bool(steps) and all(step.ok for step in steps)
         if ok:
-            summary = f"Redacted and sent {stored} instance(s) to {destination.name}"
+            summary = f"Redacted and sent {stored} instance(s) to {destination.name}." + retrieve_summary(outcomes)
         elif stored:
             problems = [step.message for step in steps if not step.ok]
-            summary = f"Redacted and sent {stored} instance(s) to {destination.name}, but not everything: " + " | ".join(problems)
+            summary = f"Redacted and sent {stored} instance(s) to {destination.name}, but not everything: " + " | ".join(problems) + retrieve_summary(outcomes)
         else:
             summary = next((s.message for s in steps if not s.ok), "Cleaner run failed")
         return ToolResult(

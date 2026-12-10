@@ -16,6 +16,7 @@ from pynetdicom.sop_class import (
     StudyRootQueryRetrieveInformationModelFind,
     StudyRootQueryRetrieveInformationModelGet,
     StudyRootQueryRetrieveInformationModelMove,
+    Verification,
 )
 
 from app import retrieve
@@ -263,3 +264,135 @@ def test_remote_defaults_to_auto_and_rejects_an_unknown_method(client, store) ->
         data={"name": "B", "ae_title": "B", "host": "10.0.0.6", "port": "104", "retrieve_method": "c-fetch"},
     )
     assert bad.status_code == 400
+
+
+# -- what the user sees: the summary line and the log -----------------------------------
+
+
+def test_summary_names_the_method_and_why_auto_fell_back(storage_scp) -> None:
+    from app.tools.anonymize import retrieve_summary
+
+    with pacs(get=False, move_to=storage_scp) as (port, _calls):
+        *_rest, outcomes = _retrieve_selections(LOCAL, _remote(port), [ENTITY], "DICOMM")
+    text = retrieve_summary(outcomes)
+    assert text.startswith(" Retrieved with C-MOVE.")
+    assert "C-GET did not work" in text and "fell back to C-MOVE" in text
+
+    with pacs(get=True) as (port, _calls):
+        *_rest, outcomes = _retrieve_selections(LOCAL, _remote(port, C_GET), [ENTITY], "DICOMM", move_ready=False)
+    assert retrieve_summary(outcomes) == " Retrieved with C-GET."
+    assert retrieve_summary([{"count": 0, "method": "C-GET"}]) == ""
+
+
+def test_the_log_says_which_method_was_used_and_why(storage_scp, caplog) -> None:
+    import logging
+
+    with caplog.at_level(logging.INFO, logger="dicommunication"):
+        with pacs(get=False, move_to=storage_scp) as (port, _calls):
+            _retrieve_selections(LOCAL, _remote(port), [ENTITY], "DICOMM")
+        with pacs(get=True) as (port, _calls):
+            _retrieve_selections(LOCAL, _remote(port, C_GET), [ENTITY], "DICOMM", move_ready=False)
+    lines = [record.getMessage() for record in caplog.records]
+    assert any("setting Auto, will try C-GET then C-MOVE" in line for line in lines)
+    assert any("C-GET did not work" in line and "falling back to C-MOVE" in line for line in lines)
+    assert any("2 object(s) received with C-MOVE" in line for line in lines)
+    assert any("setting C-GET, will try C-GET" in line for line in lines)
+    assert any("2 object(s) received with C-GET" in line for line in lines)
+
+
+# -- Test connection --------------------------------------------------------------------
+
+
+def _find_pacs(*, get: bool, move_unknown: bool = False):
+    """A PACS with FIND/MOVE (and GET), whose C-MOVE answers 0xA801 when ``move_unknown``."""
+
+    @contextmanager
+    def run():
+        def handle_move(event):
+            if move_unknown:
+                yield None
+            else:
+                yield "127.0.0.1", 9, {"contexts": [build_context(str(CTImageStorage))]}
+                yield 0
+        ae = AE(ae_title="QR_SCP")
+        ae.add_supported_context(Verification)
+        ae.add_supported_context(StudyRootQueryRetrieveInformationModelFind)
+        ae.add_supported_context(StudyRootQueryRetrieveInformationModelMove)
+        handlers = [(evt.EVT_C_MOVE, handle_move), (evt.EVT_C_FIND, lambda event: iter([(0x0000, None)]))]
+        if get:
+            ae.add_supported_context(StudyRootQueryRetrieveInformationModelGet)
+            ae.add_supported_context(CTImageStorage, scu_role=True, scp_role=True)
+            handlers.append((evt.EVT_C_GET, lambda event: iter([0])))
+        port = _free_port()
+        server = ae.start_server(("127.0.0.1", port), block=False, evt_handlers=handlers)
+        time.sleep(0.05)
+        try:
+            yield port
+        finally:
+            server.shutdown()
+
+    return run()
+
+
+def _statuses(outcome) -> dict[str, str]:
+    return {check.name: check.status for check in outcome.checks}
+
+
+def test_node_test_reports_what_the_node_supports() -> None:
+    from app.node_test import test_remote
+
+    with _find_pacs(get=True) as port:
+        outcome = test_remote(LOCAL, _remote(port), dest_ae="DICOMM", storage_ready=False)
+    status = _statuses(outcome)
+    assert outcome.ok
+    assert status["Association"] == "ok" and status["C-ECHO"] == "ok" and status["C-FIND"] == "ok"
+    assert status["C-GET"] == "ok"
+    assert "Auto will use C-GET" in outcome.conclusion
+
+    with _find_pacs(get=False) as port:
+        outcome = test_remote(LOCAL, _remote(port), dest_ae="DICOMM", storage_ready=True)
+    assert _statuses(outcome)["C-GET"] == "warn"
+    assert "fall back to C-MOVE" in outcome.conclusion
+
+    with _find_pacs(get=False) as port:
+        outcome = test_remote(LOCAL, _remote(port, C_GET), dest_ae="DICOMM", storage_ready=True)
+    assert "does not support C-GET" in outcome.conclusion
+
+
+def test_node_test_flags_an_unregistered_move_destination() -> None:
+    from app.node_test import test_remote
+
+    with _find_pacs(get=False, move_unknown=True) as port:
+        outcome = test_remote(LOCAL, _remote(port), dest_ae="DICOMM", storage_ready=True)
+    destination = next(check for check in outcome.checks if check.name == "C-MOVE destination")
+    assert destination.status in ("warn", "info")
+
+
+def test_node_test_reports_an_unreachable_node() -> None:
+    from app.node_test import test_remote
+
+    outcome = test_remote(LOCAL.model_copy(update={"timeout_seconds": 2}), _remote(_free_port()), dest_ae="DICOMM", storage_ready=True)
+    assert not outcome.ok
+    assert _statuses(outcome) == {"Association": "fail"}
+    assert "could not be reached" in outcome.conclusion
+
+
+def test_test_button_works_from_the_form_and_for_a_saved_node(client, store) -> None:
+    page = client.get("/config/remotes").text
+    assert "Test connection" in page and "/config/remotes/test" in page
+
+    empty = client.post("/config/remotes/test", data={})
+    assert "Fill in at least" in empty.text
+
+    with _find_pacs(get=True) as port:
+        shown = client.post(
+            "/config/remotes/test",
+            data={"name": "x", "ae_title": "QR_SCP", "host": "127.0.0.1", "port": str(port)},
+        )
+        assert "Reachable" in shown.text and "Auto will use C-GET" in shown.text
+        store.add_remote(RemoteNode(name="saved", ae_title="QR_SCP", host="127.0.0.1", port=port))
+        saved = store.load().remotes[-1]
+        again = client.post("/config/remotes/test", data={"remote_id": saved.id})
+        assert "Reachable" in again.text and "saved" in again.text
+        assert "node-test-result-list" in client.get("/config/remotes").text
+    assert len(store.load().remotes) == 1  # testing a form stored nothing
