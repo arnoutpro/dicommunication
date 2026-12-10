@@ -4,6 +4,7 @@
 
 ### Changes
 
+- **The Dicom Cleaner's label is drawn smoothly.** The optional text stamped in white on the black box used to be drawn with a small hand-made font: capitals only, blocky and jagged. It is now drawn anti-aliased in normal upper and lower case, with accents, sized to fit the box. A box too small for a legible label still gets no label. If the font cannot be used, the old stroke font is the fallback.
 - **The README has a *Known gaps* section** that lists plainly what is not built or not proven yet: no DICOM TLS, unsigned installers, C-GET untested against a PACS that offers it, compressed transfer syntaxes not accepted by the local Storage SCP or on a C-GET association, the 127-context limit on C-GET, unsupported services (Patient Root MOVE and GET, Storage Commitment, MPPS, DICOMweb), HL7 send-only, and no monitoring, alerts or test report.
 
 ## 0.17.2
