@@ -1,11 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.17.2
 
 ### Changes
 
 - **Help is now the PDF manual.** The built-in HTML Help page is gone: the *Help* button in the top bar opens the PDF manual in a new tab (`/manual.pdf`, for any signed-in user), and old `/help` links redirect to it. The manual ships inside the app (`app/static/manual/`); a build without it redirects to the hosted copy, which needs internet access from the browser (the link sends no referrer). The manual (47 pages) describes 0.17.1, including C-GET, the retrieve method and Test connection. Its screenshots of the remote nodes form and the Anonymizer result are still those of 0.16.
-- **Help, About and tool text now describe C-GET.** The Help page has a section *Retrieve with C-GET or C-MOVE* (settings, the difference, the Auto fallback, Test connection, its limits and where the method shows), its tool tables and troubleshooting list C-GET, and the Router, Dicom Send, Tag Editor, Analytics and About text no longer say every retrieve is a C-MOVE or that Accept C-STORE is always needed. The README has the same section.
+- **About and tool text now describe C-GET.** The manual has the section on retrieving with C-GET or C-MOVE (settings, the difference, the Auto fallback, Test connection), its troubleshooting list covers C-GET, and the Router, Dicom Send, Tag Editor, Analytics and About text no longer say every retrieve is a C-MOVE or that Accept C-STORE is always needed. The README has the same section.
 
 ## 0.17.1
 
