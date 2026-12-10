@@ -97,6 +97,16 @@ The screenshots follow your GitHub theme (light or dark). They come from a demo 
   <img alt="Worklist: query a DMWL or serve a local worklist" src="docs/screenshots/0.14/light/worklist.png">
 </picture>
 
+## What's new in 0.17
+
+The full list is in [CHANGELOG.md](CHANGELOG.md).
+
+**C-GET (0.17.0)**
+
+- **Images can now be retrieved with C-GET**, where the PACS sends them back on the same connection: nothing to register on the PACS and no connection back to this computer, so it also works through NAT and firewalls.
+- **Per remote node**, under Configuration, *Retrieve images with*: **Auto** (default) tries C-GET and falls back to C-MOVE, **C-GET only**, or **C-MOVE only**. The form explains the difference.
+- **Accept C-STORE is only needed for C-MOVE** now. The Anonymizer, Cleaner, Dicom Send, Tag Editor, Dicom Router, the quick viewer and Retrieve report text all use the new setting, and the result says which method delivered. Tested against a pynetdicom PACS, not yet against a commercial one.
+
 ## What's new in 0.16
 
 The full list is in [CHANGELOG.md](CHANGELOG.md).
@@ -188,6 +198,7 @@ Earlier highlights, each with its details in the changelog:
 ## Contents
 
 - [Screenshots](#screenshots)
+- [What's new in 0.17](#whats-new-in-017)
 - [What's new in 0.16](#whats-new-in-016)
 - [What's new in 0.15](#whats-new-in-015)
 - [What's new in 0.14](#whats-new-in-014)
@@ -323,7 +334,7 @@ DICOMM_HTTP_BIND=0.0.0.0 DICOMM_ALLOWED_HOSTS=dicomm.example.org docker compose 
 Startup names the address the UI was published on, so `docker compose logs` answers "why can I not reach this from my laptop":
 
 ```
-Dicommunication 0.16.0 started (data dir /app/data, log level INFO)
+Dicommunication 0.17.0 started (data dir /app/data, log level INFO)
 Web UI published on 127.0.0.1:8080 — reachable from the Docker host only. This is the
 default. To reach it from another machine, restart with DICOMM_HTTP_BIND=0.0.0.0
 (that turns on sign-in and HTTPS).
