@@ -131,8 +131,7 @@
             <a href="{{ href('/config/remotes?edit=' ~ remote.id) }}">Edit</a>
             <button type="button" class="link-button"
                     hx-post="{{ href('/config/remotes/test') }}" hx-vals='{"remote_id": "{{ remote.id }}"}'
-                    hx-target="#node-test-result" hx-swap="innerHTML" hx-disabled-elt="this"
-                    onclick="document.getElementById('node-test-result').scrollIntoView({block: 'center'})">Test</button>
+                    hx-target="#node-test-result-list" hx-swap="innerHTML" hx-disabled-elt="this">Test</button>
             <form autocomplete="off" method="post" action="{{ href('/config/remotes/' ~ remote.id ~ '/delete') }}" class="inline" data-confirm="Delete remote node {{ remote.name }}?">
               <button type="submit" class="link-button danger">Delete</button>
             </form>
@@ -142,6 +141,7 @@
       </tbody>
     </table>
   </div>
+  <div id="node-test-result-list" class="node-test" aria-live="polite"></div>
   {% else %}
   <div class="empty">
     <strong>Add the node you want to test</strong>

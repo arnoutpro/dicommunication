@@ -394,4 +394,5 @@ def test_test_button_works_from_the_form_and_for_a_saved_node(client, store) -> 
         saved = store.load().remotes[-1]
         again = client.post("/config/remotes/test", data={"remote_id": saved.id})
         assert "Reachable" in again.text and "saved" in again.text
+        assert "node-test-result-list" in client.get("/config/remotes").text
     assert len(store.load().remotes) == 1  # testing a form stored nothing
