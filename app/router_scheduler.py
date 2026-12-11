@@ -420,6 +420,10 @@ def _iso_date(value: str) -> str:
     return ""
 
 
+SCHEDULER_ACTOR = {"user": "(scheduler)", "trigger": "schedule"}
+MANUAL_ACTOR = {"user": "(no login)", "trigger": "manual"}
+
+
 class RouterScheduler:
     def __init__(self, store: ConfigStore, storage_scp: WorklistSCP) -> None:
         self.store = store
@@ -430,6 +434,8 @@ class RouterScheduler:
         # rule_id -> interrupt signal for whichever run (scheduled or manual)
         # is currently executing that rule. Presence of a key means running.
         self._active: dict[str, threading.Event] = {}
+        # Set by create_app. Each run writes one entry here (see _audit_run).
+        self.audit: Any = None
 
     def start(self) -> None:
         if self._thread is not None:
@@ -468,7 +474,7 @@ class RouterScheduler:
             if event is None:
                 continue  # already running (a manual trigger got there first)
             try:
-                self.run_rule(rule, now=now, interrupt=event)
+                self._run_audited(rule, event, SCHEDULER_ACTOR, now=now)
             except Exception as exc:  # noqa: BLE001
                 log.warning("Route rule %r failed: %s", rule.name, exc)
             finally:
@@ -507,7 +513,7 @@ class RouterScheduler:
         self._interrupt_if_running(rule_id)
         return updated
 
-    def start_rule(self, rule_id: str) -> str:
+    def start_rule(self, rule_id: str, actor: dict[str, str] | None = None) -> str:
         """Mark active and run right now.
 
         The triggered run's own completion computes a fresh next_run_at (see
@@ -516,9 +522,9 @@ class RouterScheduler:
         "already_running" (from the run-now that follows).
         """
         updated = self.store.set_route_rule_status(rule_id, "active")
-        return self.run_now(rule_id, rule=updated)
+        return self.run_now(rule_id, rule=updated, actor=actor)
 
-    def run_now(self, rule_id: str, *, rule: RouteRule | None = None) -> str:
+    def run_now(self, rule_id: str, *, rule: RouteRule | None = None, actor: dict[str, str] | None = None) -> str:
         """Run a rule immediately in the background, regardless of its status."""
         rule = rule or self._require_rule(rule_id)
         event = self._register(rule.id)
@@ -526,16 +532,67 @@ class RouterScheduler:
             return "already_running"
         thread = threading.Thread(
             target=self._run_registered,
-            args=(rule, event),
+            args=(rule, event, actor or MANUAL_ACTOR),
             name=f"route-rule-{rule.id}",
             daemon=True,
         )
         thread.start()
         return "started"
 
-    def _run_registered(self, rule: RouteRule, event: threading.Event) -> None:
+    def _run_audited(
+        self, rule: RouteRule, event: threading.Event, actor: dict[str, str], *, now: datetime | None = None
+    ) -> RouteRun:
+        """run_rule plus one audit entry for the run, also when it blows up."""
         try:
-            self.run_rule(rule, interrupt=event)
+            run = self.run_rule(rule, now=now, interrupt=event)
+        except Exception:
+            self._audit_run(rule, None, actor)
+            raise
+        self._audit_run(rule, run, actor)
+        return run
+
+    def _audit_run(self, rule: RouteRule, run: RouteRun | None, actor: dict[str, str]) -> None:
+        """One entry per run. Rule name, node names and counts only: no patient data, UIDs or error text.
+        A failure to write it is logged and does not affect the run."""
+        if self.audit is None:
+            return
+        try:
+            config = self.store.load()
+            parts = [f"rule={rule.name[:60]}", f"trigger={actor.get('trigger', 'manual')}"]
+            if rule.is_folder_watch:
+                parts.append("kind=folder " + ("PDF" if rule.kind == "pdf_folder" else "DICOM"))
+                target = config.get_remote(rule.pdf_destination_id)
+                if target is not None:
+                    parts.append(f"to={target.name}")
+            else:
+                source = config.get_remote(rule.source_remote_id)
+                parts.append(f"node={source.name if source else '(removed)'}")
+                names = [node.name for node in (config.get_remote(rid) for rid in rule.destination_remote_ids) if node is not None]
+                if names:
+                    parts.append("to=" + ",".join(names)[:80])
+            if run is not None:
+                parts.append(f"matched={run.matched_count} new={run.new_count}")
+                outcomes: dict[str, int] = {}
+                for match in run.matches:
+                    outcomes[match.status] = outcomes.get(match.status, 0) + 1
+                if outcomes:
+                    parts.append(" ".join(f"{status}={count}" for status, count in sorted(outcomes.items())))
+                result = "interrupted" if run.status == "interrupted" else ("pass" if run.ok else "fail")
+                ok = run.ok
+            else:
+                result, ok = "fail (crashed)", False
+            parts.append(f"result={result}")
+            self.audit.record(
+                user=actor.get("user", ""), role=actor.get("role", ""), ip=actor.get("ip", ""),
+                action="Run Dicom Router", method=actor.get("method", ""), path=actor.get("path", ""),
+                status="ok" if ok else "failed", detail=" · ".join(parts),
+            )
+        except Exception:  # noqa: BLE001
+            log.exception("Could not write the audit entry for route rule %r", rule.name)
+
+    def _run_registered(self, rule: RouteRule, event: threading.Event, actor: dict[str, str] | None = None) -> None:
+        try:
+            self._run_audited(rule, event, actor or MANUAL_ACTOR)
         except Exception:  # noqa: BLE001
             log.exception("Route rule %r failed", rule.name)
         finally:
