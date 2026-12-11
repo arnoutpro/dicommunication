@@ -1,0 +1,106 @@
+"""One audit entry for each run that moves, changes or exports patient data.
+
+The request-level entry (``POST /tools/anonymize/run``) says that someone pressed
+the button. This one says what the run was: which tool, against which node,
+in which mode, how many items, whether it passed, and a short fingerprint of
+the studies so two entries about the same studies can be matched. It never
+holds a patient name, ID, accession number, study UID, series description or
+the tool's summary text: only configured names, counts and a hash.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from typing import Any
+
+from fastapi import Request
+
+from app.applog import log
+from app.models import RemoteNode, ToolResult
+
+# tool id -> the actions that count as a run (None: every call does).
+RUN_ACTIONS: dict[str, set[str] | None] = {
+    "anonymize": {"run"},
+    "dicom-cleaner": {"run"},
+    "tag-editor": {"push", "seed_test"},
+    "dicom-send": None,
+    "send-image": None,
+    "pdf-store": None,
+}
+_LABELS = {
+    "anonymize": "Dicom Anonymizer",
+    "dicom-cleaner": "Dicom Cleaner",
+    "tag-editor": "Tag Editor",
+    "dicom-send": "Send DICOM",
+    "send-image": "Send Image to PACS",
+    "pdf-store": "PDF to DICOM",
+}
+
+
+def is_run(tool_id: str, options: dict[str, Any] | None) -> bool:
+    if tool_id not in RUN_ACTIONS:
+        return False
+    actions = RUN_ACTIONS[tool_id]
+    return actions is None or str((options or {}).get("action") or "").strip() in actions
+
+
+def _study_uids(options: dict[str, Any]) -> list[str]:
+    uids = [str(uid) for uid in options.get("study_uids") or [] if uid]
+    entities = options.get("entities_json") or options.get("entities") or []
+    if isinstance(entities, list):
+        uids += [str(item.get("study_uid")) for item in entities if isinstance(item, dict) and item.get("study_uid")]
+    if options.get("study_uid"):
+        uids.append(str(options["study_uid"]))
+    return sorted(set(uids))
+
+
+def describe_run(tool_id: str, options: dict[str, Any] | None, result: ToolResult, remote: RemoteNode | None) -> tuple[str, str]:
+    """(action, detail) for the audit entry. Detail is limited to what the module docstring allows."""
+    options = options or {}
+    parts = [f"node={remote.name if remote else (result.remote_name or 'local')}"]
+    for key in ("mode", "level", "uid_mode", "archive", "layout"):
+        value = str(options.get(key) or "").strip()
+        if value:
+            parts.append(f"{key}={value[:20]}")
+    if options.get("destination_remote_id") and options.get("_remotes"):
+        destination = options["_remotes"].get(str(options["destination_remote_id"]))
+        if destination is not None and (remote is None or destination.id != remote.id):
+            parts.append(f"to={destination.name}")
+    if options.get("output_dir"):
+        parts.append(f"folder={str(options['output_dir']).strip()[:80]}")
+    uids = _study_uids(options)
+    if uids:
+        digest = hashlib.sha256("\n".join(uids).encode()).hexdigest()[:12]
+        parts.append(f"studies={len(uids)} id={digest}")
+    records = result.records or []
+    if records:
+        items = sum(int(record.get("instances", 1) or 1) for record in records)
+        failed = sum(1 for record in records if str(record.get("status", "")).lower() == "failed")
+        parts.append(f"items={items} failed={failed}")
+    failing = [step.name for step in result.steps if not step.ok]
+    parts.append("result=pass" if result.ok else "result=fail" + (f" ({','.join(failing)[:60]})" if failing else ""))
+    return f"Run {_LABELS.get(tool_id, tool_id)}", " · ".join(parts)
+
+
+def audit_run(request: Request, tool_id: str, options: dict[str, Any] | None, result: ToolResult, remote: RemoteNode | None) -> None:
+    """Record the run. A failure to write the log is logged, not raised: the run already happened."""
+    if not is_run(tool_id, options):
+        return
+    audit = getattr(request.app.state, "audit", None)
+    if audit is None:
+        return
+    try:
+        user = getattr(request.state, "user", None)
+        action, detail = describe_run(tool_id, options, result, remote)
+        audit.record(
+            user=user.username if user else "(no login)",
+            role=user.role if user else "",
+            ip=request.client.host if request.client else "",
+            action=action,
+            method=request.method,
+            path=request.url.path,
+            status="ok" if result.ok else "failed",
+            detail=detail,
+        )
+    except Exception:  # noqa: BLE001
+        log.exception("Could not write the audit entry for the %s run", tool_id)

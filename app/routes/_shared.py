@@ -17,6 +17,7 @@ from app import __version__
 from app.applog import configure as configure_logging, log
 from app.models import LoggingSettings, RemoteNode, ToolResult
 from app.paths import package_dir
+from app.run_audit import audit_run
 from app.shell import (
     PROMOTED_TAB_TOOL_IDS,
     PRODUCT_DICOMM,
@@ -186,6 +187,7 @@ def execute_tool(
     if tool.id != "hl7-send":
         result.calling_ae = local.ae_title
     app.state.store.add_result(result)
+    audit_run(request, tool_id, options, result, remote)
     target = remote.name if remote else (result.remote_name or "local")
     message = "Run %s as %s → %s: %s" % (tool_id, local.ae_title, target, result.summary)
     if result.ok:
