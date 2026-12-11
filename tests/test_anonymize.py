@@ -235,6 +235,7 @@ def test_anonymize_query_then_run_end_to_end(tmp_path) -> None:
             # Results summarize per study, not one row per instance.
             assert "instances" in run.text
             assert "sop instance uid" not in run.text.lower()
+            assert "none still holds the original patient name" in run.text
 
             written = list(out_dir.rglob("*.dcm"))
             assert written

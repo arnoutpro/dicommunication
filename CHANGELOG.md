@@ -191,6 +191,8 @@ This release has the changes that 0.17.3 was meant to have. The tags `v0.17.3` a
 
 ### Dicom Anonymizer
 
+- **The run now checks its own export.** Before the files are archived, a **Verify** step re-reads every written file and looks for the original patient name (and family name), Patient ID, Other Patient IDs, Accession Number, birth date and every original Study, Series, SOP Instance and Frame of Reference UID, wherever they sit: in sequences, private tags and free text too, not only in the tags the mode changes. A file that still holds one makes the run a **Fail** that names the tag and keyword (never the value) and how many files hold it. In Custom mode what you chose to keep is expected, so it is a note, not a failure. If the originals were flagged as having burned-in annotation, the step says the pixels were not changed and points to the Dicom Cleaner.
+
 - **Fixed: selected series could be silently missing from the export.** Someone selected four series and got two. The retrieve used one connection for every selection, so when the PACS closed it (some allow only a few moves per connection, or drop it on an error) everything after that was lost, and the result still said "Anonymized and exported". Now:
   - a selection that gets nothing because the connection closed is retried once on a new connection, and the next selections carry on on the new one;
   - the result lists every selection with how many images came back, and a selection that returned nothing is named with the reason (for example `601 · TLC Inspiratory 0,5 (C-MOVE status 0xC000)`);
