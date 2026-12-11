@@ -183,6 +183,10 @@ This release has the changes that 0.17.3 was meant to have. The tags `v0.17.3` a
 
 - **Same behaviour as the Dicom Anonymizer's Browse button.** In the service editions (no desktop) the "…" button is greyed and a line says there is no folder dialog and to type the path; before, PDF to DICOM left the button active and it just seemed to do nothing. When the dialog fails, the page now says why (cancelled or no dialog, your account may not use it, or the server's reason) in the same words on all three pages. The PDF page also puts the message in as text, not as HTML.
 
+### Audit log
+
+- **Each run is now one entry of its own.** Until now the audit log only said that someone sent a request to `/tools/anonymize/run`. A run of the Dicom Anonymizer, Dicom Cleaner, Tag Editor (push and seed), Send DICOM, Send Image to PACS or PDF to DICOM also writes an entry (action *Run …*) with the node, the mode, level, destination and output folder where there are any, the number of items and how many failed, the result (with the names of the failing steps), and a short fingerprint of the selected studies so two entries about the same studies can be matched. Queries are not runs. The entry never holds a patient name, ID, accession number, study UID, series description or the result text. If writing the entry fails, that is logged and the run is not affected. Runs of the Router and Dicom Import are not covered yet.
+
 ### Dicom Cleaner
 
 - **The run now checks its own work.** After blacking out the region, a **Verify** step re-reads the pixel data of every cleaned image and confirms the region is really black (or only holds the label's stamp) and that Burned-In Annotation is NO. An image that fails is not sent and shows as failed. When the cleaned copies go back to the same PACS under new UIDs, an **Originals** note says the originals with the burned-in text are still there.
