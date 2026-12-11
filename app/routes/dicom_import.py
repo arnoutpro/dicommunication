@@ -26,6 +26,7 @@ from app.dicom_import import (
 from app.fs_dialog import dialogs_available
 from app.import_session import DONE, FAILED, READY, SCANNING, SENDING, ImportSession
 from app.routes._shared import _hx, page, templates
+from app.run_audit import actor_from_request
 from app.tools import get_tool
 
 router = APIRouter()
@@ -293,7 +294,9 @@ async def import_send(request: Request, sid: str) -> HTMLResponse:
     except KeyError:
         return _render(request, session, flash="Present as: the AE Title is not valid, or that virtual AE no longer exists.", **common)
     try:
-        _sessions(request).start_send(session, local, remote, edits, SendOptions(study_uids=selected, decompress=decompress))
+        _sessions(request).start_send(
+            session, local, remote, edits, SendOptions(study_uids=selected, decompress=decompress), actor=actor_from_request(request)
+        )
     except ImportProblem as exc:
         return _render(request, session, flash=str(exc), **common)
     return _render(request, session, remote_id=remote_id, identity_id=identity_id)

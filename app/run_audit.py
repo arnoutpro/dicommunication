@@ -54,6 +54,24 @@ def _study_uids(options: dict[str, Any]) -> list[str]:
     return sorted(set(uids))
 
 
+def studies_fingerprint(uids: list[str] | set[str]) -> str:
+    """A short hash of a set of study UIDs, the same whatever the order, so entries about the same studies can be matched."""
+    return hashlib.sha256("\n".join(sorted(set(uids))).encode()).hexdigest()[:12]
+
+
+def actor_from_request(request: Request, trigger: str = "manual") -> dict[str, str]:
+    """Who pressed the button, for the audit entry of a run that finishes after the request has."""
+    user = getattr(request.state, "user", None)
+    return {
+        "user": user.username if user else "(no login)",
+        "role": user.role if user else "",
+        "ip": request.client.host if request.client else "",
+        "method": request.method,
+        "path": request.url.path,
+        "trigger": trigger,
+    }
+
+
 def describe_run(tool_id: str, options: dict[str, Any] | None, result: ToolResult, remote: RemoteNode | None) -> tuple[str, str]:
     """(action, detail) for the audit entry. Detail is limited to what the module docstring allows."""
     options = options or {}
@@ -70,8 +88,7 @@ def describe_run(tool_id: str, options: dict[str, Any] | None, result: ToolResul
         parts.append(f"folder={str(options['output_dir']).strip()[:80]}")
     uids = _study_uids(options)
     if uids:
-        digest = hashlib.sha256("\n".join(uids).encode()).hexdigest()[:12]
-        parts.append(f"studies={len(uids)} id={digest}")
+        parts.append(f"studies={len(uids)} id={studies_fingerprint(uids)}")
     records = result.records or []
     if records:
         items = sum(int(record.get("instances", 1) or 1) for record in records)
