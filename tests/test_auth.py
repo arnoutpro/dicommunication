@@ -270,8 +270,9 @@ def test_a_scrypt_hash_is_recognised_waited_for_and_upgraded_at_sign_in(tmp_path
     start = time.perf_counter()
     auth.pad_to_current_cost("wrong", old)
     assert time.perf_counter() - start >= 0.19
+    current = auth.hash_password("correct horse battery staple")  # made before the timer: hashing is the slow part on a busy runner
     start = time.perf_counter()
-    auth.pad_to_current_cost("wrong", auth.hash_password("correct horse battery staple"))
+    auth.pad_to_current_cost("wrong", current)
     assert time.perf_counter() - start < 0.1
     store = auth.UserStore(tmp_path)
     user = store.add("alice", "correct horse battery staple", "admin")
