@@ -272,12 +272,25 @@ def delete_route_rule(request: Request, rule_id: str):
     return RedirectResponse("/router?saved=deleted", status_code=303)
 
 
+def _actor(request: Request) -> dict[str, str]:
+    """Who pressed Start or Run now, for the audit entry of the run it starts."""
+    user = getattr(request.state, "user", None)
+    return {
+        "user": user.username if user else "(no login)",
+        "role": user.role if user else "",
+        "ip": request.client.host if request.client else "",
+        "method": request.method,
+        "path": request.url.path,
+        "trigger": "manual",
+    }
+
+
 @router.post("/router/{rule_id}/start")
 def start_route_rule(request: Request, rule_id: str):
     """Mark active and run right now — resumes wherever a paused schedule left off."""
     scheduler = request.app.state.router_scheduler
     try:
-        outcome = scheduler.start_rule(rule_id)
+        outcome = scheduler.start_rule(rule_id, actor=_actor(request))
     except KeyError:
         raise HTTPException(status_code=404, detail="Route rule not found") from None
     log.info("Started route rule %s (%s)", rule_id, outcome)
@@ -314,7 +327,7 @@ def run_route_rule_now(request: Request, rule_id: str):
     """Run once in the background without touching the rule's status/schedule."""
     scheduler = request.app.state.router_scheduler
     try:
-        outcome = scheduler.run_now(rule_id)
+        outcome = scheduler.run_now(rule_id, actor=_actor(request))
     except KeyError:
         raise HTTPException(status_code=404, detail="Route rule not found") from None
     log.info("Ran route rule %s on demand (%s)", rule_id, outcome)

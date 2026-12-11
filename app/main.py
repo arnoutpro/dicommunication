@@ -143,6 +143,7 @@ def create_app(store: ConfigStore | None = None) -> FastAPI:
     audit_log = AuditLog(store.data_dir)
     app.state.auth = auth_state
     app.state.audit = audit_log
+    router_scheduler.audit = audit_log
     app.state.security_settings = security_settings
     app.state.retention = retention
     app.add_middleware(AuthMiddleware, state=auth_state, audit=audit_log)
