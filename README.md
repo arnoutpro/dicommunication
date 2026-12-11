@@ -15,7 +15,7 @@ It is **one application with seven products**, picked with the tool switcher at 
 
 | Product | What it is for |
 | --- | --- |
-| **Dicommunication** | The network, DIMSE and HL7 workstation tools: Dashboard, Testbench, C-ECHO board, Worklist, Network PING, C-ECHO, C-STORE, PDF to DICOM, C-FIND, MWL C-FIND, Send Image to PACS, Tag Editor, DICOM Tag Compare, HL7 send, HL7 Analyzer and FHIR Analyzer |
+| **Dicommunication** | The network, DIMSE, DICOMweb and HL7 workstation tools: Dashboard, Testbench, C-ECHO board, Worklist, Network PING, C-ECHO, C-STORE, PDF to DICOM, C-FIND, MWL C-FIND, Send Image to PACS, Tag Editor, DICOM Tag Compare, DICOMweb checks (QIDO-RS, WADO-RS, optional STOW-RS), HL7 send, HL7 Analyzer and FHIR Analyzer |
 | **Dicomtag Analytics** | Study Root C-FIND at Study, Series or Image level with any DICOM tag (including Vue ELSCINT1 keys), saved queries, and listing and retrieving DICOM Structured Reports |
 | **Dicom Anonymizer** | Query a PACS, pick studies and series, retrieve them, anonymize them (four modes) and export them to a folder or a ZIP |
 | **Dicom Router** | Scheduled C-FIND rules with optional retrieve-and-forward, rules that watch a folder and send new PDFs or DICOM files (loose files, study folders, `.zip` and `.7z`) to a PACS, and a status dashboard with a chart per rule |

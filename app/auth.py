@@ -509,7 +509,7 @@ POLICY: tuple[Rule, ...] = (
     _rule(r"^/(testbench|echo-board|worklist)(/.*)?$", OPERATOR, "Use a test tool", "GET POST"),
     _rule(r"^/tools/(dicom-import)(/.*)?$", OPERATOR, "Dicom Import", "GET POST"),
     _rule(r"^/tools/c-find-advanced/run$", OPERATOR, "Run an Analytics query", POST),
-    _rule(r"^/tools/(anonymize|dicom-cleaner|dicom-send|send-image|pdf-store|tag-editor|hl7-send)(/.*)?$", OPERATOR, "Use a PACS tool", "GET POST"),
+    _rule(r"^/tools/(anonymize|dicom-cleaner|dicom-send|send-image|pdf-store|tag-editor|hl7-send|dicomweb)(/.*)?$", OPERATOR, "Use a PACS tool", "GET POST"),
     _rule(r"^/tools(/.*)?$", OPERATOR, "Use a tool", "GET POST"),
     _rule(r"^/api/(tools|echo-board|worklist|hl7)(/.*)?$", OPERATOR, "Use a tool (API)", "GET POST PUT DELETE"),
 )

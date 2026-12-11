@@ -18,6 +18,7 @@ BUILTIN_TOOL_MODULES = (
     "dicom_compare",
     "dicom_import",
     "dicom_send",
+    "dicomweb",
     "dicom_preview",
     "echo",
     "find",
@@ -66,11 +67,12 @@ def list_tools(*, exclude: frozenset[str] | set[str] | None = None) -> list[Base
 CATEGORY_LABELS = {
     "connectivity": "Connectivity",
     "dimse": "DIMSE",
+    "dicomweb": "DICOMweb",
     "hl7": "HL7",
     "fhir": "FHIR",
     "general": "General",
 }
-CATEGORY_ORDER = ("connectivity", "dimse", "hl7", "fhir", "general")
+CATEGORY_ORDER = ("connectivity", "dimse", "dicomweb", "hl7", "fhir", "general")
 TOOL_ORDER = (
     "ping",
     "c-echo",
@@ -82,6 +84,7 @@ TOOL_ORDER = (
     "send-image",
     "dicom-import",
     "dicom-send",
+    "dicomweb",
     "hl7-send",
     "hl7-analyzer",
     "fhir-analyzer",

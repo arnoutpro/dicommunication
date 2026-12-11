@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "partials/fields.html" import field, check %}
+{% block title %}{{ tool.name }} · {{ product_name }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="page-head-hero">
+    {% include "partials/page_icon.html" %}
+    <div>
+    <h1>{{ tool.name }}</h1>
+    <p class="lede">{{ tool.description }}</p>
+    </div>
+  </div>
+</header>
+
+<section class="panel">
+  <header class="panel-head">
+    <h2>Check a DICOMweb endpoint</h2>
+  </header>
+  <form autocomplete="off" class="fields" method="post" action="{{ href('/tools/dicomweb/run') }}"
+    hx-post="{{ href('/tools/dicomweb/run') }}" hx-target="#result" hx-indicator="#busy">
+    {% call field("Base URL", "dw-url", "The root the DICOMweb services hang under, for example https://pacs.example.org/dicom-web. The checks add /studies, /studies/{uid}/series and so on. No user name or password in the URL.", required=True) %}
+    <input id="dw-url" class="w-lg" name="base_url" placeholder="https://pacs.example.org/dicom-web" value="{{ base_url or '' }}" required>
+    {% endcall %}
+    {% call field("Authorization", "dw-auth", "The whole value of the Authorization header, for example: Bearer eyJ… or Basic dXNlcjpwYXNz. Used for this run only: it is not saved, not shown and not put in the result. Leave empty for a server without sign-in.") %}
+    <input id="dw-auth" class="w-lg" type="password" name="authorization" autocomplete="off" placeholder="Bearer …">
+    {% endcall %}
+    {{ check("Verify certificate", "dw-verify", "verify_tls", True, "Untick to test a server with a self-signed or private certificate. The Certificate step then only reports its expiry.") }}
+    {{ check("Store a test instance", "dw-store", "store_test", False, "Also runs STOW-RS: one throwaway Secondary Capture (patient ARNPRO^TESTBENCH) is written to the server and looked up again. DICOMweb has no standard delete, so it stays there.") }}
+    <div class="form-actions">
+      <button class="button primary" type="submit">Run checks</button>
+      <span id="busy" class="htmx-indicator spinner">Running…</span>
+    </div>
+  </form>
+  <p class="hint">Read-only unless you tick the test instance. Redirects are not followed, so the Authorization value only ever goes to the host you typed.</p>
+</section>
+
+<div id="result">
+  {% if result %}
+    {% include "partials/result.html" %}
+  {% endif %}
+</div>
+{% endblock %}
