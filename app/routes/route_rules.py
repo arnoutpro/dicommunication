@@ -12,6 +12,7 @@ from app.applog import log
 from app.models import RouteRule, SavedQuery
 from app.pdf_watch import WatchError, resolve_folder
 from app.router_scheduler import query_summary
+from app.run_audit import actor_from_request
 from app.routes._shared import page, templates
 
 router = APIRouter()
@@ -274,15 +275,7 @@ def delete_route_rule(request: Request, rule_id: str):
 
 def _actor(request: Request) -> dict[str, str]:
     """Who pressed Start or Run now, for the audit entry of the run it starts."""
-    user = getattr(request.state, "user", None)
-    return {
-        "user": user.username if user else "(no login)",
-        "role": user.role if user else "",
-        "ip": request.client.host if request.client else "",
-        "method": request.method,
-        "path": request.url.path,
-        "trigger": "manual",
-    }
+    return actor_from_request(request)
 
 
 @router.post("/router/{rule_id}/start")

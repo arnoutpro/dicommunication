@@ -16,6 +16,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from app.applog import log
 from app.dicom_import import (
@@ -30,6 +31,7 @@ from app.dicom_import import (
     send_import,
 )
 from app.models import LocalAE, RemoteNode
+from app.run_audit import studies_fingerprint
 
 IDLE_SECONDS = 30 * 60  # what was scanned (patient details) is dropped after half an hour idle
 MAX_SESSIONS = 4
@@ -71,6 +73,7 @@ class ImportSessions:
         self._lock = threading.Lock()
         self.idle_seconds = idle_seconds
         self.max_sessions = max_sessions
+        self.audit: Any = None  # set by create_app; each finished send writes one entry (see _audit_send)
 
     def _expire(self) -> None:
         now = time.monotonic()
@@ -140,6 +143,7 @@ class ImportSessions:
         remote: RemoteNode,
         edits: ImportEdits,
         options: SendOptions,
+        actor: dict[str, str] | None = None,
     ) -> None:
         if session.scan is None or session.state not in (READY, DONE):
             raise ImportProblem("There is nothing ready to send.")
@@ -150,10 +154,13 @@ class ImportSessions:
         session.cancel.clear()
         log.info("DICOM import: sending to %s", session.send_target)  # no patient data in the log
         threading.Thread(
-            target=self._send, args=(session, local, remote, edits, options), daemon=True, name=f"import-send-{session.id}"
+            target=self._send, args=(session, local, remote, edits, options, actor or {}), daemon=True, name=f"import-send-{session.id}"
         ).start()
 
-    def _send(self, session: ImportSession, local: LocalAE, remote: RemoteNode, edits: ImportEdits, options: SendOptions) -> None:
+    def _send(
+        self, session: ImportSession, local: LocalAE, remote: RemoteNode, edits: ImportEdits, options: SendOptions,
+        actor: dict[str, str] | None = None,
+    ) -> None:
         assert session.scan is not None and session.send_progress is not None
         try:
             send_import(session.scan, edits, local, remote, options, session.send_progress, session.cancel)
@@ -167,6 +174,40 @@ class ImportSessions:
             session.touch()
             progress = session.send_progress
             log.info("DICOM import finished: %s stored, %s failed, %s not sent", progress.stored, progress.failed, progress.not_attempted)
+            self._audit_send(session, remote, edits, options, actor or {})
+
+    def _audit_send(
+        self, session: ImportSession, remote: RemoteNode, edits: ImportEdits, options: SendOptions, actor: dict[str, str]
+    ) -> None:
+        """One entry per send, when it ends (done, failed or stopped). Node name, counts and a hash of the studies:
+        no patient data, study UIDs, file names or folder path. A failure to write it is logged, not raised."""
+        if self.audit is None or session.send_progress is None:
+            return
+        try:
+            progress = session.send_progress
+            parts = [f"node={remote.name}"]
+            if options.study_uids is not None:
+                parts.append(f"studies={len(options.study_uids)} id={studies_fingerprint(options.study_uids)}")
+            parts.append(f"files={progress.total} stored={progress.stored} failed={progress.failed} not_sent={progress.not_attempted}")
+            changes = [f"{edits.changed_count()} field(s) changed"] if edits.changed_count() else []
+            if edits.new_uids:
+                changes.append("new UIDs")
+            if changes:
+                parts.append("edits=" + ", ".join(changes))
+            if progress.cancelled:
+                result = "stopped"
+            elif progress.message or progress.failed or progress.not_attempted:
+                result = "fail"
+            else:
+                result = "pass"
+            parts.append(f"result={result}")
+            self.audit.record(
+                user=actor.get("user", "(no login)"), role=actor.get("role", ""), ip=actor.get("ip", ""),
+                action="Run Dicom Import", method=actor.get("method", ""), path=actor.get("path", ""),
+                status="ok" if result == "pass" else "failed", detail=" · ".join(parts),
+            )
+        except Exception:  # noqa: BLE001
+            log.exception("Could not write the audit entry for the DICOM import")
 
     def cancel(self, session: ImportSession) -> None:
         if session.busy:
