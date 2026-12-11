@@ -4,6 +4,12 @@
 
 This release adds verification to the Cleaner and the Anonymizer, one audit entry for each run, and DICOMweb: a checks tool, and a DICOMweb URL on saved nodes for WADO-RS retrieve, QIDO-RS queries and STOW-RS stores.
 
+### macOS and Windows builds
+
+- **The macOS service started and stopped again forever** when the program was built on a machine that had the optional `pylibjpeg-libjpeg` decoder installed: pylibjpeg loads its decoder plug-ins by entry point, so the build left the plug-in modules out while keeping their metadata, and the program stopped at start with `No module named 'libjpeg'` (port 8080 never opened). Both builds (macOS and Windows) now bundle the `openjpeg` plug-in, and `libjpeg` when the build machine has it.
+- **A macOS upgrade now clears the old program files first.** The package copied the new files over the old ones and removed nothing, so a plug-in left over from an older build could still break the new one. The installer removes `/usr/local/lib/dicommunication/_internal` before copying; settings and data are not touched.
+- A timing test for older password hashes no longer times the hash it builds, which made the macOS DMG workflow fail on a slow runner.
+
 ### DICOMweb on saved nodes
 
 - **A remote node can have a DICOMweb URL** (Configuration, Remote nodes, *DICOMweb (optional)*), an optional Authorization value and a certificate setting. The URL has no user name, password or query string. The Authorization value is kept in the data folder like the rest of the settings, is never shown again (leave the field empty to keep it, or tick *Remove*), is sent only to that node's URL and is never put in an exported settings file; importing settings keeps the value a node already has. **Test connection** now also runs the DICOMweb checks for such a node, and **DICOMweb checks** has a *Saved node* picker.
