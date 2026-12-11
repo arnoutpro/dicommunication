@@ -171,7 +171,17 @@ def add_or_update_remote(
     kind: str = Form("other"),
     provides_mwl: str | None = Form(None),
     retrieve_method: str = Form("auto"),
+    dicomweb_url: str = Form(""),
+    dicomweb_authorization: str = Form(""),
+    clear_dicomweb_authorization: str | None = Form(None),
+    dicomweb_verify_tls: str | None = Form(None),
+    query_method: str = Form("c-find"),
+    store_method: str = Form("c-store"),
 ):
+    stored_authorization = ""
+    if remote_id and not clear_dicomweb_authorization:
+        previous = request.app.state.store.load().get_remote(remote_id)
+        stored_authorization = previous.dicomweb_authorization if previous else ""
     try:
         remote = RemoteNode(
             name=name,
@@ -183,6 +193,12 @@ def add_or_update_remote(
             kind=kind,  # type: ignore[arg-type]
             provides_mwl=_as_bool(provides_mwl),
             retrieve_method=retrieve_method,  # type: ignore[arg-type]
+            dicomweb_url=dicomweb_url,
+            # Never shown again, so an empty field keeps what is stored.
+            dicomweb_authorization=dicomweb_authorization.strip() or stored_authorization,
+            dicomweb_verify_tls=_as_bool(dicomweb_verify_tls),
+            query_method=query_method,  # type: ignore[arg-type]
+            store_method=store_method,  # type: ignore[arg-type]
         )
     except ValidationError as exc:
         config = request.app.state.store.load()
@@ -217,6 +233,9 @@ def test_remote_node(
     hostname: str = Form(""),
     port: str = Form(""),
     retrieve_method: str = Form("auto"),
+    dicomweb_url: str = Form(""),
+    dicomweb_authorization: str = Form(""),
+    dicomweb_verify_tls: str | None = Form(None),
 ):
     """Test a node from the form (before saving) or a saved node (its id only). Nothing is stored."""
     config = request.app.state.store.load()
@@ -231,6 +250,12 @@ def test_remote_node(
                 hostname=hostname,
                 port=int(port) if port.strip().isdigit() else 0,
                 retrieve_method=retrieve_method,  # type: ignore[arg-type]
+                dicomweb_url=dicomweb_url,
+                # The form never has the stored value: a saved node being edited is tested with it.
+                dicomweb_authorization=dicomweb_authorization.strip() or (
+                    (config.get_remote(remote_id).dicomweb_authorization if remote_id and config.get_remote(remote_id) else "")
+                ),
+                dicomweb_verify_tls=_as_bool(dicomweb_verify_tls) if dicomweb_url.strip() else True,
             )
         except (ValidationError, ValueError) as exc:
             problem = _first_error(exc) if isinstance(exc, ValidationError) else str(exc)

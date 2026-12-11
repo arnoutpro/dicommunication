@@ -48,6 +48,7 @@ except ImportError:  # pragma: no cover
     py7zr = None
 
 from app.dicom_client import make_ae
+from app.stow import stow_datasets, use_stow
 from app.models import LocalAE, RemoteNode
 
 DICOMDIR_SOP_CLASS = "1.2.840.10008.1.3.10"
@@ -1215,6 +1216,13 @@ def _store_one(assoc, ds: Dataset, decompress: bool) -> tuple[int | None, str, b
     return None, "Could not send.", decompressed
 
 
+def _stow_one(local: LocalAE, remote: RemoteNode, ds: Dataset) -> tuple[int | None, str, bool]:
+    """The STOW-RS twin of _store_one: 0 when stored, otherwise None and the reason. Nothing is decompressed: a
+    DICOMweb server says whether it takes the Transfer Syntax."""
+    stored, error = stow_datasets(local, remote, [ds])
+    return (0x0000, "", False) if stored else (None, error or "STOW-RS stored nothing.", False)
+
+
 def send_import(
     scan: ScanResult,
     edits: ImportEdits,
@@ -1234,14 +1242,15 @@ def send_import(
             progress.message = "Nothing is selected to send."
             return progress
         contexts = _contexts(items)
-        if len(contexts) > MAX_SOP_CLASSES:
+        web = use_stow(remote)
+        if len(contexts) > MAX_SOP_CLASSES and not web:
             progress.message = f"The files use {len(contexts)} different SOP Classes; at most {MAX_SOP_CLASSES} can be sent at once."
             progress.not_attempted = len(items)
             _not_sent(progress, items, progress.message)
             return progress
         uids = build_uid_map(_unique_studies(items)) if edits.new_uids else None
-        assoc = _associate(local, remote, contexts)
-        if not getattr(assoc, "is_established", False) or not assoc.accepted_contexts:
+        assoc = None if web else _associate(local, remote, contexts)
+        if not web and (not getattr(assoc, "is_established", False) or not assoc.accepted_contexts):
             progress.message = "The PACS did not accept the association (wrong AE title, address or port, or it does not take these SOP Classes)."
             progress.not_attempted = len(items)
             _not_sent(progress, items, progress.message)
@@ -1262,7 +1271,7 @@ def send_import(
                 index += 1
                 continue
             apply_edits(ds, study.patient_key, study.uid, edits, uids)
-            code, reason, was_decompressed = _store_one(assoc, ds, options.decompress)
+            code, reason, was_decompressed = _stow_one(local, remote, ds) if web else _store_one(assoc, ds, options.decompress)
             if code is None and reason.startswith("No C-STORE response") and reconnects > 0:
                 # The connection dropped. Reconnect and send this file again, a limited number of times.
                 reconnects -= 1

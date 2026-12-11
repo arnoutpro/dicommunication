@@ -23,6 +23,7 @@ from app.dicom_client import (
     rejected_sop_message,
     uid_name,
 )
+from app.qido import qido_datasets, use_qido
 from app.models import LocalAE, RemoteNode, ToolResult, ToolStep
 from app.mwl_scp import STORAGE_INBOX
 from app.retrieve import METHOD_LABELS, Retriever, retrieve_gate
@@ -192,10 +193,45 @@ def _rows_from_options(options: Mapping[str, Any]) -> list[dict[str, str]]:
     return [_plain_row(item) for item in raw if isinstance(item, Mapping)]
 
 
+class _QidoSession:
+    """Stands in for an association when the node is queried over QIDO-RS, so the flow below stays the same."""
+
+    is_established = True
+    accepted_contexts = ("QIDO-RS",)
+
+    def __init__(self, local: LocalAE, remote: RemoteNode) -> None:
+        self.local, self.remote = local, remote
+
+    def release(self) -> None:
+        pass
+
+    def abort(self) -> None:
+        pass
+
+
+def _associate(local: LocalAE, remote: RemoteNode, syntaxes):
+    if use_qido(remote):
+        return None, _QidoSession(local, remote)
+    return associate(local, remote, syntaxes)
+
+
+def _context_rows(assoc) -> list[dict[str, Any]]:
+    return [] if isinstance(assoc, _QidoSession) else context_rows(assoc)
+
+
 def _collect_c_find(assoc, identifier: Dataset, columns: list[str], cap: int = MAX_RECORDS):
     records: list[dict[str, str]] = []
     truncated = False
     failed_status = None
+    if isinstance(assoc, _QidoSession):
+        found, error = qido_datasets(assoc.local, assoc.remote, identifier, cap + 1)
+        if error:
+            return [], False, error
+        for dataset in found:
+            if len(records) >= cap:
+                return records, True, None
+            records.append(display_record(record_from_dataset(dataset, columns)))
+        return records, False, None
     for status, identifier_ds in assoc.send_c_find(
         identifier, StudyRootQueryRetrieveInformationModelFind
     ):
@@ -233,8 +269,8 @@ def _release_assoc(assoc) -> None:
 
 
 def _open_assoc(local: LocalAE, remote: RemoteNode, syntax):
-    _ae, assoc = associate(local, remote, [syntax])
-    return assoc, context_rows(assoc)
+    _ae, assoc = _associate(local, remote, [syntax])
+    return assoc, _context_rows(assoc)
 
 
 def _sr_image_identifier(study_uid: str, series_uid: str) -> Dataset:
@@ -485,10 +521,10 @@ class CFindAdvancedTool(BaseTool):
                 )
             try:
                 assoc_started = time.perf_counter()
-                _ae, assoc = associate(
+                _ae, assoc = _associate(
                     local, remote, [StudyRootQueryRetrieveInformationModelFind]
                 )
-                contexts = context_rows(assoc)
+                contexts = _context_rows(assoc)
                 rejected = rejected_sop_message(
                     contexts,
                     "Study Root Query/Retrieve FIND",
@@ -719,10 +755,10 @@ class CFindAdvancedTool(BaseTool):
         with capture_pynetdicom_log() as log_stream:
             try:
                 assoc_started = time.perf_counter()
-                _ae, assoc = associate(
+                _ae, assoc = _associate(
                     local, remote, [StudyRootQueryRetrieveInformationModelFind]
                 )
-                contexts = context_rows(assoc)
+                contexts = _context_rows(assoc)
                 rejected = rejected_sop_message(
                     contexts,
                     "Study Root Query/Retrieve FIND",

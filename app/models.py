@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from urllib.parse import urlsplit
 from datetime import datetime, timezone
 from typing import Any, Iterable, Literal
 
@@ -145,8 +146,38 @@ class RemoteNode(BaseModel):
     kind: Literal["pacs", "mwl", "modality", "vna", "other"] = "other"
     provides_mwl: bool = False
     # How images are fetched from this node: "auto" tries C-GET and falls back to C-MOVE; see app/retrieve.py.
-    retrieve_method: Literal["auto", "c-get", "c-move"] = "auto"
+    retrieve_method: Literal["auto", "c-get", "c-move", "wado-rs"] = "auto"
+    # DICOMweb, optional. With a URL the node can also be queried with QIDO-RS, retrieved from with WADO-RS and stored to
+    # with STOW-RS; each is a choice per node and DIMSE stays the default. See app/dicomweb_client.py.
+    dicomweb_url: str = ""
+    dicomweb_authorization: str = ""  # the whole Authorization header value; kept in the data folder, never exported or shown
+    dicomweb_verify_tls: bool = True
+    query_method: Literal["c-find", "qido-rs"] = "c-find"
+    store_method: Literal["c-store", "stow-rs"] = "c-store"
     created_at: datetime = Field(default_factory=utc_now)
+
+    @field_validator("dicomweb_url")
+    @classmethod
+    def _dicomweb_url(cls, value: str) -> str:
+        value = (value or "").strip().rstrip("/")
+        if not value:
+            return ""
+        parts = urlsplit(value)
+        if parts.scheme not in ("http", "https") or not parts.hostname:
+            raise ValueError("DICOMweb URL must start with http:// or https://")
+        if parts.username or parts.password:
+            raise ValueError("Do not put a user name or password in the DICOMweb URL; use the Authorization field")
+        if parts.query or parts.fragment:
+            raise ValueError("DICOMweb URL has no query string (for example https://pacs.example.org/dicom-web)")
+        return value
+
+    @field_validator("dicomweb_authorization")
+    @classmethod
+    def _dicomweb_authorization(cls, value: str) -> str:
+        value = (value or "").strip()
+        if "\n" in value or "\r" in value:
+            raise ValueError("The Authorization value must be one line")
+        return value
 
     @field_validator("name")
     @classmethod
@@ -179,6 +210,15 @@ class RemoteNode(BaseModel):
                 raise ValueError("Host cannot start with '-'")
         if self.kind == "mwl":
             self.provides_mwl = True
+        wants_web = [
+            label for label, on in (
+                ("retrieve with WADO-RS", self.retrieve_method == "wado-rs"),
+                ("query with QIDO-RS", self.query_method == "qido-rs"),
+                ("store with STOW-RS", self.store_method == "stow-rs"),
+            ) if on
+        ]
+        if wants_web and not self.dicomweb_url:
+            raise ValueError(f"Fill in the DICOMweb URL to {wants_web[0]}")
         return self
 
     @property

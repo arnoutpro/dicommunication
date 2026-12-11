@@ -26,7 +26,7 @@ from pynetdicom.sop_class import (
 
 from app.dicom_client import associate, associate_get, reject_reason
 from app.models import LocalAE, RemoteNode
-from app.retrieve import C_GET, C_MOVE, METHOD_LABELS, remote_method
+from app.retrieve import C_GET, C_MOVE, METHOD_LABELS, WADO, remote_method
 
 OK, WARN, FAIL, INFO = "ok", "warn", "fail", "info"
 TEST_TIMEOUT_SECONDS = 6.0
@@ -169,8 +169,12 @@ def test_remote(
     finally:
         _release(assoc)
 
+    web_used = _dicomweb_checks(result, probe, remote)
     if not result.ok:
-        result.conclusion = "The node could not be reached, so nothing else was tested."
+        result.conclusion = (
+            "The DICOM side could not be reached, so nothing else was tested." if not web_used
+            else "The DICOM side could not be reached, so C-GET and C-MOVE were not tested. The DICOMweb checks above ran."
+        )
         result.duration_ms = int((time.perf_counter() - started) * 1000)
         return result
 
@@ -213,12 +217,49 @@ def test_remote(
     )
 
     result.conclusion = _conclusion(remote, get_ok, move_ok, storage_ready)
+    if remote.dicomweb_url:
+        result.conclusion += _web_conclusion(remote)
     result.duration_ms = int((time.perf_counter() - started) * 1000)
     return result
 
 
+def _dicomweb_checks(result: NodeTestResult, local: LocalAE, remote: RemoteNode) -> bool:
+    """The read-only DICOMweb checks, when the node has a DICOMweb URL. A failure is only a failure of the node
+    when a tool is set to use DICOMweb for it; otherwise it is a warning."""
+    if not remote.dicomweb_url:
+        return False
+    from app.tools.dicomweb import DicomWebTool
+
+    needed = "qido-rs" in (remote.query_method,) or remote.retrieve_method == "wado-rs"
+    outcome = DicomWebTool().run(local, None, {
+        "base_url": remote.dicomweb_url, "authorization": remote.dicomweb_authorization,
+        "verify_tls": remote.dicomweb_verify_tls,
+    })
+    for step in outcome.steps:
+        if step.message.startswith("Skipped"):
+            continue
+        bad = FAIL if needed and step.name != "Certificate" else WARN
+        result.add(f"DICOMweb: {step.name}", OK if step.ok else bad, step.message)
+    if not outcome.steps:
+        result.add("DICOMweb", FAIL if needed else WARN, outcome.summary)
+    return True
+
+
+def _web_conclusion(remote: RemoteNode) -> str:
+    chosen = [label for label, on in (
+        ("QIDO-RS for queries", remote.query_method == "qido-rs"),
+        ("WADO-RS for retrieves", remote.retrieve_method == "wado-rs"),
+        ("STOW-RS for stores", remote.store_method == "stow-rs"),
+    ) if on]
+    return f" Tools will use {' and '.join(chosen)} on this node (see the DICOMweb lines above)." if chosen else (
+        " DICOMweb is set up for this node but no tool is set to use it: choose QIDO-RS, WADO-RS or STOW-RS in the form."
+    )
+
+
 def _conclusion(remote: RemoteNode, get_ok: bool, move_ok: bool, storage_ready: bool) -> str:
     chosen = remote_method(remote)
+    if chosen == WADO:
+        return "Set to WADO-RS only: retrieves use DICOMweb (see the DICOMweb lines), not C-GET or C-MOVE."
     if chosen == C_GET:
         if get_ok:
             return "Set to C-GET only, and the node supports it. Retrieves will use C-GET."

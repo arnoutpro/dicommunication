@@ -306,9 +306,9 @@ What is not built yet, or not proven yet, in rough order of how much it matters 
 
 - **Compressed images are not accepted by the local Storage SCP or on a C-GET association.** Only uncompressed transfer syntaxes (Implicit and Explicit VR Little Endian, Deflated, Explicit VR Big Endian) are proposed, so a PACS that holds JPEG, JPEG-LS, JPEG 2000 or RLE images has to send them uncompressed, or the retrieve fails for those objects. The program can decompress, but does not negotiate compressed syntaxes yet.
 - **C-GET proposes 127 of the 204 storage SOP Classes** (the DICOM limit is 128 presentation contexts per association, one is the GET itself). An object of a class that is not proposed fails on a C-GET; C-MOVE and the Auto fallback still work. Choosing the contexts from the study's modalities would remove this.
-- **Not supported:** Patient Root MOVE and GET, Storage Commitment, Modality Performed Procedure Step, Unified Procedure Step, Print, and DICOMweb beyond the [checks](#dicomweb-checks-toolsdicomweb) (no DICOMweb retrieve, store or anonymize, and no DICOMweb URL on a saved node). There is no Q/R SCP: the tool queries and retrieves, it does not answer queries.
+- **Not supported:** Patient Root MOVE and GET, Storage Commitment, Modality Performed Procedure Step, Unified Procedure Step, Print, and DICOMweb beyond what a [node's DICOMweb URL](#dicomweb-on-a-saved-node) gives (QIDO-RS queries, WADO-RS retrieve and STOW-RS store in the tools listed there; no DICOMweb in C-FIND, Send Image, C-STORE or PDF to DICOM, no WADO-URI or rendered images). There is no Q/R SCP: the tool queries and retrieves, it does not answer queries.
 
-- **The checks have limits.** The Anonymizer's check does not look at pixels (burned-in text is the Cleaner's job) and does not delete a file that fails it. The Cleaner's read back proves the PACS lists the image, not that the pixels it holds are clean, and it cannot tell whether the originals were removed. The DICOMweb checks have only been run against a test server, not a real DICOMweb PACS.
+- **The checks have limits.** The Anonymizer's check does not look at pixels (burned-in text is the Cleaner's job) and does not delete a file that fails it. The Cleaner's read back proves the PACS lists the image, not that the pixels it holds are clean, and it cannot tell whether the originals were removed. The DICOMweb checks and the QIDO-RS, WADO-RS and STOW-RS methods have only been run against small test servers, not a real DICOMweb PACS.
 
 **HL7 and FHIR**
 
@@ -754,7 +754,17 @@ Checks a DICOMweb endpoint from the base URL (for example `https://pacs.example.
 3. **WADO-RS.** The metadata of one instance as DICOM JSON, and the retrieve of that instance as `multipart/related` (only its start is read; it must be a DICOM file).
 4. **STOW-RS**, only when you tick **Store a test instance**: one throwaway Secondary Capture (patient `ARNPRO^TESTBENCH`, as in the C-STORE test) is stored and found again with QIDO-RS. DICOMweb has no standard delete, so it stays on the server, and only this run is an [audit](#security) run.
 
-The result says what is wrong in plain words: authentication needed (401/403), a redirect (not followed), an answer that is not DICOM JSON, an expired certificate. The optional **Authorization** value (for example `Bearer …`) is used for that run only: it is not saved, shown or put in the result, and because redirects are not followed it only goes to the host you typed. Nothing the server returns about a patient is shown or kept. There is no DICOMweb URL on a saved node; the URL is typed on the page.
+The result says what is wrong in plain words: authentication needed (401/403), a redirect (not followed), an answer that is not DICOM JSON, an expired certificate. The optional **Authorization** value (for example `Bearer …`) is used for that run only: it is not saved, shown or put in the result, and because redirects are not followed it only goes to the host you typed. Nothing the server returns about a patient is shown or kept. If the node has a DICOMweb URL, pick it under **Saved node** and its URL, Authorization and certificate setting are used instead.
+
+### DICOMweb on a saved node
+
+On Configuration, Remote nodes, *DICOMweb (optional)* takes the node's base URL, an optional Authorization value (kept in the data folder, never shown again or exported; empty keeps it) and *Verify certificate*. Three per-node choices then switch a method from DIMSE to DICOMweb:
+
+- **Retrieve images with: WADO-RS only.** Study, series and image retrieves for Anonymizer, Cleaner, Dicom Send, Tag Editor and Router. Never part of Auto, and Accept C-STORE is not needed.
+- **Find studies with: QIDO-RS.** The study queries of Anonymizer, Cleaner (and its read back), Dicom Send, Tag Editor, Dicomtag Analytics and Router. Matching is the server's own.
+- **Store images with: STOW-RS.** Cleaner and Dicom Send, Router, Tag Editor push and Dicom Import, in batches of up to 50 instances.
+
+**Test connection** runs the DICOMweb checks as well. Plain C-FIND, Send Image, C-STORE and PDF to DICOM remain DIMSE.
 
 ### Dicom Import (`/tools/dicom-import`)
 

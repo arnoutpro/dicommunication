@@ -36,6 +36,7 @@ from pynetdicom.sop_class import (
 )
 
 from app.dicom_client import associate, capture_pynetdicom_log, context_rows, reject_reason, rejected_sop_message
+from app.qido import qido_datasets, use_qido
 from app.models import LocalAE, RemoteNode, ToolResult, ToolStep
 from app.mwl_scp import STORAGE_INBOX
 from app.retrieve import METHOD_LABELS, Retriever, retrieve_gate
@@ -93,6 +94,9 @@ def _parse_json_list(raw: Any) -> list[dict[str, Any]]:
 
 def _study_query(local: LocalAE, remote: RemoteNode, values: dict[str, str]):
     identifier = build_identifier("STUDY", values, QUERY_COLUMNS)
+    if use_qido(remote):
+        found, error = qido_datasets(local, remote, identifier, MAX_QUERY_RESULTS)
+        return [record_from_dataset(ds, QUERY_COLUMNS) for ds in found], error, []
     contexts: list[dict[str, Any]] = []
     assoc = None
     try:
@@ -141,6 +145,9 @@ def _child_query(
     cap: int,
 ) -> tuple[list[dict[str, str]], str | None]:
     identifier = build_identifier(level, values, columns)
+    if use_qido(remote):
+        found, error = qido_datasets(local, remote, identifier, cap)
+        return [record_from_dataset(ds, columns) for ds in found], error
     records: list[dict[str, str]] = []
     error = None
     for status, identifier_ds in assoc.send_c_find(
@@ -174,14 +181,15 @@ def _browse(
     rows: list[dict[str, str]] = []
     error: str | None = None
     try:
-        _ae, assoc = associate(local, remote, [StudyRootQueryRetrieveInformationModelFind])
-        contexts = context_rows(assoc)
-        rejected = rejected_sop_message(contexts, "Study Root Query/Retrieve FIND")
-        if not getattr(assoc, "is_established", False):
-            return [], rejected or reject_reason(assoc), contexts
-        if not assoc.accepted_contexts:
-            assoc.release()
-            return [], rejected or "Study Root Query/Retrieve FIND was not accepted.", contexts
+        if not use_qido(remote):
+            _ae, assoc = associate(local, remote, [StudyRootQueryRetrieveInformationModelFind])
+            contexts = context_rows(assoc)
+            rejected = rejected_sop_message(contexts, "Study Root Query/Retrieve FIND")
+            if not getattr(assoc, "is_established", False):
+                return [], rejected or reject_reason(assoc), contexts
+            if not assoc.accepted_contexts:
+                assoc.release()
+                return [], rejected or "Study Root Query/Retrieve FIND was not accepted.", contexts
         for study_uid in study_uids:
             series_rows, series_error = _child_query(
                 local, remote, assoc, "SERIES", {"StudyInstanceUID": study_uid}, SERIES_COLUMNS, MAX_BROWSE_RESULTS
@@ -209,7 +217,8 @@ def _browse(
                 rows.extend(image_rows)
             if len(rows) >= MAX_BROWSE_RESULTS:
                 break
-        assoc.release()
+        if assoc is not None:
+            assoc.release()
         return rows[:MAX_BROWSE_RESULTS], (error if not rows else None), contexts
     finally:
         if assoc is not None and getattr(assoc, "is_established", False):

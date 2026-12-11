@@ -15,11 +15,13 @@ Every tool that retrieves goes through :class:`Retriever`. Per remote node the m
 
 from __future__ import annotations
 
+import io
 import threading
 import time
 from dataclasses import dataclass, field
 from typing import Any
 
+from pydicom import dcmread
 from pydicom.dataset import Dataset
 from pynetdicom.sop_class import (
     StudyRootQueryRetrieveInformationModelGet,
@@ -28,14 +30,16 @@ from pynetdicom.sop_class import (
 
 from app.applog import log
 from app.dicom_client import associate, associate_get, context_rows, reject_reason, rejected_sop_message
+from app.dicomweb_client import multipart_parts, node_headers, open_stream
 from app.models import LocalAE, RemoteNode
 from app.mwl_scp import STORAGE_INBOX
 
 AUTO = "auto"
 C_GET = "c-get"
 C_MOVE = "c-move"
-METHODS = (AUTO, C_GET, C_MOVE)
-METHOD_LABELS = {AUTO: "Auto", C_GET: "C-GET", C_MOVE: "C-MOVE"}
+WADO = "wado-rs"  # DICOMweb, only when the node says so (RemoteNode.retrieve_method); never part of Auto
+METHODS = (AUTO, C_GET, C_MOVE, WADO)
+METHOD_LABELS = {AUTO: "Auto", C_GET: "C-GET", C_MOVE: "C-MOVE", WADO: "WADO-RS"}
 
 PENDING = {0xFF00, 0xFF01}
 
@@ -105,6 +109,8 @@ def retrieve_gate(remote: RemoteNode, storage_gate_message: str | None) -> tuple
 def method_plan(remote: RemoteNode, move_ready: bool = True) -> list[str]:
     """The methods to try, in order, for this remote."""
     chosen = remote_method(remote)
+    if chosen == WADO:
+        return [WADO]
     if chosen == C_GET:
         return [C_GET]
     if chosen == C_MOVE:
@@ -304,7 +310,69 @@ class Retriever:
         result.got = STORAGE_INBOX.count() - before
         return result
 
+    def _wado(self, identifier: Dataset) -> Fetch:
+        """WADO-RS: the instances of the identifier's study, series or instance, read as they stream in."""
+        result = Fetch(method=WADO)
+        remote = self.remote
+        path = f"/studies/{identifier.StudyInstanceUID}" if "StudyInstanceUID" in identifier else ""
+        if not path:
+            result.error = "No Study Instance UID to retrieve."
+            return result
+        if "SeriesInstanceUID" in identifier and str(identifier.SeriesInstanceUID):
+            path += f"/series/{identifier.SeriesInstanceUID}"
+            if "SOPInstanceUID" in identifier and str(identifier.SOPInstanceUID):
+                path += f"/instances/{identifier.SOPInstanceUID}"
+        timeout = float(self.local.timeout_seconds or 30)
+        # Uncompressed first, which every tool here can read; a server that cannot transcode gets "as stored".
+        for syntax in ("1.2.840.10008.1.2.1", "*"):
+            accept = f'multipart/related; type="application/dicom"; transfer-syntax={syntax}'
+            response, reply = open_stream(
+                remote.dicomweb_url + path, headers={**node_headers(remote), "Accept": accept}, timeout=timeout,
+                verify_tls=remote.dicomweb_verify_tls,
+            )
+            if response is None and reply.status == 406 and syntax != "*":
+                continue
+            break
+        if response is None:
+            if reply.error:
+                result.error, result.open_failed = reply.error, True
+            elif reply.status in (401, 403):
+                result.error = f"HTTP {reply.status}: the DICOMweb server wants authentication (set the Authorization on the node) or refuses it"
+                result.fatal = True
+            elif reply.status in (204, 404):
+                result.error = f"HTTP {reply.status}: the DICOMweb server has nothing for that selection"
+            else:
+                result.error = f"WADO-RS status HTTP {reply.status}"
+            return result
+        try:
+            for headers, body in multipart_parts(response, reply.headers.get("content-type", "")):
+                if not body:
+                    continue
+                try:
+                    dataset = dcmread(io.BytesIO(body), force=True)
+                except Exception:  # noqa: BLE001
+                    result.error = "A part of the answer was not a DICOM file."
+                    continue
+                if "SOPInstanceUID" not in dataset:
+                    result.error = "A part of the answer was not a DICOM file."
+                    continue
+                STORAGE_INBOX.add(dataset)
+                result.got += 1
+        except Exception as exc:  # noqa: BLE001 — a dropped connection must not crash the request
+            result.error = f"{type(exc).__name__}: {exc}"
+            result.lost = True
+        finally:
+            try:
+                response.close()
+            except Exception:  # noqa: BLE001
+                pass
+        if not result.got and not result.error:
+            result.error = "The DICOMweb server answered but sent no instances."
+        return result
+
     def _run(self, method: str, identifier: Dataset) -> Fetch:
+        if method == WADO:
+            return self._wado(identifier)
         result = Fetch(method=method)
         for attempt in (1, 2):
             assoc, open_error = self._ensure(method)
