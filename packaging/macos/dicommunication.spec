@@ -35,6 +35,10 @@ hiddenimports = (
     + collect_submodules("uvicorn")
     + collect_submodules("py7zr")  # Dicom Import reads .7z files
     + collect_submodules("argon2")  # password hashes
+    # pylibjpeg loads its decoder plugins by entry point, so nothing imports them and PyInstaller leaves them
+    # out; the plugin's metadata is still bundled, and then pydicom fails at start with "No module named ...".
+    + collect_submodules("openjpeg")
+    + collect_submodules("libjpeg")  # only when the build machine has pylibjpeg-libjpeg installed
     + ["gdcm", "_gdcmswig", "PIL.Image"]  # image decoders pydicom loads on demand (JPEG, JPEG Lossless, JPEG-LS)
     + collect_submodules("_argon2_cffi_bindings")
     + [

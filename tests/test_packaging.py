@@ -813,3 +813,12 @@ def test_windows_wxs_prompts_before_deleting_data_on_uninstall() -> None:
     # and never during a silent/unattended uninstall.
     assert "NOT UPGRADINGPRODUCTCODE" in wxs
     assert "UILevel" in wxs
+
+
+def test_both_specs_bundle_the_pylibjpeg_decoder_plugins() -> None:
+    """pylibjpeg finds its plugins by entry point, so PyInstaller never sees an import of them. Without these lines
+    the bundle starts with "No module named 'libjpeg'" and the service restarts forever (seen on macOS)."""
+    for name in ("macos", "windows"):
+        spec = (ROOT / "packaging" / name / "dicommunication.spec").read_text(encoding="utf-8")
+        assert 'collect_submodules("openjpeg")' in spec, name
+        assert 'collect_submodules("libjpeg")' in spec, name
