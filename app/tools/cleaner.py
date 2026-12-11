@@ -28,6 +28,8 @@ from pynetdicom.sop_class import (
 )
 
 from app.dicom_client import associate, capture_pynetdicom_log, context_rows, reject_reason, rejected_sop_message
+from app.stow import stow_datasets, use_stow
+from app.qido import qido_datasets, use_qido
 from app.models import LocalAE, RemoteNode, ToolResult, ToolStep
 from app.tools.anonymize import _method_suffix, _retrieve_selections, retrieve_summary
 from app.tools.base import BaseTool, elapsed_ms
@@ -76,6 +78,9 @@ UID_MODES = ("new", "same")
 def _study_query(local: LocalAE, remote: RemoteNode, values: dict[str, str], columns: list[str] | None = None):
     columns = columns or QUERY_COLUMNS
     identifier = build_identifier("STUDY", values, columns)
+    if use_qido(remote):
+        found, error = qido_datasets(local, remote, identifier, MAX_QUERY_RESULTS)
+        return [record_from_dataset(ds, columns) for ds in found], error, []
     contexts: list[dict[str, Any]] = []
     assoc = None
     try:
@@ -118,6 +123,9 @@ def _child_query(
     local: LocalAE, remote: RemoteNode, assoc, level: str, values: dict[str, str], columns: list[str], cap: int
 ) -> tuple[list[dict[str, str]], str | None]:
     identifier = build_identifier(level, values, columns)
+    if use_qido(remote):
+        found, error = qido_datasets(local, remote, identifier, cap)
+        return [record_from_dataset(ds, columns) for ds in found], error
     records: list[dict[str, str]] = []
     error = None
     for status, identifier_ds in assoc.send_c_find(identifier, StudyRootQueryRetrieveInformationModelFind):
@@ -143,14 +151,15 @@ def _browse(local: LocalAE, remote: RemoteNode, study_uids: list[str], level: st
     rows: list[dict[str, str]] = []
     error: str | None = None
     try:
-        _ae, assoc = associate(local, remote, [StudyRootQueryRetrieveInformationModelFind])
-        contexts = context_rows(assoc)
-        rejected = rejected_sop_message(contexts, "Study Root Query/Retrieve FIND")
-        if not getattr(assoc, "is_established", False):
-            return [], rejected or reject_reason(assoc), contexts
-        if not assoc.accepted_contexts:
-            assoc.release()
-            return [], rejected or "Study Root Query/Retrieve FIND was not accepted.", contexts
+        if not use_qido(remote):
+            _ae, assoc = associate(local, remote, [StudyRootQueryRetrieveInformationModelFind])
+            contexts = context_rows(assoc)
+            rejected = rejected_sop_message(contexts, "Study Root Query/Retrieve FIND")
+            if not getattr(assoc, "is_established", False):
+                return [], rejected or reject_reason(assoc), contexts
+            if not assoc.accepted_contexts:
+                assoc.release()
+                return [], rejected or "Study Root Query/Retrieve FIND was not accepted.", contexts
         for study_uid in study_uids:
             series_rows, series_error = _child_query(
                 local, remote, assoc, "SERIES", {"StudyInstanceUID": study_uid}, SERIES_COLUMNS, MAX_BROWSE_RESULTS
@@ -174,7 +183,8 @@ def _browse(local: LocalAE, remote: RemoteNode, study_uids: list[str], level: st
                 rows.extend(image_rows)
             if len(rows) >= MAX_BROWSE_RESULTS:
                 break
-        assoc.release()
+        if assoc is not None:
+            assoc.release()
         return rows[:MAX_BROWSE_RESULTS], (error if not rows else None), contexts
     finally:
         if assoc is not None and getattr(assoc, "is_established", False):
@@ -295,9 +305,11 @@ def _renumber_for_new_series(ds: Dataset, series_uid: str) -> None:
 
 
 def _send_back(local: LocalAE, destination: RemoteNode, datasets: list[Dataset]) -> tuple[int, str]:
-    """C-STORE every dataset to destination, using each one's own SOP Class."""
+    """C-STORE (or STOW-RS, when the node is set to it) every dataset to destination, using each one's own SOP Class."""
     if not datasets:
         return 0, ""
+    if use_stow(destination):
+        return stow_datasets(local, destination, datasets)
     sop_classes: list[str] = []
     for ds in datasets:
         sop = str(getattr(ds, "SOPClassUID", "") or "")
@@ -346,9 +358,10 @@ def _read_back(local: LocalAE, destination: RemoteNode, sent: list[Dataset]) -> 
     for attempt in range(2):
         assoc = None
         try:
-            _ae, assoc = associate(local, destination, [StudyRootQueryRetrieveInformationModelFind])
-            if not getattr(assoc, "is_established", False) or not assoc.accepted_contexts:
-                return set(), "the PACS did not accept a Study Root C-FIND"
+            if not use_qido(destination):  # QIDO-RS needs no association
+                _ae, assoc = associate(local, destination, [StudyRootQueryRetrieveInformationModelFind])
+                if not getattr(assoc, "is_established", False) or not assoc.accepted_contexts:
+                    return set(), "the PACS did not accept a Study Root C-FIND"
             for key in list(pending):
                 rows, error = _child_query(
                     local, destination, assoc, "IMAGE",
@@ -359,7 +372,8 @@ def _read_back(local: LocalAE, destination: RemoteNode, sent: list[Dataset]) -> 
                 pending[key] -= {row.get("SOPInstanceUID", "") for row in rows}
                 if not pending[key]:
                     del pending[key]
-            assoc.release()
+            if assoc is not None:
+                assoc.release()
         except Exception as exc:  # noqa: BLE001
             return set(), f"{type(exc).__name__}: {exc}"
         finally:

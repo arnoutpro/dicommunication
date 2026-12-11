@@ -43,6 +43,7 @@
       <option value="auto" {% if rm == 'auto' %}selected{% endif %}>Auto: try C-GET, fall back to C-MOVE (recommended)</option>
       <option value="c-get" {% if rm == 'c-get' %}selected{% endif %}>C-GET only</option>
       <option value="c-move" {% if rm == 'c-move' %}selected{% endif %}>C-MOVE only</option>
+      <option value="wado-rs" {% if rm == 'wado-rs' %}selected{% endif %}>WADO-RS only (DICOMweb; needs the DICOMweb URL below)</option>
     </select>
     {% endcall %}
     <div class="retrieve-explainer-wrap">
@@ -61,6 +62,35 @@
         <p class="hint"><strong>Auto</strong> tries C-GET first. If the PACS does not support it, or answers with an error and sends nothing, it falls back to C-MOVE (when Accept C-STORE is on) and remembers for ten minutes which one worked. Choose <strong>C-GET only</strong> or <strong>C-MOVE only</strong> to force one, for example when you already know your PACS only does C-MOVE, or when you want a failed C-GET reported instead of retried with C-MOVE.</p>
       </div>
     </div>
+    <details class="advanced" {% if editing and editing.dicomweb_url %}open{% endif %}>
+      <summary>DICOMweb (optional)</summary>
+      <div class="fields">
+        {% call field("DICOMweb URL", "dicomweb_url", "The base URL of this node's DICOMweb services, for example https://pacs.example.org/dicom-web. With it the node can be checked with DICOMweb checks and, if you choose below, queried with QIDO-RS, retrieved from with WADO-RS and stored to with STOW-RS. No user name or password in the URL.", wide=True) %}
+        <input id="dicomweb_url" name="dicomweb_url" class="w-lg" placeholder="https://pacs.example.org/dicom-web" value="{{ editing.dicomweb_url if editing else '' }}">
+        {% endcall %}
+        {% call field("Authorization", "dicomweb_authorization", "The whole Authorization header value, for example Bearer eyJ… or Basic dXNlcjpwYXNz. It is sent only to the DICOMweb URL above, kept in this app's data folder (not encrypted, like the rest of it), never shown again and never put in an exported settings file. Leave empty to keep what is stored.", wide=True) %}
+        <input id="dicomweb_authorization" name="dicomweb_authorization" class="w-lg" type="password" autocomplete="off" placeholder="{% if editing and editing.dicomweb_authorization %}(stored; leave empty to keep){% else %}Bearer …{% endif %}">
+        {% endcall %}
+        {% if editing and editing.dicomweb_authorization %}
+        {{ check("Remove the stored Authorization", "clear_dicomweb_authorization", "clear_dicomweb_authorization", False, "Tick and save to delete the stored Authorization value.") }}
+        {% endif %}
+        {{ check("Verify certificate", "dicomweb_verify_tls", "dicomweb_verify_tls", (editing.dicomweb_verify_tls if editing else True), "Untick for a server with a self-signed or private certificate.") }}
+        {% set qm = editing.query_method if editing else 'c-find' %}
+        {% call field("Find studies with", "query_method", "How the study finders (Anonymizer, Cleaner, Dicom Send, Tag Editor, Send Image, Dicomtag Analytics, Router) query this node.") %}
+        <select id="query_method" name="query_method" class="w-md">
+          <option value="c-find" {% if qm == 'c-find' %}selected{% endif %}>C-FIND (DICOM)</option>
+          <option value="qido-rs" {% if qm == 'qido-rs' %}selected{% endif %}>QIDO-RS (DICOMweb)</option>
+        </select>
+        {% endcall %}
+        {% set sm = editing.store_method if editing else 'c-store' %}
+        {% call field("Store images with", "store_method", "How tools that write images to this node (Cleaner, Dicom Send, Dicom Import, Send Image, Router) send them.") %}
+        <select id="store_method" name="store_method" class="w-md">
+          <option value="c-store" {% if sm == 'c-store' %}selected{% endif %}>C-STORE (DICOM)</option>
+          <option value="stow-rs" {% if sm == 'stow-rs' %}selected{% endif %}>STOW-RS (DICOMweb)</option>
+        </select>
+        {% endcall %}
+      </div>
+    </details>
     <details class="advanced" {% if editing %}open{% endif %}>
       <summary>Advanced settings</summary>
       <div class="fields cols-2">
@@ -119,6 +149,7 @@
             <span class="badge">{{ remote.kind_label }}</span>
             {% if remote.provides_mwl %}<span class="badge">MWL</span>{% endif %}
             {% if remote.retrieve_method != 'auto' %}<span class="badge">{{ remote.retrieve_method | upper }} only</span>{% endif %}
+            {% if remote.dicomweb_url %}<span class="badge" title="{{ remote.dicomweb_url }}">DICOMweb{% if remote.query_method == 'qido-rs' %} · QIDO{% endif %}{% if remote.store_method == 'stow-rs' %} · STOW{% endif %}</span>{% endif %}
           </td>
           <td><code>{{ remote.ae_title }}</code></td>
           <td>

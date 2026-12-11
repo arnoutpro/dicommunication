@@ -21,10 +21,7 @@ import json
 import socket
 import ssl
 import time
-import urllib.error
-import urllib.request
 import uuid
-from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlsplit
@@ -32,89 +29,14 @@ from urllib.parse import urlsplit
 from pydicom import dcmwrite
 from pydicom.uid import ExplicitVRLittleEndian
 
+from app.dicomweb_client import DICOM_JSON, MAX_BODY, Reply, first, request, why
 from app.models import LocalAE, RemoteNode, ToolResult, ToolStep
 from app.tools.base import BaseTool, elapsed_ms
 from app.tools.registry import register
 from app.tools.store import build_test_instance
 
-DICOM_JSON = "application/dicom+json"
-MAX_BODY = 1024 * 1024  # a response is read up to this much
 MAX_INSTANCE_PEEK = 256 * 1024
 TAG_STUDY, TAG_SERIES, TAG_SOP_INSTANCE, TAG_SOP_CLASS = "0020000D", "0020000E", "00080018", "00080016"
-
-
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args: Any, **kwargs: Any) -> None:  # noqa: D401
-        return None
-
-
-@dataclass
-class Reply:
-    status: int = 0
-    headers: dict[str, str] = field(default_factory=dict)
-    body: bytes = b""
-    error: str = ""
-    ms: float = 0.0
-    truncated: bool = False
-
-    @property
-    def content_type(self) -> str:
-        return self.headers.get("content-type", "").lower()
-
-    def json(self) -> Any:
-        return json.loads(self.body.decode("utf-8", "replace"))
-
-
-def _request(
-    url: str, *, method: str = "GET", headers: dict[str, str], timeout: float, verify_tls: bool,
-    data: bytes | None = None, cap: int = MAX_BODY,
-) -> Reply:
-    started = time.perf_counter()
-    context = ssl.create_default_context()
-    if not verify_tls:
-        context.check_hostname = False
-        context.verify_mode = ssl.CERT_NONE
-    opener = urllib.request.build_opener(_NoRedirect, urllib.request.HTTPSHandler(context=context))
-    req = urllib.request.Request(url, data=data, headers=headers, method=method)
-    reply = Reply()
-    try:
-        with opener.open(req, timeout=timeout) as response:
-            reply.status = response.status
-            reply.headers = {k.lower(): v for k, v in response.headers.items()}
-            reply.body = response.read(cap + 1)
-    except urllib.error.HTTPError as exc:
-        reply.status = exc.code
-        reply.headers = {k.lower(): v for k, v in exc.headers.items()}
-        try:
-            reply.body = exc.read(cap + 1)
-        except Exception:  # noqa: BLE001
-            reply.body = b""
-    except urllib.error.URLError as exc:
-        reply.error = _why(exc.reason)
-    except (OSError, ValueError) as exc:
-        reply.error = _why(exc)
-    if len(reply.body) > cap:
-        reply.body, reply.truncated = reply.body[:cap], True
-    reply.ms = elapsed_ms(started)
-    return reply
-
-
-def _why(reason: Any) -> str:
-    if isinstance(reason, ssl.SSLCertVerificationError):
-        return f"the certificate is not trusted ({reason.verify_message}); untick Verify certificate to test anyway"
-    if isinstance(reason, ssl.SSLError):
-        return f"TLS error: {reason}"
-    if isinstance(reason, socket.timeout) or isinstance(reason, TimeoutError):
-        return "timed out"
-    return str(reason) or type(reason).__name__
-
-
-def _first(payload: Any, tag: str) -> str:
-    """Value of attribute ``tag`` in the first object of a DICOM JSON list, or ""."""
-    try:
-        return str(payload[0][tag]["Value"][0])
-    except (KeyError, IndexError, TypeError):
-        return ""
 
 
 def _certificate_step(host: str, port: int, timeout: float, verify_tls: bool) -> ToolStep:
@@ -137,9 +59,9 @@ def _certificate_step(host: str, port: int, timeout: float, verify_tls: bool) ->
         note = " Renew it soon." if days < 14 else ""
         return ToolStep(name="Certificate", ok=True, message=f"Valid until {expires.date()} ({days} day(s) left).{note}", duration_ms=elapsed_ms(started))
     except ssl.SSLCertVerificationError as exc:
-        return ToolStep(name="Certificate", ok=False, message=_why(exc), duration_ms=elapsed_ms(started))
+        return ToolStep(name="Certificate", ok=False, message=why(exc), duration_ms=elapsed_ms(started))
     except Exception as exc:  # noqa: BLE001
-        return ToolStep(name="Certificate", ok=False, message=f"Could not read the certificate: {_why(exc)}", duration_ms=elapsed_ms(started))
+        return ToolStep(name="Certificate", ok=False, message=f"Could not read the certificate: {why(exc)}", duration_ms=elapsed_ms(started))
 
 
 def _stow_body(payload: bytes, boundary: str) -> bytes:
@@ -196,7 +118,7 @@ class DicomWebTool(BaseTool):
             headers["Authorization"] = auth
 
         def get(path: str, accept: str, cap: int = MAX_BODY) -> Reply:
-            return _request(base + path, headers={**headers, "Accept": accept}, timeout=timeout, verify_tls=verify_tls, cap=cap)
+            return request(base + path, headers={**headers, "Accept": accept}, timeout=timeout, verify_tls=verify_tls, cap=cap)
 
         steps: list[ToolStep] = []
 
@@ -235,7 +157,7 @@ class DicomWebTool(BaseTool):
         elif studies.status == 200:
             try:
                 payload = studies.json()
-                study = _first(payload, TAG_STUDY)
+                study = first(payload, TAG_STUDY)
                 note = "" if DICOM_JSON in studies.content_type else f" It answered {studies.content_type or 'without a content type'} instead of {DICOM_JSON}."
                 add("QIDO-RS studies", bool(study),
                     ("Lists studies, with Study Instance UID." + note) if study else "The answer has no Study Instance UID (0020,000D).", studies)
@@ -250,7 +172,7 @@ class DicomWebTool(BaseTool):
             reply = get(f"/studies/{study}/series?limit=1", DICOM_JSON)
             if reply.status == 200:
                 try:
-                    series = _first(reply.json(), TAG_SERIES)
+                    series = first(reply.json(), TAG_SERIES)
                 except ValueError:
                     series = ""
             add("QIDO-RS series", bool(series), "Lists the series of a study." if series else problem(reply, "200 with a Series Instance UID"), reply)
@@ -260,7 +182,7 @@ class DicomWebTool(BaseTool):
                 if reply.status == 200:
                     try:
                         payload = reply.json()
-                        instance, sop_class = _first(payload, TAG_SOP_INSTANCE), _first(payload, TAG_SOP_CLASS)
+                        instance, sop_class = first(payload, TAG_SOP_INSTANCE), first(payload, TAG_SOP_CLASS)
                     except ValueError:
                         instance = ""
                 add("QIDO-RS instances", bool(instance),
@@ -273,7 +195,7 @@ class DicomWebTool(BaseTool):
                 ok = False
                 if reply.status == 200 and not reply.truncated:
                     try:
-                        ok = _first(reply.json(), TAG_SOP_INSTANCE) == instance
+                        ok = first(reply.json(), TAG_SOP_INSTANCE) == instance
                     except ValueError:
                         ok = False
                 add("WADO-RS metadata", ok,
@@ -293,7 +215,7 @@ class DicomWebTool(BaseTool):
         if options.get("store_test"):
             payload, test_study, test_sop = _test_instance_bytes()
             boundary = uuid.uuid4().hex
-            reply = _request(
+            reply = request(
                 base + "/studies", method="POST", data=_stow_body(payload, boundary), timeout=timeout, verify_tls=verify_tls,
                 headers={**headers, "Accept": DICOM_JSON, "Content-Type": f'multipart/related; type="application/dicom"; boundary={boundary}'},
             )
@@ -318,7 +240,7 @@ class DicomWebTool(BaseTool):
                 found = False
                 if again.status == 200:
                     try:
-                        found = _first(again.json(), TAG_STUDY) == test_study
+                        found = first(again.json(), TAG_STUDY) == test_study
                     except ValueError:
                         found = False
                 add("STOW-RS read-back", found,

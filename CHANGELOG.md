@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### DICOMweb on saved nodes
+
+- **A remote node can have a DICOMweb URL** (Configuration, Remote nodes, *DICOMweb (optional)*), an optional Authorization value and a certificate setting. The URL has no user name, password or query string. The Authorization value is kept in the data folder like the rest of the settings, is never shown again (leave the field empty to keep it, or tick *Remove*), is sent only to that node's URL and is never put in an exported settings file; importing settings keeps the value a node already has. **Test connection** now also runs the DICOMweb checks for such a node, and **DICOMweb checks** has a *Saved node* picker.
+- **Retrieve over WADO-RS.** *Retrieve images with* has a fourth choice, *WADO-RS only*. Study, series or single-image retrieves ask `/studies/{uid}[/series/{uid}[/instances/{uid}]]` as `multipart/related`, uncompressed first and as stored if the server cannot transcode, and read the parts as they arrive. Used by every tool that retrieves (Anonymizer, Cleaner, Dicom Send, Tag Editor, Router). It is never part of *Auto*, and it does not need Accept C-STORE.
+- **Query over QIDO-RS.** *Find studies with* per node. The Anonymizer, Cleaner (also its read back), Dicom Send, Tag Editor's lookup, Dicomtag Analytics and the Router build the same query as before and send it as QIDO-RS (filled keys become match parameters, empty keys `includefield`). Wildcards and date ranges are passed on as written and matching is the server's. The plain **C-FIND** and **Send Image** tools stay DIMSE, and Dicomtag Analytics still labels its steps C-FIND.
+- **Store over STOW-RS.** *Store images with* per node. The Cleaner and Dicom Send, the Router, the Tag Editor's push and Dicom Import send in batches of up to 50 instances (32 MB) to `/studies`; a partly refused batch says how many instances were refused and why. Dicom Import sends one file at a time and does not decompress. The C-STORE, PDF to DICOM, Send Image and seed tools stay DIMSE.
+- Tested against small in-process DICOMweb servers, not a real DICOMweb PACS.
+
 ### DICOMweb checks
 
 - **New tool: DICOMweb checks** (Dicommunication sidebar, under DIMSE). Give it the base URL of a DICOMweb endpoint and it checks, step by step: that the server answers and its certificate (expiry, or why it is not trusted), **QIDO-RS** studies, series and instances (walking down from the first study), **WADO-RS** metadata and the retrieve of one instance (only the start of it is read, and it must be a DICOM file in `multipart/related`), and, only when you tick *Store a test instance*, **STOW-RS** with one throwaway Secondary Capture (patient ARNPRO^TESTBENCH, the same as the C-STORE test) that is then looked up again with QIDO-RS. The result says what is wrong in plain words: it wants authentication (401/403), the URL redirects, the answer is not DICOM JSON, the certificate is expired. A server without studies passes and skips what needs one.

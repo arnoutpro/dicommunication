@@ -35,6 +35,8 @@ from app.dicom_client import (
     rejected_sop_message,
     uid_name,
 )
+from app.stow import stow_datasets, use_stow
+from app.qido import qido_datasets, use_qido
 from app.models import LocalAE, RemoteNode, ToolResult, ToolStep
 from app.mwl_scp import STORAGE_INBOX
 from app.tools.base import BaseTool, elapsed_ms
@@ -160,6 +162,9 @@ def _lookup_study(
         if not hasattr(identifier, keyword):
             setattr(identifier, keyword, "")
 
+    if use_qido(remote):
+        found, error = qido_datasets(local, remote, identifier, MAX_LOOKUP_RESULTS)
+        return [record_from_dataset(ds, STUDY_LOOKUP_COLUMNS) for ds in found], error, []
     contexts: list[dict[str, Any]] = []
     assoc = None
     try:
@@ -612,53 +617,73 @@ class TagEditorTool(BaseTool):
                 store_started = time.perf_counter()
                 stored = 0
                 failed = 0
-                assoc = None
-                try:
-                    _ae, assoc = associate(local, remote, sop_classes)
-                    store_contexts = context_rows(assoc)
-                    if store_contexts:
-                        contexts = store_contexts
-                    if not getattr(assoc, "is_established", False):
-                        message = reject_reason(assoc)
-                        for record in records:
-                            if record["store"] == "pending":
-                                record["store"] = "not stored (association failed)"
-                        steps.append(ToolStep(name="C-STORE", ok=False, message=message))
-                    else:
-                        by_uid = {str(ds.SOPInstanceUID): ds for ds in edited}
-                        for record in records:
-                            dataset = by_uid.get(record["sop_instance_uid"])
-                            if dataset is None:
-                                continue
-                            status = assoc.send_c_store(dataset)
-                            if status and int(status.Status) == 0x0000:
-                                stored += 1
-                                record["store"] = "stored"
-                            else:
-                                failed += 1
-                                code = int(status.Status) if status else None
-                                record["store"] = (
-                                    f"failed (0x{code:04X})" if code is not None else "failed (no response)"
-                                )
-                        steps.append(
-                            ToolStep(
-                                name="C-STORE",
-                                ok=failed == 0,
-                                message=f"Stored {stored} of {len(edited)} instance(s)"
-                                + (f", {failed} failed" if failed else ""),
-                                duration_ms=elapsed_ms(store_started),
-                                details={"stored": stored, "failed": failed},
-                            )
+                if use_stow(remote):
+                    # STOW-RS: one request per batch, no association. Which instances failed is not told per instance
+                    # unless the server lists them, so a refused batch marks every instance in it.
+                    count, stow_error = stow_datasets(local, remote, edited)
+                    stored = count
+                    failed = len(edited) - count
+                    edited_uids = [str(ds.SOPInstanceUID) for ds in edited]
+                    for record in records:
+                        if record["sop_instance_uid"] in edited_uids:
+                            record["store"] = "stored" if edited_uids.index(record["sop_instance_uid"]) < count else "failed (STOW-RS)"
+                    steps.append(
+                        ToolStep(
+                            name="STOW-RS",
+                            ok=failed == 0 and not stow_error,
+                            message=(stow_error or f"Stored {stored} of {len(edited)} instance(s)"),
+                            duration_ms=elapsed_ms(store_started),
+                            details={"stored": stored, "failed": failed},
                         )
-                finally:
-                    if assoc is not None and getattr(assoc, "is_established", False):
-                        try:
-                            assoc.release()
-                        except Exception:  # noqa: BLE001
+                    )
+                else:
+                    assoc = None
+                    try:
+                        _ae, assoc = associate(local, remote, sop_classes)
+                        store_contexts = context_rows(assoc)
+                        if store_contexts:
+                            contexts = store_contexts
+                        if not getattr(assoc, "is_established", False):
+                            message = reject_reason(assoc)
+                            for record in records:
+                                if record["store"] == "pending":
+                                    record["store"] = "not stored (association failed)"
+                            steps.append(ToolStep(name="C-STORE", ok=False, message=message))
+                        else:
+                            by_uid = {str(ds.SOPInstanceUID): ds for ds in edited}
+                            for record in records:
+                                dataset = by_uid.get(record["sop_instance_uid"])
+                                if dataset is None:
+                                    continue
+                                status = assoc.send_c_store(dataset)
+                                if status and int(status.Status) == 0x0000:
+                                    stored += 1
+                                    record["store"] = "stored"
+                                else:
+                                    failed += 1
+                                    code = int(status.Status) if status else None
+                                    record["store"] = (
+                                        f"failed (0x{code:04X})" if code is not None else "failed (no response)"
+                                    )
+                            steps.append(
+                                ToolStep(
+                                    name="C-STORE",
+                                    ok=failed == 0,
+                                    message=f"Stored {stored} of {len(edited)} instance(s)"
+                                    + (f", {failed} failed" if failed else ""),
+                                    duration_ms=elapsed_ms(store_started),
+                                    details={"stored": stored, "failed": failed},
+                                )
+                            )
+                    finally:
+                        if assoc is not None and getattr(assoc, "is_established", False):
                             try:
-                                assoc.abort()
+                                assoc.release()
                             except Exception:  # noqa: BLE001
-                                pass
+                                try:
+                                    assoc.abort()
+                                except Exception:  # noqa: BLE001
+                                    pass
             log = log_stream.getvalue().strip()
 
         ok = bool(steps) and all(step.ok for step in steps)

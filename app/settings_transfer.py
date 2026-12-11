@@ -71,7 +71,7 @@ def export_settings(store: ConfigStore, sections: list[str] | tuple[str, ...]) -
     config = store.load()
     body: dict[str, Any] = {}
     if SECTION_REMOTES in chosen:
-        body[SECTION_REMOTES] = [item.model_dump(mode="json", exclude={"created_at"}) for item in config.remotes]
+        body[SECTION_REMOTES] = [item.model_dump(mode="json", exclude={"created_at", "dicomweb_authorization"}) for item in config.remotes]  # a stored Authorization value never leaves
     if SECTION_IDENTITIES in chosen:
         body[SECTION_IDENTITIES] = [item.model_dump(mode="json") for item in config.identities]
     if SECTION_LOCAL in chosen:
@@ -281,7 +281,8 @@ def plan_import(store: ConfigStore, parsed: ParsedSettings, sections: list[str] 
             current = _match(config.remotes, remote)
             target = current.id if current else remote.id
             remote_ids[remote.id] = target
-            incoming = remote.model_copy(update={"id": target})
+            # The file never carries an Authorization value, so importing keeps the one this node already has.
+            incoming = remote.model_copy(update={"id": target, "dicomweb_authorization": current.dicomweb_authorization if current else ""})
             action = ADD if current is None else SAME if _same_payload(incoming, current, {"created_at"}) else UPDATE
             plan.items.append(PlanItem(SECTION_REMOTES, remote.name, action, f"{remote.ae_title} @ {remote.connect_host}:{remote.port}"))
             if action != SAME:

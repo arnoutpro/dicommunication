@@ -18,8 +18,19 @@
   </header>
   <form autocomplete="off" class="fields" method="post" action="{{ href('/tools/dicomweb/run') }}"
     hx-post="{{ href('/tools/dicomweb/run') }}" hx-target="#result" hx-indicator="#busy">
+    {% set web_nodes = config.remotes | selectattr("dicomweb_url") | list %}
+    {% if web_nodes %}
+    {% call field("Saved node", "dw-node", "A node from Configuration > Remote nodes that has a DICOMweb URL. Its URL, Authorization and certificate setting are used, and the fields below are ignored.") %}
+    <select id="dw-node" class="w-lg" name="node_id">
+      <option value="">A URL I type below</option>
+      {% for node in web_nodes %}
+      <option value="{{ node.id }}" {% if node.id == (node_id or '') %}selected{% endif %}>{{ node.name }} — {{ node.dicomweb_url }}</option>
+      {% endfor %}
+    </select>
+    {% endcall %}
+    {% endif %}
     {% call field("Base URL", "dw-url", "The root the DICOMweb services hang under, for example https://pacs.example.org/dicom-web. The checks add /studies, /studies/{uid}/series and so on. No user name or password in the URL.", required=True) %}
-    <input id="dw-url" class="w-lg" name="base_url" placeholder="https://pacs.example.org/dicom-web" value="{{ base_url or '' }}" required>
+    <input id="dw-url" class="w-lg" name="base_url" placeholder="https://pacs.example.org/dicom-web" value="{{ base_url or '' }}"{% if not web_nodes %} required{% endif %}>
     {% endcall %}
     {% call field("Authorization", "dw-auth", "The whole value of the Authorization header, for example: Bearer eyJ… or Basic dXNlcjpwYXNz. Used for this run only: it is not saved, not shown and not put in the result. Leave empty for a server without sign-in.") %}
     <input id="dw-auth" class="w-lg" type="password" name="authorization" autocomplete="off" placeholder="Bearer …">

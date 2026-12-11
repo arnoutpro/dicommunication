@@ -36,6 +36,8 @@ from pynetdicom.sop_class import (
 from app.applog import log
 from app.dicom_client import associate
 from app.retrieve import C_MOVE, Retriever, remote_method
+from app.stow import stow_datasets, use_stow
+from app.qido import qido_datasets, use_qido
 from app.models import LocalAE, RemoteNode, ROUTE_RUN_MAX_MATCHES, RouteMatch, RouteRule, RouteRun, utc_now
 from app.mwl_scp import STORAGE_INBOX, WorklistSCP
 from app.dicom_watch import run_watch as run_dicom_watch
@@ -305,6 +307,9 @@ def compute_next_run(rule: RouteRule, after: datetime) -> datetime:
 
 
 def _run_find(local: LocalAE, remote: RemoteNode, identifier: Dataset) -> tuple[bool, list[Dataset], str]:
+    if use_qido(remote):
+        found, error = qido_datasets(local, remote, identifier, 100000)
+        return not error, found, error or ""
     assoc = None
     records: list[Dataset] = []
     error = ""
@@ -374,9 +379,11 @@ def _retrieve(
 
 
 def _forward(local: LocalAE, destination: RemoteNode, datasets: list[Dataset]) -> tuple[int, str]:
-    """C-STORE every dataset to one destination. Returns (stored_count, error)."""
+    """C-STORE (or STOW-RS, when the node is set to it) every dataset to one destination. Returns (stored_count, error)."""
     if not datasets:
         return 0, ""
+    if use_stow(destination):
+        return stow_datasets(local, destination, datasets)
     sop_classes: list[str] = []
     for ds in datasets:
         sop = str(getattr(ds, "SOPClassUID", "") or "")
