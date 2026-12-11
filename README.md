@@ -97,9 +97,9 @@ The screenshots follow your GitHub theme (light or dark). They come from a demo 
   <img alt="Worklist: query a DMWL or serve a local worklist" src="docs/screenshots/0.14/light/worklist.png">
 </picture>
 
-## What's new since 0.17.5
+## What's new in 0.18
 
-Not released yet; it is on the main branch. The full list is in [CHANGELOG.md](CHANGELOG.md).
+The full list is in [CHANGELOG.md](CHANGELOG.md).
 
 **The Cleaner and the Anonymizer check their own output**
 
@@ -115,6 +115,7 @@ Not released yet; it is on the main branch. The full list is in [CHANGELOG.md](C
 **DICOMweb checks**
 
 - A new tool, [DICOMweb checks](#dicomweb-checks-toolsdicomweb): reachability and certificate, QIDO-RS, WADO-RS and, only when you tick it, a STOW-RS test instance.
+- A remote node can have a [DICOMweb URL](#dicomweb-on-a-saved-node). Per node you can then retrieve with **WADO-RS**, find studies with **QIDO-RS** and store with **STOW-RS** instead of C-GET/C-MOVE, C-FIND and C-STORE, in the Anonymizer, Cleaner, Dicom Send, Tag Editor, Dicomtag Analytics, Router and Dicom Import. The node's Authorization value is never shown again or exported, and Test connection runs the DICOMweb checks too.
 
 ## What's new in 0.17
 
@@ -231,7 +232,7 @@ Earlier highlights, each with its details in the changelog:
 ## Contents
 
 - [Screenshots](#screenshots)
-- [What's new since 0.17.5](#whats-new-since-0175)
+- [What's new in 0.18](#whats-new-in-018)
 - [What's new in 0.17](#whats-new-in-017)
 - [What's new in 0.16](#whats-new-in-016)
 - [What's new in 0.15](#whats-new-in-015)
