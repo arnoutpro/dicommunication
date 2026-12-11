@@ -7,6 +7,13 @@ LABEL="pro.arnout.dicommunication"
 # An upgrade: stop the running service first so its files can be replaced.
 /bin/launchctl bootout "system/${LABEL}" >/dev/null 2>&1
 
+# An upgrade copies the new files over the old ones and removes nothing, so a file the new build
+# no longer has stays behind. A leftover pylibjpeg plug-in's metadata made the service stop at
+# start ("No module named 'libjpeg'") after upgrading from a build that had the plug-in. The program
+# files are all in _internal and are put back by this package; settings and data live under
+# /Library/Application Support/Dicommunication and are not touched.
+/bin/rm -rf "/usr/local/lib/dicommunication/_internal"
+
 # The old drag-to-Applications app (versions up to 0.12) would start a second server on the
 # same port, so it is replaced by this service, as the Windows installer replaces its old edition.
 OLD_APP="/Applications/Dicommunication.app"

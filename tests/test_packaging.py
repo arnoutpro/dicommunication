@@ -822,3 +822,10 @@ def test_both_specs_bundle_the_pylibjpeg_decoder_plugins() -> None:
         spec = (ROOT / "packaging" / name / "dicommunication.spec").read_text(encoding="utf-8")
         assert 'collect_submodules("openjpeg")' in spec, name
         assert 'collect_submodules("libjpeg")' in spec, name
+
+
+def test_the_macos_preinstall_clears_the_old_program_files_but_not_the_data() -> None:
+    """An upgrade must not leave files of the old build behind: stale plug-in metadata stopped the service at start."""
+    script = (ROOT / "packaging" / "macos" / "scripts" / "preinstall").read_text(encoding="utf-8")
+    assert 'rm -rf "/usr/local/lib/dicommunication/_internal"' in script
+    assert "Application Support" not in script.replace("# /Library/Application Support/Dicommunication and are not touched.", "")
