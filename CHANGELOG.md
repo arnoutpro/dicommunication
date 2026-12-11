@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.18.0
+
+This release adds verification to the Cleaner and the Anonymizer, one audit entry for each run, and DICOMweb: a checks tool, and a DICOMweb URL on saved nodes for WADO-RS retrieve, QIDO-RS queries and STOW-RS stores.
 
 ### DICOMweb on saved nodes
 
