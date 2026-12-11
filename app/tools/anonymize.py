@@ -40,6 +40,7 @@ from app.models import LocalAE, RemoteNode, ToolResult, ToolStep
 from app.mwl_scp import STORAGE_INBOX
 from app.retrieve import METHOD_LABELS, Retriever, retrieve_gate
 from app.tools.anon_engine import MODE_LABELS, MODES, AnonBatch
+from app.tools.anon_verify import Fingerprint, describe, verify_files
 from app.tools.base import BaseTool, elapsed_ms
 from app.tools.find_advanced import retrieve_storage_gate_message
 from app.tools.find_keys import build_identifier, normalize_da, record_from_dataset, study_filter_values
@@ -690,6 +691,7 @@ class AnonymizeTool(BaseTool):
 
             anon_started = time.perf_counter()
             batch = AnonBatch()
+            fingerprint = Fingerprint()
             anonymized: list[Dataset] = []
             failed = 0
             last_error = ""
@@ -697,6 +699,7 @@ class AnonymizeTool(BaseTool):
             study_descriptions: dict[str, str] = {}
             for dataset in datasets:
                 try:
+                    fingerprint.add(dataset)  # before anonymize: most modes change the dataset in place
                     result_ds = batch.anonymize(
                         dataset, mode,
                         remove_patient_erase=remove_patient_erase,
@@ -734,6 +737,9 @@ class AnonymizeTool(BaseTool):
                     descriptions if by_description else None,
                     study_descriptions if study_by_description else None,
                 )
+                verify_started = time.perf_counter()
+                verify_ok, verify_message = describe(verify_files(written, fingerprint), mode)
+                verify_ms = elapsed_ms(verify_started)
                 final_path = _archive(staging, output_dir, archive)
             except Exception as exc:  # noqa: BLE001
                 shutil.rmtree(staging, ignore_errors=True)
@@ -752,6 +758,7 @@ class AnonymizeTool(BaseTool):
                     duration_ms=elapsed_ms(write_started),
                 )
             )
+            steps.append(ToolStep(name="Verify", ok=verify_ok, message=verify_message, duration_ms=verify_ms))
             study_summary: dict[str, dict[str, Any]] = {}
             for dataset in anonymized:
                 study_uid = str(getattr(dataset, "StudyInstanceUID", ""))
