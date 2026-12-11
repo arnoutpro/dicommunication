@@ -76,6 +76,20 @@ The screenshots follow your GitHub theme (light or dark). They come from a demo 
   <img alt="Dicom Send: find studies on one archive, pick them and send them to another" src="docs/screenshots/0.15/light/dicom-send.png">
 </picture>
 
+**Dicom Cleaner: the Verify, Read back and Originals steps of a run**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/0.18/dark/cleaner-verify.png">
+  <img alt="Dicom Cleaner: the Verify, Read back and Originals steps of a run" src="docs/screenshots/0.18/light/cleaner-verify.png">
+</picture>
+
+**Dicom Anonymizer: the Verify step after the export is written**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/0.18/dark/anonymize-verify.png">
+  <img alt="Dicom Anonymizer: the Verify step after the export is written" src="docs/screenshots/0.18/light/anonymize-verify.png">
+</picture>
+
 **DICOMweb checks: a saved node with a DICOMweb URL, checked with QIDO-RS and WADO-RS**
 
 <picture>
