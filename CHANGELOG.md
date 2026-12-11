@@ -12,6 +12,8 @@
 
 ### Dicom Cleaner
 
+- **The run now checks its own work.** After blacking out the region, a **Verify** step re-reads the pixel data of every cleaned image and confirms the region is really black (or only holds the label's stamp) and that Burned-In Annotation is NO. An image that fails is not sent and shows as failed. When the cleaned copies go back to the same PACS under new UIDs, an **Originals** note says the originals with the burned-in text are still there.
+
 - **Fixed: selected series could be silently left uncleaned.** The Cleaner used the same retrieve as the Anonymizer did, one connection for every selection, so a PACS that closed it left the rest of the study untouched, and the run still said "Redacted and sent". That matters more here, because the cleaned images are written back to a PACS and the original may still hold the burned-in text. Now the retrieve is shared with the Anonymizer: it reconnects once when the PACS drops the connection, the C-MOVE step lists every series (or image) with how many images came back, and anything missing or not redacted makes the run a **Fail** that says what was sent and what was not.
 
 ### Dicom Anonymizer

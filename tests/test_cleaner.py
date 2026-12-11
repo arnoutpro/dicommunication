@@ -18,7 +18,7 @@ from app.main import create_app
 from app.models import LocalAE, RemoteNode
 from app.store import ConfigStore
 from app.tools.dicom_preview import MAX_PREVIEW_DIM, PreviewError, render_preview_png
-from app.tools.redact_engine import RedactionError, parse_region, redact_pixels
+from app.tools.redact_engine import RedactionError, parse_region, redact_pixels, verify_redaction
 
 
 def _free_port() -> int:
@@ -122,6 +122,31 @@ def test_redact_pixels_gray_2d() -> None:
     assert (array[0:2, :] == 0).all()
     assert not (array[2:, :] == 0).all()
     assert ds.BurnedInAnnotation == "NO"
+
+
+def test_verify_redaction_passes_after_redact_and_flags_leftovers() -> None:
+    ds = _make_instance("1.2.3", "1.2.3.4", "1.2.3.4.9", rows=6, cols=4, samples_per_pixel=1)
+    region = parse_region(0, 0, 0, 2)
+    redact_pixels(ds, region)
+    assert verify_redaction(ds, region) == ""
+    # a region that is larger than what was redacted must be caught
+    assert "not blacked out" in verify_redaction(ds, parse_region(0, 0, 0, 4))
+
+
+def test_verify_redaction_accepts_label_stamp_but_not_other_pixels() -> None:
+    ds = _make_instance("1.2.3", "1.2.3.4", "1.2.3.4.10", rows=20, cols=80, samples_per_pixel=1)
+    region = parse_region(0, 0, 0, 12)
+    redact_pixels(ds, region, "REDACTED")
+    assert verify_redaction(ds, region, "REDACTED") == ""
+    assert verify_redaction(ds, region, "") != ""  # stamp pixels are not black
+
+
+def test_verify_redaction_requires_burned_in_annotation_no() -> None:
+    ds = _make_instance("1.2.3", "1.2.3.4", "1.2.3.4.11", rows=6, cols=4, samples_per_pixel=3)
+    region = parse_region(0, 0, 0, 2)
+    redact_pixels(ds, region)
+    ds.BurnedInAnnotation = "YES"
+    assert "Burned-In" in verify_redaction(ds, region)
 
 
 def test_redact_pixels_color_2d() -> None:
@@ -303,6 +328,8 @@ def test_cleaner_query_then_run_redacts_and_sends_back(tmp_path) -> None:
             )
             assert run.status_code == 200
             assert "Redacted and sent" in run.text, run.text
+            assert "blacked out in every one" in run.text
+            assert "still on" in run.text  # originals note: same PACS, new SOP UIDs
 
             assert len(received) == 1
             cleaned = received[0]

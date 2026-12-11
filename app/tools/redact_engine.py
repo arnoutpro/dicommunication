@@ -135,3 +135,45 @@ def redact_pixels(ds: Dataset, region: RedactRegion, label: str = "") -> Dataset
         ds.PlanarConfiguration = 0
     ds.BurnedInAnnotation = "NO"
     return ds
+
+
+def verify_redaction(ds: Dataset, region: RedactRegion, label: str = "") -> str:
+    """Re-read ``ds``'s pixel data and confirm ``region`` really is blacked out.
+
+    Returns "" when it is, otherwise a short reason. Works from the bytes that
+    will be sent (``PixelData`` as written by redact_pixels), not from the
+    array redact_pixels held, so it catches a write that did not take.
+
+    Without a label every pixel in the region must be 0. With a label the
+    region may also hold the stamp's colour (the dtype maximum, or for floats
+    the array maximum), and nothing else.
+    """
+    if getattr(ds, "BurnedInAnnotation", "") != "NO":
+        return "Burned-In Annotation is not NO."
+    try:
+        pixel_array = ds.pixel_array
+    except Exception as exc:  # noqa: BLE001
+        return f"Could not re-read pixel data: {exc}"
+    rows = int(getattr(ds, "Rows", 0) or 0)
+    cols = int(getattr(ds, "Columns", 0) or 0)
+    x0, y0, x1, y1 = region.bounds(cols, rows)
+    if x1 <= x0 or y1 <= y0:
+        return ""  # nothing to black out: region lies outside the image
+    frames = int(getattr(ds, "NumberOfFrames", 1) or 1)
+    area = pixel_array
+    if frames > 1:
+        area = area[:, y0:y1, x0:x1]
+    else:
+        area = area[y0:y1, x0:x1]
+    if label.strip():
+        stamp = (
+            int(np.iinfo(pixel_array.dtype).max)
+            if np.issubdtype(pixel_array.dtype, np.integer)
+            else float(pixel_array.max())
+        )
+        leftover = int(np.count_nonzero((area != 0) & (area != stamp)))
+    else:
+        leftover = int(np.count_nonzero(area))
+    if leftover:
+        return f"{leftover} pixel value(s) inside the region are not blacked out."
+    return ""
