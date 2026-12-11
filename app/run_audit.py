@@ -26,6 +26,7 @@ RUN_ACTIONS: dict[str, set[str] | None] = {
     "dicom-send": None,
     "send-image": None,
     "pdf-store": None,
+    "dicomweb": {"store"},  # only the STOW-RS test instance writes; the read-only checks are not runs
 }
 _LABELS = {
     "anonymize": "Dicom Anonymizer",
@@ -34,6 +35,7 @@ _LABELS = {
     "dicom-send": "Send DICOM",
     "send-image": "Send Image to PACS",
     "pdf-store": "PDF to DICOM",
+    "dicomweb": "DICOMweb checks",
 }
 
 

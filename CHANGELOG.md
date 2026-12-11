@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### DICOMweb checks
+
+- **New tool: DICOMweb checks** (Dicommunication sidebar, under DIMSE). Give it the base URL of a DICOMweb endpoint and it checks, step by step: that the server answers and its certificate (expiry, or why it is not trusted), **QIDO-RS** studies, series and instances (walking down from the first study), **WADO-RS** metadata and the retrieve of one instance (only the start of it is read, and it must be a DICOM file in `multipart/related`), and, only when you tick *Store a test instance*, **STOW-RS** with one throwaway Secondary Capture (patient ARNPRO^TESTBENCH, the same as the C-STORE test) that is then looked up again with QIDO-RS. The result says what is wrong in plain words: it wants authentication (401/403), the URL redirects, the answer is not DICOM JSON, the certificate is expired. A server without studies passes and skips what needs one.
+- The Authorization header is optional, used for that run only, and is not saved, shown or put in the result. Redirects are not followed, so it only ever goes to the host you typed; a user name or password in the URL is refused. Nothing the server returns about a patient is shown or kept. DICOMweb has no standard delete, so the test instance stays on the server. Only a run that stores the test instance is an audit-log run (*Run DICOMweb checks*); the read-only checks are not. No new dependency (plain `urllib`).
+
 ## 0.17.5
 
 This release has the changes that 0.17.3 was meant to have. The tags `v0.17.3` and `v0.17.4` were set on the wrong commit and do not contain them; use 0.17.5.
