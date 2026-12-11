@@ -39,7 +39,7 @@ Open [http://127.0.0.1:8080](http://127.0.0.1:8080).
 
 ## Screenshots
 
-The screenshots follow your GitHub theme (light or dark). They come from a demo setup with made-up nodes and patient names, not clinical data. All pages from 0.14, in both themes, are in [docs/screenshots/0.14](docs/screenshots/0.14); the pages added since are in [docs/screenshots/0.15](docs/screenshots/0.15).
+The screenshots follow your GitHub theme (light or dark). They come from a demo setup with made-up nodes and patient names, not clinical data. All pages from 0.14, in both themes, are in [docs/screenshots/0.14](docs/screenshots/0.14); the pages added since are in [docs/screenshots/0.15](docs/screenshots/0.15) and [docs/screenshots/0.18](docs/screenshots/0.18).
 
 **Dashboard: this workstation, its remote nodes and their last C-ECHO**
 
@@ -74,6 +74,20 @@ The screenshots follow your GitHub theme (light or dark). They come from a demo 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/0.15/dark/dicom-send.png">
   <img alt="Dicom Send: find studies on one archive, pick them and send them to another" src="docs/screenshots/0.15/light/dicom-send.png">
+</picture>
+
+**DICOMweb checks: a saved node with a DICOMweb URL, checked with QIDO-RS and WADO-RS**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/0.18/dark/dicomweb.png">
+  <img alt="DICOMweb checks: a saved node with a DICOMweb URL, checked with QIDO-RS and WADO-RS" src="docs/screenshots/0.18/light/dicomweb.png">
+</picture>
+
+**Remote nodes: the DICOMweb URL and the WADO-RS, QIDO-RS and STOW-RS choices on a node**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/0.18/dark/config-remotes-dicomweb.png">
+  <img alt="Remote nodes: the DICOMweb URL and the WADO-RS, QIDO-RS and STOW-RS choices on a node" src="docs/screenshots/0.18/light/config-remotes-dicomweb.png">
 </picture>
 
 **Dicom Router: a rule that watches a folder for DICOM files**
