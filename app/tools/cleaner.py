@@ -66,6 +66,9 @@ IMAGE_COLUMNS = [
     "InstanceNumber",
 ]
 
+# A PACS may queue what it stores and show it a moment later, so what is missing at first is looked for once more.
+READ_BACK_RETRY_SECONDS = 2.0
+
 LEVELS = ("STUDY", "SERIES", "IMAGE")
 UID_MODES = ("new", "same")
 
@@ -331,6 +334,47 @@ def _send_back(local: LocalAE, destination: RemoteNode, datasets: list[Dataset])
     return stored, error
 
 
+def _read_back(local: LocalAE, destination: RemoteNode, sent: list[Dataset]) -> tuple[set[str], str]:
+    """Ask the destination (C-FIND at Image level, one query per series) which of the instances just stored
+    it can list. Returns (the SOP Instance UIDs that are missing, "") or (set(), why it could not check).
+    Looks twice when something is missing: see READ_BACK_RETRY_SECONDS."""
+    wanted: dict[tuple[str, str], set[str]] = {}
+    for ds in sent:
+        key = (str(getattr(ds, "StudyInstanceUID", "")), str(getattr(ds, "SeriesInstanceUID", "")))
+        wanted.setdefault(key, set()).add(str(getattr(ds, "SOPInstanceUID", "")))
+    pending = {key: set(uids) for key, uids in wanted.items()}
+    for attempt in range(2):
+        assoc = None
+        try:
+            _ae, assoc = associate(local, destination, [StudyRootQueryRetrieveInformationModelFind])
+            if not getattr(assoc, "is_established", False) or not assoc.accepted_contexts:
+                return set(), "the PACS did not accept a Study Root C-FIND"
+            for key in list(pending):
+                rows, error = _child_query(
+                    local, destination, assoc, "IMAGE",
+                    {"StudyInstanceUID": key[0], "SeriesInstanceUID": key[1]}, ["SOPInstanceUID"], MAX_BROWSE_RESULTS,
+                )
+                if error and not rows:
+                    return set(), error
+                pending[key] -= {row.get("SOPInstanceUID", "") for row in rows}
+                if not pending[key]:
+                    del pending[key]
+            assoc.release()
+        except Exception as exc:  # noqa: BLE001
+            return set(), f"{type(exc).__name__}: {exc}"
+        finally:
+            if assoc is not None and getattr(assoc, "is_established", False):
+                try:
+                    assoc.abort()
+                except Exception:  # noqa: BLE001
+                    pass
+        if not pending:
+            break
+        if attempt == 0 and READ_BACK_RETRY_SECONDS:
+            time.sleep(READ_BACK_RETRY_SECONDS)
+    return set().union(*pending.values()) if pending else set(), ""
+
+
 class CleanerTool(BaseTool):
     id = "dicom-cleaner"
     name = "Dicom Cleaner"
@@ -552,8 +596,16 @@ class CleanerTool(BaseTool):
 
             send_started = time.perf_counter()
             stored, send_error = _send_back(local, destination, cleaned)
+            send_ms = elapsed_ms(send_started)
+            missing: set[str] = set()
+            unchecked = ""
+            read_started = time.perf_counter()
+            if stored:
+                missing, unchecked = _read_back(local, destination, cleaned[:stored])
             for index, ds in enumerate(cleaned):
-                if index < stored:
+                if index < stored and str(getattr(ds, "SOPInstanceUID", "")) in missing:
+                    status, err = "failed", "Stored (C-STORE succeeded) but not listed by the PACS afterwards."
+                elif index < stored:
                     status, err = "sent", ""
                 elif index == stored:
                     status, err = "failed", send_error or "C-STORE failed"
@@ -572,8 +624,22 @@ class CleanerTool(BaseTool):
                 f"as {'new' if (uid_mode == 'new' or new_series_uid) else 'original'} SOP Instance UID(s)"
                 + (", in new Series Instance UID(s)" if new_series_uid else "")
                 + (f". Error: {send_error}" if send_error else ""),
-                duration_ms=elapsed_ms(send_started),
+                duration_ms=send_ms,
             ))
+            if stored:
+                if unchecked:
+                    read_message = (
+                        f"Could not check that the {stored} stored instance(s) are on {destination.name} ({unchecked}). "
+                        "They were accepted by C-STORE; this is not confirmed."
+                    )
+                elif missing:
+                    read_message = (
+                        f"{len(missing)} of {stored} stored instance(s) are not listed by {destination.name} "
+                        "although the C-STORE succeeded. They may still be queued, or the PACS dropped them."
+                    )
+                else:
+                    read_message = f"Read back from {destination.name}: all {stored} stored instance(s) are listed."
+                steps.append(ToolStep(name="Read back", ok=not missing, message=read_message, duration_ms=elapsed_ms(read_started)))
             log = log_stream.getvalue().strip()
 
         ok = bool(steps) and all(step.ok for step in steps)
