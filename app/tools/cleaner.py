@@ -34,7 +34,7 @@ from app.tools.base import BaseTool, elapsed_ms
 from app.retrieve import retrieve_gate
 from app.tools.find_advanced import retrieve_storage_gate_message
 from app.tools.find_keys import build_identifier, normalize_da, record_from_dataset, study_filter_values
-from app.tools.redact_engine import RedactionError, parse_region, redact_pixels
+from app.tools.redact_engine import RedactionError, parse_region, redact_pixels, verify_redaction
 from app.tools.registry import register
 
 PENDING = {0xFF00, 0xFF01}
@@ -498,6 +498,7 @@ class CleanerTool(BaseTool):
             redact_started = time.perf_counter()
             cleaned: list[Dataset] = []
             series_uid_map: dict[str, str] = {}
+            unverified = 0
             for ds in datasets:
                 sop_uid = str(getattr(ds, "SOPInstanceUID", ""))
                 try:
@@ -509,6 +510,17 @@ class CleanerTool(BaseTool):
                         "sop_instance_uid": sop_uid,
                         "status": "failed",
                         "error": str(exc),
+                    })
+                    continue
+                problem = verify_redaction(ds, region, region_label)
+                if problem:
+                    unverified += 1
+                    records.append({
+                        "study_instance_uid": str(getattr(ds, "StudyInstanceUID", "")),
+                        "series_instance_uid": str(getattr(ds, "SeriesInstanceUID", "")),
+                        "sop_instance_uid": sop_uid,
+                        "status": "failed",
+                        "error": f"Not sent, redaction check failed: {problem}",
                     })
                     continue
                 if new_series_uid:
@@ -526,6 +538,17 @@ class CleanerTool(BaseTool):
                 + (f", into {len(series_uid_map)} new series" if new_series_uid else ""),
                 duration_ms=elapsed_ms(redact_started),
             ))
+
+            if unverified:
+                steps.append(ToolStep(
+                    name="Verify", ok=False,
+                    message=f"{unverified} instance(s) still had unredacted pixels in the region after redaction and were NOT sent.",
+                ))
+            elif cleaned:
+                steps.append(ToolStep(
+                    name="Verify", ok=True,
+                    message=f"Re-read {len(cleaned)} cleaned instance(s): the region is blacked out in every one.",
+                ))
 
             send_started = time.perf_counter()
             stored, send_error = _send_back(local, destination, cleaned)
@@ -554,6 +577,12 @@ class CleanerTool(BaseTool):
             log = log_stream.getvalue().strip()
 
         ok = bool(steps) and all(step.ok for step in steps)
+        if stored and destination.id == remote.id and (uid_mode == "new" or new_series_uid):
+            steps.append(ToolStep(
+                name="Originals", ok=True,
+                message=f"The original instance(s) with the burned-in text are still on {remote.name}; the cleaned "
+                "copies were stored next to them. Remove the originals there if they must not remain.",
+            ))
         if ok:
             summary = f"Redacted and sent {stored} instance(s) to {destination.name}." + retrieve_summary(outcomes)
         elif stored:

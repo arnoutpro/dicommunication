@@ -59,6 +59,12 @@ def parse_region(x: object, y: object, width: object, height: object) -> RedactR
     )
 
 
+def _stamp_label(frame: np.ndarray, label: str, x0: int, y0: int, x1: int, y1: int, color, is_color: bool) -> None:
+    # Smooth text first; the plain stroke font only if Pillow's font cannot be used.
+    if not draw_label(frame, label, x0, y0, x1, y1, color, is_color=is_color):
+        draw_text(frame, label, x0, y0, x1, y1, color, is_color=is_color)
+
+
 def redact_pixels(ds: Dataset, region: RedactRegion, label: str = "") -> Dataset:
     """Black out ``region`` in ds's pixel data, in place, and return ds.
 
@@ -124,9 +130,7 @@ def redact_pixels(ds: Dataset, region: RedactRegion, label: str = "") -> Dataset
             )
             frames_to_label = list(pixel_array) if is_multiframe else [pixel_array]
             for frame in frames_to_label:
-                # Smooth text first; the plain stroke font only if Pillow's font cannot be used.
-                if not draw_label(frame, label, x0, y0, x1, y1, color, is_color=is_color):
-                    draw_text(frame, label, x0, y0, x1, y1, color, is_color=is_color)
+                _stamp_label(frame, label, x0, y0, x1, y1, color, is_color)
 
     ds.PixelData = pixel_array.tobytes()
     if "PlanarConfiguration" in ds:
@@ -135,3 +139,51 @@ def redact_pixels(ds: Dataset, region: RedactRegion, label: str = "") -> Dataset
         ds.PlanarConfiguration = 0
     ds.BurnedInAnnotation = "NO"
     return ds
+
+
+def verify_redaction(ds: Dataset, region: RedactRegion, label: str = "") -> str:
+    """Re-read ``ds``'s pixel data and confirm ``region`` really is blacked out.
+
+    Returns "" when it is, otherwise a short reason. Works from the bytes that
+    will be sent (``PixelData`` as written by redact_pixels), not from the
+    array redact_pixels held, so it catches a write that did not take.
+
+    Without a label every pixel in the region must be 0. With a label the
+    region must equal black plus the label as redact_pixels draws it, nothing else.
+    """
+    if getattr(ds, "BurnedInAnnotation", "") != "NO":
+        return "Burned-In Annotation is not NO."
+    try:
+        pixel_array = ds.pixel_array
+    except Exception as exc:  # noqa: BLE001
+        return f"Could not re-read pixel data: {exc}"
+    rows = int(getattr(ds, "Rows", 0) or 0)
+    cols = int(getattr(ds, "Columns", 0) or 0)
+    x0, y0, x1, y1 = region.bounds(cols, rows)
+    if x1 <= x0 or y1 <= y0:
+        return ""  # nothing to black out: region lies outside the image
+    frames = int(getattr(ds, "NumberOfFrames", 1) or 1)
+    area = pixel_array
+    if frames > 1:
+        area = area[:, y0:y1, x0:x1]
+    else:
+        area = area[y0:y1, x0:x1]
+    label = label.strip()
+    if label:
+        # Expected region: black with the label drawn by the same code that wrote it.
+        # Anything else in the region (anti-aliased stamp pixels included) is a mismatch.
+        frame = pixel_array[0] if frames > 1 else pixel_array
+        blank = np.zeros_like(frame)
+        color = (
+            int(np.iinfo(pixel_array.dtype).max)
+            if np.issubdtype(pixel_array.dtype, np.integer)
+            else float(pixel_array.max())
+        )
+        _stamp_label(blank, label, x0, y0, x1, y1, color, int(getattr(ds, "SamplesPerPixel", 1) or 1) > 1)
+        expected = blank[y0:y1, x0:x1]
+        leftover = int(np.count_nonzero(area != expected))
+    else:
+        leftover = int(np.count_nonzero(area))
+    if leftover:
+        return f"{leftover} pixel value(s) inside the region are not blacked out."
+    return ""
