@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import socket
 import threading
 import time
@@ -411,6 +412,7 @@ def test_failures_are_counted_and_listed_while_the_rest_goes_on(folder: Path) ->
         progress = _send(scan, di.ImportEdits(), server.node())
         assert (progress.stored, progress.failed) == (2, 1) and not progress.ok
         assert progress.failures[0].reason == "C-STORE status 0xA700" and progress.failures[0].path.endswith("IM1")
+        assert "New UIDs" in progress.hints()[0]  # a refusal with 0xA700 comes with what to try
     finally:
         server.stop()
 
@@ -447,3 +449,249 @@ def test_a_file_that_vanished_after_the_scan_is_one_failure(folder: Path, pacs: 
     next(folder.rglob("IM3")).unlink()
     progress = _send(scan, di.ImportEdits(), pacs.node())
     assert (progress.stored, progress.failed) == (2, 1) and "Could not read" in progress.failures[0].reason
+
+
+# --- ZIP files, read in place -----------------------------------------------------
+
+
+def _zip_of(source: Path, target: Path, *, extra: dict[str, bytes] | None = None) -> Path:
+    import zipfile
+
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(source.rglob("*")):
+            if path.is_file():
+                archive.writestr(str(path.relative_to(source)).replace("\\", "/"), path.read_bytes())
+        for name, data in (extra or {}).items():
+            archive.writestr(name, data)
+    return target
+
+
+def _holder(tmp_path: Path) -> Path:
+    """A fresh folder next to (not inside) the test's own folder."""
+    holder = tmp_path.parent / f"{tmp_path.name}-holder"
+    holder.mkdir()
+    return holder
+
+
+def _only_the_zip(folder: Path, tmp_path: Path, name: str = "export.zip", **kwargs) -> tuple[Path, Path]:
+    """The folder fixture packed into a ZIP in a fresh folder that holds nothing else."""
+    holder = _holder(tmp_path)
+    return holder, _zip_of(folder, holder / name, **kwargs)
+
+
+def test_a_zip_in_a_folder_is_scanned_without_unpacking_it(folder: Path, tmp_path: Path) -> None:
+    holder, archive = _only_the_zip(folder, tmp_path)
+    before = sorted(p.name for p in holder.iterdir())
+    scan = di.scan_folder(holder)
+    assert scan.instance_count == 3 and sorted(scan.patients) == ["P1", "P2"]
+    assert all(di.ARCHIVE_SEP in i.path for s in scan.studies() for se in s.series.values() for i in se.instances)
+    assert sorted(p.name for p in holder.iterdir()) == before  # nothing was written
+    assert any("read in place" in w.text for w in scan.warnings)
+
+
+def test_a_zip_file_can_be_the_thing_to_scan(folder: Path, tmp_path: Path) -> None:
+    _holder, archive = _only_the_zip(folder, tmp_path)
+    scan = di.scan_folder(archive)
+    assert scan.instance_count == 3 and scan.root == str(archive.parent)
+
+
+def test_files_inside_a_zip_are_sent_with_their_edits(folder: Path, tmp_path: Path, pacs: Pacs) -> None:
+    _holder, archive = _only_the_zip(folder, tmp_path)
+    scan = di.scan_folder(archive)
+    edits = di.ImportEdits(patients={"P1": {"name": "NEW^NAME"}})
+    progress = _send(scan, edits, pacs.node())
+    assert progress.ok and progress.stored == 3 and progress.bytes_sent == scan.size
+    assert {str(d.PatientName) for d in pacs.received if str(d.PatientID) == "P1"} == {"NEW^NAME"}
+    assert {str(d.SOPInstanceUID) for d in pacs.received} == {
+        i.sop_instance_uid for s in scan.studies() for se in s.series.values() for i in se.instances
+    }
+
+
+def test_a_zip_and_loose_files_together_and_a_repeat_is_counted_once(folder: Path, tmp_path: Path) -> None:
+    holder, _archive = _only_the_zip(folder, tmp_path)
+    make_file(holder / "loose", "LOOSE1", patient_id="P9", patient_name="LOOSE^ONE")
+    scan = di.scan_folder(holder)
+    assert sorted(scan.patients) == ["P1", "P2", "P9"] and scan.instance_count == 4
+    _zip_of(folder, holder / "copy.zip")  # the same files again
+    again = di.scan_folder(holder)
+    assert again.instance_count == 4 and any("repeat" in w.text for w in again.warnings)
+
+
+def test_bad_unsafe_encrypted_and_nested_zips_are_reported_not_fatal(folder: Path, tmp_path: Path) -> None:
+    import zipfile
+
+    holder = _holder(tmp_path)
+    (holder / "broken.zip").write_bytes(b"this is not a zip")
+    inner = _zip_of(folder, holder.parent / f"{holder.name}-inner.zip")
+    _zip_of(folder, holder / "ok.zip", extra={"../escape.dcm": b"x", "sub/inner.zip": inner.read_bytes(), "readme.txt": b"hi"})
+    scan = di.scan_folder(holder)
+    texts = " ".join(w.text for w in scan.warnings)
+    assert scan.instance_count == 3
+    assert "could not be opened" in texts and "inside a ZIP were not opened" in texts
+    assert "escape" not in " ".join(i.path for s in scan.studies() for se in s.series.values() for i in se.instances)
+    assert zipfile.is_zipfile(holder / "ok.zip")
+
+
+def test_a_member_that_is_gone_when_sending_is_one_failure(folder: Path, tmp_path: Path, pacs: Pacs) -> None:
+    holder, archive = _only_the_zip(folder, tmp_path)
+    scan = di.scan_folder(holder)
+    archive.write_bytes(b"gone")  # the ZIP is replaced after the scan
+    progress = _send(scan, di.ImportEdits(), pacs.node())
+    assert progress.failed == 3 and progress.stored == 0 and progress.done
+
+
+# --- 7z files: unpacked to a temporary folder -------------------------------------
+
+
+def _sevenz_of(source: Path, target: Path) -> Path:
+    py7zr = pytest.importorskip("py7zr")
+    with py7zr.SevenZipFile(target, "w") as archive:
+        for path in sorted(source.rglob("*")):
+            if path.is_file():
+                archive.write(path, str(path.relative_to(source)))
+    return target
+
+
+def test_a_7z_is_unpacked_to_a_temporary_folder_scanned_and_sent(folder: Path, tmp_path: Path, pacs: Pacs) -> None:
+    holder = _holder(tmp_path)
+    _sevenz_of(folder, holder / "export.7z")
+    work = tmp_path.parent / f"{tmp_path.name}-work"
+    scan = di.scan_folder(holder, workdir=work)
+    assert scan.instance_count == 3 and sorted(scan.patients) == ["P1", "P2"]
+    assert any("temporary folder" in w.text for w in scan.warnings)
+    shown = {scan.display(i.path) for s in scan.studies() for se in s.series.values() for i in se.instances}
+    assert all(name.startswith("export.7z" + di.ARCHIVE_SEP) for name in shown)
+    progress = _send(scan, di.ImportEdits(), pacs.node())
+    assert progress.ok and progress.stored == 3
+    assert work.exists()
+    di.discard_unpacked(scan)
+    assert not work.exists() and scan.workdir == ""
+    assert [p.name for p in holder.iterdir()] == ["export.7z"]  # the source folder is untouched
+
+
+def test_a_7z_that_cannot_be_read_or_has_no_room_to_unpack_is_reported(folder: Path, tmp_path: Path) -> None:
+    holder = _holder(tmp_path)
+    (holder / "broken.7z").write_bytes(b"this is not a 7z")
+    scan = di.scan_folder(holder, workdir=tmp_path.parent / f"{tmp_path.name}-work")
+    assert scan.instance_count == 0 and any("could not be unpacked" in w.text for w in scan.warnings)
+    _sevenz_of(folder, holder / "ok.7z")
+    nowhere = di.scan_folder(holder)  # no temporary folder given
+    assert any("could not be unpacked" in w.text for w in nowhere.warnings)
+
+
+def test_a_symbolic_link_inside_a_7z_is_never_followed(folder: Path, tmp_path: Path) -> None:
+    py7zr = pytest.importorskip("py7zr")
+    outside, _ = make_file(tmp_path.parent / f"{tmp_path.name}-outside", "SECRET", patient_id="LEAK")
+    holder = _holder(tmp_path)
+    link = tmp_path.parent / f"{tmp_path.name}-linkdir"
+    link.mkdir()
+    (link / "x.dcm").symlink_to(outside)
+    with py7zr.SevenZipFile(holder / "link.7z", "w") as archive:
+        archive.write(link / "x.dcm", "x.dcm")
+    scan = di.scan_folder(holder, workdir=tmp_path.parent / f"{tmp_path.name}-work")
+    assert "LEAK" not in scan.patients
+    di.discard_unpacked(scan)
+
+
+def test_sessions_remove_the_unpacked_folder_when_a_session_is_discarded(folder: Path, tmp_path: Path) -> None:
+    import time as _time
+
+    from app.import_session import READY, ImportSessions
+
+    holder = _holder(tmp_path)
+    _sevenz_of(folder, holder / "export.7z")
+    work = tmp_path.parent / f"{tmp_path.name}-sessions"
+    sessions = ImportSessions(workdir=work)
+    session = sessions.start_scan(str(holder))
+    for _ in range(100):
+        if session.state != "scanning":
+            break
+        _time.sleep(0.1)
+    assert session.state == READY and session.scan.instance_count == 3
+    assert (work / session.id).exists()
+    sessions.discard(session.id)
+    assert not (work / session.id).exists()
+    left = work / "stale"
+    left.mkdir(parents=True, exist_ok=True)
+    ImportSessions(workdir=work)  # a new start removes what an earlier run left
+    assert not left.exists()
+
+
+def _strip_marker(path: Path) -> None:
+    """Rewrite a file without its 128-byte preamble and DICM marker, as some old exports are."""
+    raw = path.read_bytes()
+    assert raw[128:132] == b"DICM"
+    path.write_bytes(raw[132:])
+
+
+def test_a_dcm_file_without_the_dicom_marker_is_imported_but_other_names_need_the_option(tmp_path: Path) -> None:
+    study = str(generate_uid())
+    for name in ("IM0001.DCM", "IM0002.bin", "IM0003"):
+        path, _ = make_file(tmp_path, name, study_uid=study)
+        _strip_marker(path)
+    scan = di.scan_folder(tmp_path)
+    assert scan.instance_count == 1 and scan.skipped_files == 2  # only the .DCM one is tried by name
+    assert any("ends in .dcm" in w.text for w in scan.warnings)
+    assert di.scan_folder(tmp_path, include_headerless=True).instance_count == 3
+
+
+def test_a_dcm_member_of_a_zip_without_the_dicom_marker_is_imported(tmp_path: Path) -> None:
+    import zipfile
+
+    src = tmp_path / "src"
+    path, _ = make_file(src, "a.dcm")
+    _strip_marker(path)
+    other, _ = make_file(src, "b.dat")
+    _strip_marker(other)
+    archive = tmp_path / "export.zip"
+    with zipfile.ZipFile(archive, "w") as handle:
+        handle.write(path, "study/a.dcm")
+        handle.write(other, "study/b.dat")
+    scan = di.scan_folder(archive)
+    assert scan.instance_count == 1 and scan.skipped_files == 1
+
+
+def _strip_marker_in_place(path: Path, *, explicit: bool) -> None:
+    """A file with no preamble and no file meta, only the data set, as some old exports are."""
+    ds = dcmread(str(path))
+    ds.preamble = None
+    ds.file_meta = FileMetaDataset()
+    out = io.BytesIO()
+    ds.save_as(out, implicit_vr=not explicit, little_endian=True, enforce_file_format=False)
+    path.write_bytes(out.getvalue())
+    assert path.read_bytes()[128:132] != b"DICM"
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+def test_a_headerless_dcm_file_is_scanned_and_sent(tmp_path: Path, pacs: Pacs, explicit: bool) -> None:
+    path, _ = make_file(tmp_path, "FILE6.DCM")
+    _strip_marker_in_place(path, explicit=explicit)
+    scan = di.scan_folder(tmp_path)
+    assert scan.instance_count == 1
+    (instance,) = [i for s in scan.studies() for se in s.series.values() for i in se.instances]
+    assert instance.transfer_syntax_uid == str(ExplicitVRLittleEndian if explicit else ImplicitVRLittleEndian)
+    progress = _send(scan, di.ImportEdits(), pacs.node())
+    assert (progress.stored, progress.failed) == (1, 0), progress.failures
+    assert str(pacs.received[0].PatientID) == "P1"
+    assert str(pacs.received[0].StudyDescription) == "CT CHEST"
+
+
+def test_the_files_that_were_not_sent_are_named_and_a_failure_says_which_image_it_is(folder: Path) -> None:
+    scan = di.scan_folder(folder)
+    refused = _send(scan, di.ImportEdits(), RemoteNode(name="none", ae_title="NONE", host="127.0.0.1", port=_free_port()))
+    assert refused.not_attempted == 3 and len(refused.unsent) == 3 and refused.message
+    assert all(f.reason == refused.message and f.detail and f.path for f in refused.unsent)
+    assert any("DOE^JANE" in f.detail or "P1" in f.detail for f in refused.unsent)
+
+
+def test_a_failed_file_has_its_patient_study_and_image_in_the_row(folder: Path) -> None:
+    pacs = Pacs(fail_for=set())
+    try:
+        scan = di.scan_folder(folder)
+        victim = next(i.sop_instance_uid for s in scan.studies() for se in s.series.values() for i in se.instances)
+        pacs.fail_for = {victim}
+        progress = _send(scan, di.ImportEdits(), pacs.node())
+    finally:
+        pacs.stop()
+    (failure,) = progress.failures
+    assert "0xA700" in failure.reason and "CT CHEST" in failure.detail and "image" in failure.detail

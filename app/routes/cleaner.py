@@ -17,14 +17,14 @@ from fastapi.responses import HTMLResponse
 
 from app.fs_dialog import dialogs_available
 from app.models import LocalAE, RemoteNode, ToolResult
-from app.routes._shared import _href, execute_tool, page, study_query_from_form, templates
+from app.routes._shared import _href, execute_tool, page, study_filter_options, study_query_from_form, templates
 from app.tools import get_tool
 from app.tools.cleaner import (
     LEVELS,
     UID_MODES,
     browse_study_images,
     retrieve_preview_instance,
-    storage_gate_message,
+    storage_gate,
 )
 from app.tools.dicom_preview import PreviewError, render_preview_png
 from app.tools.find_keys import normalize_da
@@ -51,7 +51,7 @@ def _resolve_local_remote(request: Request, remote_id: str, identity_id: str) ->
     try:
         local = config.calling_ae(identity_id or None)
     except KeyError:
-        return "Virtual local AE not found."
+        return "Present as: the AE Title is not valid, or that virtual AE no longer exists."
     return local, remote
 
 
@@ -128,6 +128,7 @@ async def cleaner_run(request: Request) -> HTMLResponse:
         options["accession_number"] = query["accession_number"]
         options["study_date"] = normalize_da(query["study_date"])
         options["modality"] = "\\".join(query["modalities"])
+        options.update(study_filter_options(query))
 
     try:
         result = execute_tool(request, "dicom-cleaner", remote_id or None, options, identity_id or None)
@@ -207,14 +208,14 @@ async def cleaner_preview_image(request: Request) -> HTMLResponse:
     local, remote = resolved
 
     options = _preview_options(request)
-    blocked = storage_gate_message(local, options)
+    blocked, move_ready = storage_gate(local, options, remote)
     if blocked:
         return templates.TemplateResponse(
             request, "partials/cleaner_preview_canvas.html", {"request": request, "error": blocked}
         )
 
     dest_ae = str(options.get("_listen_ae") or local.ae_title)
-    ds, error = retrieve_preview_instance(local, remote, study_uid, series_uid, sop_uid, dest_ae)
+    ds, error = retrieve_preview_instance(local, remote, study_uid, series_uid, sop_uid, dest_ae, move_ready)
     if ds is None:
         return templates.TemplateResponse(
             request,

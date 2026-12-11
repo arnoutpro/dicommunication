@@ -34,13 +34,17 @@ def _normalize_to_uint8(array: np.ndarray) -> np.ndarray:
     return np.clip(scaled, 0, 255).astype(np.uint8)
 
 
-def _grayscale_frame(ds: Dataset, frame: np.ndarray) -> np.ndarray:
-    try:
-        from pydicom.pixels import apply_voi_lut
+def _grayscale_frame(ds: Dataset, frame: np.ndarray, stretch: bool = False) -> np.ndarray:
+    """Window the frame the way the image asks (modality LUT first, then its
+    window), or with ``stretch`` ignore that and spread the full value range."""
+    if not stretch:
+        try:
+            from pydicom.pixels import apply_modality_lut, apply_voi_lut
 
-        frame = apply_voi_lut(frame, ds)
-    except Exception:  # noqa: BLE001 — preview only, fall back to a raw stretch
-        pass
+            frame = apply_modality_lut(frame, ds)
+            frame = apply_voi_lut(frame, ds)
+        except Exception:  # noqa: BLE001 — preview only, fall back to a raw stretch
+            pass
     return _normalize_to_uint8(frame)
 
 
@@ -77,7 +81,15 @@ def _encode_png(array: np.ndarray) -> bytes:
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", compressed) + chunk(b"IEND", b"")
 
 
-def render_preview_png(ds: Dataset) -> tuple[bytes, int, int, int, int]:
+def frame_count(ds: Dataset) -> int:
+    """How many frames a dataset's pixel data holds (1 for a single image)."""
+    try:
+        return max(1, int(getattr(ds, "NumberOfFrames", 1) or 1))
+    except (TypeError, ValueError):
+        return 1
+
+
+def render_preview_png(ds: Dataset, frame_index: int = 0, stretch: bool = False) -> tuple[bytes, int, int, int, int]:
     """Return (png_bytes, orig_rows, orig_cols, png_rows, png_cols).
 
     orig_rows/orig_cols are the dataset's own Rows/Columns — the space the
@@ -96,7 +108,7 @@ def render_preview_png(ds: Dataset) -> tuple[bytes, int, int, int, int]:
         except Exception as exc:  # noqa: BLE001
             raise PreviewError(
                 f"Could not decode compressed pixel data ({exc}). "
-                "Install pylibjpeg or gdcm so pydicom can decode this Transfer Syntax."
+                "This program cannot decode this Transfer Syntax (12-bit JPEG Extended is not supported)."
             ) from exc
 
     try:
@@ -104,8 +116,13 @@ def render_preview_png(ds: Dataset) -> tuple[bytes, int, int, int, int]:
     except Exception as exc:  # noqa: BLE001
         raise PreviewError(f"Could not read pixel data: {exc}") from exc
 
-    frames = int(getattr(ds, "NumberOfFrames", 1) or 1)
-    frame = pixel_array[0] if frames > 1 else pixel_array
+    frames = frame_count(ds)
+    if frames > 1:
+        if not 0 <= frame_index < frames:
+            raise PreviewError(f"Frame {frame_index + 1} is out of range (1 to {frames}).")
+        frame = pixel_array[frame_index]
+    else:
+        frame = pixel_array
     orig_rows = int(getattr(ds, "Rows", frame.shape[0]) or frame.shape[0])
     orig_cols = int(getattr(ds, "Columns", frame.shape[1]) or frame.shape[1])
 
@@ -113,7 +130,9 @@ def render_preview_png(ds: Dataset) -> tuple[bytes, int, int, int, int]:
     if samples > 1:
         display = _normalize_to_uint8(frame[..., :3] if frame.shape[-1] >= 3 else frame)
     else:
-        display = _grayscale_frame(ds, frame)
+        display = _grayscale_frame(ds, frame, stretch)
+        if str(getattr(ds, "PhotometricInterpretation", "")).upper() == "MONOCHROME1":
+            display = 255 - display
 
     display = _downscale(display, MAX_PREVIEW_DIM)
     png_rows, png_cols = display.shape[0], display.shape[1]

@@ -1,6 +1,179 @@
 # Changelog
 
-## Unreleased
+## 0.17.5
+
+This release has the changes that 0.17.3 was meant to have. The tags `v0.17.3` and `v0.17.4` were set on the wrong commit and do not contain them; use 0.17.5.
+
+### Changes
+
+- **The Dicom Cleaner's label is drawn smoothly.** The optional text stamped in white on the black box used to be drawn with a small hand-made font: capitals only, blocky and jagged. It is now drawn anti-aliased in normal upper and lower case, with accents, sized to fit the box. A box too small for a legible label still gets no label. If the font cannot be used, the old stroke font is the fallback.
+- **The README has a *Known gaps* section** that lists plainly what is not built or not proven yet: no DICOM TLS, unsigned installers, C-GET untested against a PACS that offers it, compressed transfer syntaxes not accepted by the local Storage SCP or on a C-GET association, the 127-context limit on C-GET, unsupported services (Patient Root MOVE and GET, Storage Commitment, MPPS, DICOMweb), HL7 send-only, and no monitoring, alerts or test report.
+
+## 0.17.2
+
+### Changes
+
+- **Help is now the PDF manual.** The built-in HTML Help page is gone: the *Help* button in the top bar opens the PDF manual in a new tab (`/manual.pdf`, for any signed-in user), and old `/help` links redirect to it. The manual ships inside the app (`app/static/manual/`); a build without it redirects to the hosted copy, which needs internet access from the browser (the link sends no referrer). The manual (47 pages) describes 0.17.1, including C-GET, the retrieve method and Test connection. Its screenshots of the remote nodes form and the Anonymizer result are still those of 0.16.
+- **About and tool text now describe C-GET.** The manual has the section on retrieving with C-GET or C-MOVE (settings, the difference, the Auto fallback, Test connection), its troubleshooting list covers C-GET, and the Router, Dicom Send, Tag Editor, Analytics and About text no longer say every retrieve is a C-MOVE or that Accept C-STORE is always needed. The README has the same section.
+
+## 0.17.1
+
+### New
+
+- **Test connection for Remote DICOM nodes.** A **Test connection** button on the form (works before you save) and a **Test** link per saved node. It associates with the node and reports C-ECHO, whether Study Root C-FIND is accepted, whether C-GET works (negotiated exactly the way a real retrieve does it), whether the node knows this workstation as a C-MOVE destination (a request for a study that cannot exist, so no patient data is involved) and whether Accept C-STORE is ready here. It ends with what *Retrieve images with* will do for that node, for example *Auto will use C-GET*. Nothing is stored or retrieved.
+
+### Changes
+
+- **The result says which method retrieved the images.** The Anonymizer, Cleaner and Dicom Send now end their summary line with *Retrieved with C-GET.* (or C-MOVE), and when Auto had to fall back it says why (*C-GET did not work (...); fell back to C-MOVE*). The list of selections under Show details names the method per selection. Before, this was only in the folded steps.
+- **The log records it too (Logs page).** Each retrieve logs the setting and the order it will try (*setting Auto, will try C-GET then C-MOVE*), a warning when a method did not work and the next one is tried, and how many objects arrived with which method.
+
+## 0.17.0
+
+### New
+
+- **C-GET, with Auto-detect and fallback to C-MOVE.** Until now every retrieve was a C-MOVE to this workstation's own Storage SCP, which needs this AE registered on the PACS and a connection from the PACS back to this computer. Each remote node now has **Retrieve images with** (Configuration, Remote DICOM nodes): **Auto** (the default) tries C-GET first, where the PACS sends the images back on the same connection and nothing has to be registered or opened, and falls back to C-MOVE when the PACS does not support C-GET or answers with an error and sends nothing; it remembers for ten minutes which one worked, so it does not probe again for every selection. **C-GET only** and **C-MOVE only** force one. The form explains the difference in a table. The Anonymizer, Cleaner, Dicom Send, Tag Editor, Dicom Router, the quick viewer and Retrieve report text all use it, and the result says which method delivered. **Accept C-STORE** is now needed only for C-MOVE: Auto and C-GET only no longer stop with "Accept C-STORE is off" (Auto then simply does not fall back to C-MOVE), while C-MOVE only still does. The step in a tool's result that was called *C-MOVE* is now called *Retrieve*. Tested against a pynetdicom C-GET and C-MOVE PACS, not yet against a commercial PACS.
+## 0.16.0
+
+### Changes
+
+- **The JPEG decoder with a GPL licence is replaced.** `pylibjpeg-libjpeg` (GPL-3.0) is replaced by `python-gdcm` and Pillow, which have permissive licences. Other software with a GPL or LGPL licence is still part of the installers or the image and is credited with its licence text in `THIRD-PARTY-NOTICES.txt`: PyInstaller's bootloader (GPL-2.0-or-later with an exception that allows this use), BusyBox in the Docker image (GPL-2.0, with the source address) and several LGPL packages such as `py7zr` and the compression libraries it brings. JPEG, JPEG Lossless, JPEG-LS, JPEG 2000 and RLE images decode as before: in a test with 39 compressed images from pydicom, every file that decoded before still decodes, the pixels of lossless formats are identical, and baseline JPEG differs by at most 3 grey levels out of 255, as two lossy decoders do. **One format is lost: 12-bit JPEG Extended** (rare, from some older modalities) is no longer decoded, and the tools that need pixels (the quick viewer, the Cleaner and Dicom Import's decompression) say so. The installers and the image grow by about 50 MB. The Docker image now builds on Python 3.12, like the Windows and macOS installers, because `python-gdcm` and Pillow publish no Linux wheels for Python 3.15 yet.
+- **Study dates and times in Dicomtag Analytics read as dates and times too.** In the result table, Copy and the CSV and JSON exports a DICOM date (`20260617`) is shown as `2026-06-17` and a time (`145225`) as `14:52:25` (a fraction only when it is not zero), like the date times of 0.15.11, so Excel reads real dates and times. This covers every date and time column of a result (Study Date, Study Time, Series Date and so on). Only the display changes: the search boxes still take and send `YYYYMMDD`, and the other tools (Cleaner, Anonymizer, Send Image, Tag Editor) are unchanged.
+
+### Fixes
+
+- **Dicom Import says what to try when the PACS refuses with 0xA700.** The result page showed only the status code. Some PACS answer "refused: out of resources" when they already hold an image; the page now says so once, above the list of failures, and points at the *New UIDs* option, which stores the images as a second copy.
+
+- **Dicom Import reads `.ami` files.** Files with the ending `.ami` (a series packed in one file) were ignored by the scan (or, with *Also try headerless files*, read as garbage and left out for lacking UIDs). An `.ami` file packs a whole series: a header (the file size, the number of DICOM files and, per file, its unpacked and stored size) followed by the zlib-packed DICOM files. It is recognised by its content, whatever its name; every DICOM file inside is unpacked in memory, scanned and sent, also from a ZIP or 7z. A file whose header does not add up, or a block that is not DICOM, is left out and counted. Nothing is written to disk and the originals are untouched. (The first version of this fix read only the first DICOM file of each `.ami` file.) The `.ami` layout was worked out from sample files, not from a published specification (we found none).
+
+- **Dicom Import's result names every file that was not delivered.** The failed files were listed by file name only (`FILE6.DCM`), and files that were never tried because the sending stopped (the PACS refused the connection, the connection was lost, or you pressed Stop) were only counted. The result now has a **Failed** table and a **Not sent** table; each row gives the file, which image it is (patient, study description and date, image number) and the reason. Each table lists the first 200 rows, with a note when there are more.
+
+- **Dicom Import no longer ignores `.dcm` files that lack the DICOM marker.** A DICOM file on disk has 128 bytes followed by `DICM`; some exports leave that out, and such files were skipped as "not DICOM" unless *Also try headerless files* was ticked. A file whose name ends in `.dcm`, `.dicom` or `.dic` (also inside a ZIP) is now tried anyway, and imported when it carries the UIDs needed to send it (the same rule as before); other names still need the option. The note about ignored files now says so. **Sending such files works too:** they were listed with the option on but every one failed at the send with *File is missing DICOM File Meta Information header or the 'DICM' prefix*. A file without a header is now read as the bare data set it is, and its transfer syntax (implicit or explicit VR, little or big endian) is taken from how it was written instead of always being assumed implicit. Tested with generated files, not with files from a real export.
+
+## 0.15.11
+
+### Changes
+
+- **Date-time values in Dicomtag Analytics read as dates.** A DICOM date time such as `20260617150738.000000` (the Tamar *Report Final Sign Timestamp*, *Study Creation Date* and *Study Insert Time* columns) is now shown, copied and exported as `2026-06-17 15:07:38`, so Excel opens a CSV with a real date instead of `2.02606E+13`. A fraction is kept only when it is not zero, a UTC offset is appended (`+02:00`), and a partial value shows what it holds (`2026-06-17 15`). Dates (`YYYYMMDD`) and times are unchanged.
+
+- **More Vue PACS (ELSCINT1) study tags in Dicomtag Analytics.** 18 more private Tamar tags can be added as search or return keys in the *Vue PACS · Study* group, taken from a Philips study dump: Image Orientation, Report Pending From / To Status, Report To Be Signed, Translate Flags, Bulk Id, Exe Software Version, Has Contrast, Report Pending Sign Period, Study Report Creation System, Report Final Sign Timestamp, Assignment Rule Persistency, Study Creation Type, Report Study Last Composed By (and its timestamp), Perfusion Timestamp Source, Reports Update Date and Image Type. Like the others they are off by default and the PACS may leave one out; the Grid Token sequences are still not sent. Not tested against a PACS.
+
+## 0.15.10
+
+### New
+
+- **A DICOM Tag Compare page** (`/tools/dicom-compare`, in a new **General** group of the sidebar). Paste the tags of one, two or three DICOM objects (pydicom, DCMTK `dcmdump`, dcm4che, DICOM JSON, CSV/TSV or `Keyword: value` lines) and see which tags match, differ or exist in only one, with standard names, modules and vendor private tag names; structured reports are compared by measurement; scrub and mask the patient identification. **It runs in the browser and keeps nothing**, like the analyzers, and reads text, not DICOM files. The script is developed separately (it began as the tool of pacsadministration.com, same author), and taken in as committed, checksummed files with `tagcompare/vendor.py`; a new release there opens a pull request here, tested by a *Tag Compare check* workflow on Linux and Windows. This release carries version 0.1.0. The viewer role does not get the page (it is a tool page).
+
+### Changes
+
+- **The local listener accepts Philips private SOP Classes.** A Philips PACS offers private SOP Classes under Philips' own UID root, `1.3.46.670589` (for example `1.3.46.670589.2.5.1.1` and `1.3.46.670589.45.1`), when it moves objects here; the listener turned them away, and the retrieve details listed them as refused. It now accepts any class under that root, for the one association that offers it and with the transfer syntaxes the PACS proposes, and stores what arrives in memory like any other object. Everywhere they are shown (the viewer's retrieve details, the incoming associations) they are called **"Philips private SOP Class <UID>"**, so it is clear whose they are. No name is given to a UID: Philips' conformance statements do not always agree on what a private class is called. A private class from any other vendor is still refused. What the quick viewer can show of such an object is unchanged: an image, waveform, PDF or text is drawn, anything else is listed by its attributes.
+
+## 0.15.9
+
+### New
+
+- **A FHIR Analyzer, in a new FHIR menu.** A new page (`/tools/fhir-analyzer`) in its own **FHIR** group of the sidebar. Paste a FHIR resource or Bundle (JSON, or XML which is read as JSON), or load a sample or import a CSV or JSON file, and read it as key facts and a searchable list of the important paths or as a tree with references resolved inside a Bundle; see the checks for required fields, common codes, dates and references; scrub the patient data with an undo; build an OperationOutcome; compare two resources as a path diff; get related resource templates. **It runs in the browser and keeps nothing**, like the HL7 Analyzer. The HL7 Analyzer's *As FHIR* tab now has **Open in FHIR Analyzer**, which hands the converted Bundle over in the same tab through `sessionStorage` (removed when read), and the FHIR page links back to the HL7 Analyzer when an HL7 message is pasted. Same repository, build and checks as the HL7 Analyzer: a committed script built in `hl7-fhir-message-analyzers`. It is a reading and checking aid, not a validator against a FHIR profile or a FHIR server. Not tested against FHIR from a real system.
+- **An HL7 Analyzer.** A new page in the HL7 group of the sidebar (`/tools/hl7-analyzer`), next to HL7 send. Paste an HL7 v2 message, or load a sample or import a CSV or JSON file, and read it as a searchable field list or a segment tree; see the checks for structure, required fields and HL7 tables; map it to a FHIR Bundle; scrub the patient data with an undo; build an ACK (AA, AE, AR) and compare two messages or a reply with its original; build ORR and ORU stubs. **It runs in the browser and keeps nothing:** the message is not uploaded, not logged and not saved in the browser (the original's "remember last message" and saved snippets are off). **Open in HL7 send** hands the pasted message, the ACK or a reply to the HL7 send page in the same tab, through `sessionStorage` until the send page has read it. The scripts are built in their own repository, `hl7-fhir-message-analyzers` (they began as the HL7 Analyzer of pacsadministration.com, same author), and taken into Dicommunication as committed, checksummed files, so Dicommunication still needs no Node to run or package; `analyzers/README.md` says how to take a new build, and a test fails when one of those files is edited here instead. The viewer role does not get the page (it is a tool page). Not tested against a real interface engine; the analysis follows the HL7 tables the original carries.
+
+### Changes
+
+- **The analyzer scripts are built in their own repository.** The HL7 and FHIR analyzers' code moved to a separate project, which has its own tests (20, with Node's test runner) and a release workflow. Dicommunication takes a release as six committed files (two scripts, two stylesheets, two page fragments) with `analyzers/vendor.py`, which checks them against the release's checksums and records them in `analyzers/UPSTREAM.json`; a test fails if one of them is edited here instead. A new release of the shared repository opens a pull request here with the new files, an `UPSTREAM.json` update and a CHANGELOG line (`vendor.py --changelog`); an *Analyzers check* workflow tests that pull request on Linux and Windows. Nothing is merged automatically. The pages now tell the scripts where their neighbours are in `data-az-*` attributes on a wrapper element, instead of in the markup. This release carries version 0.1.1 of them. Nothing changes for the user; the scripts are 3 to 4 KB larger (they carry the option plumbing) and still keep nothing in the browser and make no requests.
+
+### Fixes
+
+- **The Docker image builds again.** It stopped at `No such file or directory: 'gcc'`: py7zr (7z import, since 0.15.1) needs inflate64, pybcj and pyppmd, which have no prebuilt wheel for the newest Python yet, and the slim image has no compiler. The Dockerfile now builds the wheels in a first stage on the full Python image (which has a compiler) and installs them in the slim image, without apt-get and without leaving a compiler or the wheels in the final image. The last image that built was from before 0.15.1.
+- **A test that probes the HTTPS server could fail once on a slow Windows runner** and stop the MSI build before the installer was made. It now tries a few times.
+
+## 0.15.8
+
+### New
+
+- **Dicomtag Analytics: move the result columns, and the View button is first.** Drag a column header (or press Alt+Left / Alt+Right on it) to put a column where you want it. The order is kept in this browser, applies to every later result with those columns, and the exports (copy, CSV, JSON, and the column choice in the export window) follow it. **Reset column order** puts them back. The quick viewer's **View** button is now always the leftmost column, cannot be moved, and is a small ribcage icon (with a tooltip and a screen reader label) instead of the word.
+- **A quick viewer in Dicomtag Analytics.** Study and Series results get a **View** column. It opens a window with the study's series on the left and the images of one series on the right; the first image series is loaded, and clicking another series loads that one. Scroll, use the arrow keys (PageUp/PageDown skip ten, Home/End jump) or drag the slider, and tick **Stretch contrast** when the image's own window looks wrong. Patient name, ID and accession are hidden until you press **Show patient details**. It is a quick look and not a diagnostic viewer: no measurements, annotations or zoom, images scaled to at most 768 px, and a series of more than 600 images is not opened. The images are fetched with a C-MOVE to this computer (the same requirements as retrieving SR reports) and held in memory only, for at most 10 minutes, until the window closes or until newer series push them out (four are kept); nothing is written to disk or logged. An SR series is shown as text and an ECG series is drawn as stacked leads on one common scale. An encapsulated PDF series (such as an OT series holding a report) is shown in the browser's own PDF viewer, with an *Open in a new tab* link; that one response alone relaxes the app's "never framed" headers, to this origin (`X-Frame-Options: SAMEORIGIN`, `frame-ancestors 'self'`), and every other page keeps them. An object with no picture, waveform, report or PDF (Raw Data Storage, a private object, a CDA document) shows what it holds: its large values are sniffed, a PDF, PNG or JPEG inside is shown (a PDF is found wherever it sits, also with a missing or wrong MIME type or stored as base64 text), XML or text is read, anything else is counted by size, and a collapsed list gives every attribute with tag, name, VR, size and value, without the values of attributes that identify a person. The text of a private value or a PDF can still name the patient, and the window says so. A vendor's own binary format is only counted, not decoded. **Retrieve details** under each series (open by itself when something fails) show the associations, the C-MOVE answer with its status and sub-operation counts, the associations the PACS made back to this computer (which SOP Classes were accepted or turned away) and what arrived. The classes the PACS offers that this computer does not accept are shown as "Not needed", not as errors, when what you asked for arrived in full (a PACS offers every class it can send); they are red only when the retrieve fell short. Multi-frame images show one page per frame, and a MONOCHROME1 image is shown the right way round. The image preview also applies a CT's rescale before its window now, so a CT in the Dicom Cleaner region picker is no longer windowed wrongly.
+- **The status dashboard says which exams were already in an earlier check.** A query rule finds the same exams again at every check, and a tile only gave the total. Each run now records how many of its matches were already in the results of an earlier check. A tile shows "1 new · 3 already in an earlier check", and for a rule with a status key how many of each status are new ("All new", or "1 new, the rest already in an earlier check"); a run's own page says "4 matched · 1 new · 3 already in an earlier check". Older history entries have no such counts, so their tiles say nothing instead of calling everything new. Only counts are kept.
+- **A Router rule can export one JSON file per rule.** A new *File layout* setting under "Export matches to a file" chooses between the existing file per day and *One file per rule (cumulative)*: a single `<rule-name>.json` that every run updates. A study is listed once, with `first_seen`, `last_seen` and its latest status; at most 5000 studies are kept, the oldest dropping out. The file is written atomically and still holds no Patient Name or Patient ID. Existing rules keep the file per day.
+
+### Security
+
+- **Passwords are hashed with Argon2id.** The OWASP first choice (and the winner of the Password Hashing Competition, RFC 9106) in place of scrypt: 128 MiB of memory, 2 passes, 1 lane, about 0.3 s per check, a random salt each, stored in the standard `$argon2id$v=19$m=131072,t=2,p=1$…` form. OWASP's minimum is 19 MiB, so guessing a stolen hash is far more expensive than with the earlier scrypt setting (32 MiB, about 90 ms). An account with an scrypt hash is still accepted and is re-hashed with Argon2id the first time its owner signs in; until then it is made to answer as slowly as the others (and an unknown or disabled username too), so the answer time does not show which usernames exist. At most four checks run at once (about 512 MiB at the most), and a check runs in a worker thread, so a sign-in no longer stops the app from answering other requests while it hashes. A sign-in now takes about 0.3 s instead of a tenth of a second. This adds the `argon2-cffi` package (a small compiled library; the installers and the image bundle it).
+
+### Fixes
+
+- **A PACS could not move an ECG (or a PDF, or a visible light image) to this computer.** The local Storage SCP accepted only structured reports and the usual image classes (36 in all), so for anything else the PACS's own C-STORE to this computer was refused and the C-MOVE failed, in one case with the vendor status `0xC100`. It now accepts every storage SOP Class pynetdicom or the DICOM dictionary knows (204, including waveforms, encapsulated PDF, visible light, radiotherapy and the newer Breast Projection X-Ray classes, which a mammography system sends). Not accepted: Storage Commitment and the Media Storage Directory (not C-STOREs), and private classes such as Philips' `1.3.46.670589.*`. This affects every retrieve in the app: the quick viewer, SR report retrieve, Dicom Cleaner, Anonymizer, Tag Editor, Dicom Send and Dicom Router. Not confirmed against the PACS that gave `0xC100`: a test shows the old list refusing an ECG, but the real PACS may have another cause too, and the new retrieve details will show it.
+- **A series level Router rule handled the same series again at every check.** The check for an exam that was seen before compared its study UID with a list that holds series UIDs for a series level rule, so nothing was ever recognised: each check took every series as new, and a rule with destinations retrieved and forwarded them again each time. A series is now recognised, an exam counts as seen when all of its series were handled, and a series added later to a seen exam is new.
+- **Signing in as an unknown username took 8 times less time than as a known one.** The check that is meant to make both answer equally fast used a cheaper hash than a real password, so the answer time showed whether a username exists. It now has the same cost as a real check (about 0.3 s with Argon2id), and a test pins it.
+
+### Changes
+
+- **Dependencies raised to their current versions:** uvicorn 0.55, argon2-cffi 25.1, py7zr 1.1.4, httpx 0.29 (tests only) and, on macOS, pyobjc 13.1. The weekly dependency check ran the whole test suite and the security audit against them. uvicorn 0.55 no longer supports Python 3.10 (we build on 3.12 and the Docker image uses 3.15) and logs request paths as the client sent them.
+- **No more NuGet package.** The Windows MSI workflow no longer wraps the installer as a `dicommunication.msi` NuGet package, pushes it to GitHub Packages or attaches a `.nupkg` to the release, and the `nuget_from_release` option is gone (the workflow has no inputs now, and no longer asks for the `packages: write` permission). Installing from that feed needed a personal access token, so the GitHub Release was always the way to download it. The MSI itself is unchanged. Package versions already on GitHub Packages stay until they are deleted in the repository's Packages settings.
+- **Dicom Send says that the receiving archive must know the calling AE.** A note in step 1 (under Send to) and one in step 4 say that the calling AE Title chosen under *Present as* must be registered as a known AE on the *Send to* archive, with this computer's address and port, and be allowed to store; otherwise the send fails. When the archive refuses the association, the result now names the archive and the AE Title to register.
+
+## 0.15.7
+
+### New
+
+- **Dicom Send: Find studies is the Dicomtag Analytics query form, at Study level.** The same Return / Field / Match value table, Study Date period menu, shortcuts, *More filters* (Study Description, Referring Physician and the other study keys, the Vue private ones such as Study Body Part, Patient Class and Study Reason) and *Add other DICOM tags*, without the Series and Image levels. The list shows the columns you tick as *Return*. A text value is now checked before it is sent: a backslash, line breaks, a value longer than the field allows, or a character outside Latin-1 is refused with the field's name, `%` works as `*`, and a value outside plain ASCII declares the Latin-1 character set in the query.
+- **Dicom Anonymizer and Dicom Cleaner: more Find studies filters.** Study Description is a normal field, and *More filters* holds Referring Physician, Study Body Part, Patient Class and Study Reason (the last three are Vue private tags, so another PACS ignores them). None of them is a column of the list. They are checked the same way.
+
+## 0.15.6
+
+### New
+
+- **Dicom Send: send individual studies from one archive to another.** A new product (its own tab, between Dicom Router and Dicom Cleaner) that is the one-off form of a Router rule that forwards. Four steps: **1. Choose the archives** (Send from, Present as, Send to: registered nodes only, and the destination must differ from the source), **2. Find studies** (Study-level C-FIND), **3. Choose studies** (at Study, Series or Image level) and **4. Send**. Each checked selection is C-MOVEd to this workstation and C-STOREd to the destination with its original UIDs, so the destination gets an identical copy. A browser prompt names both archives. Nothing is edited on the way, saved or kept. Like the Cleaner, it needs Accept C-STORE on and handles up to 200 selections per run, and it reports every selection that came back empty. Operators can use it, like the other tools.
+
+## 0.15.5
+
+### New
+
+- **Dicom Router: watch a folder for DICOM files.** A new rule **Kind**, *Watch a folder for DICOM files*, next to *Watch a folder for PDFs*. Each item directly in the folder is one unit: a loose DICOM file, a sub-folder (a study, with sub-folders in it), or a `.zip` / `.7z` file. Items still being copied in (changed in the last 30 seconds) wait. The settled items are sent in one association with the Dicom Import engine, and an item whose images were all stored moves, as a whole, into a `Sent` sub-folder. An item the PACS does not fully take stays and is sent again next run; an item with no DICOM in it is left alone. It uses the same schedule, Start / Pause / Stop, Run now and status dashboard as other rules, counted in items. A 7z is unpacked to `router_tmp` in the data folder for the run only. No file or folder names are stored. Nothing is edited on the way; use Dicom Import for that.
+
+## 0.15.3
+
+### Changes
+
+- **The example values in the Tag Editor no longer look like real data.** The grey hint in Accession Number was a 10-digit number and the one in Last Composed By looked like a user id; they now read `ACC1` and `user@site`, and the Tag Editor screenshots are retaken. The Name hint on the Remote nodes page no longer says "PACS production". The rest of the app was checked for placeholders, default values and sample data that look like production values; the other hints are generic (`DOE^JANE`, `ACC1`, `CT`).
+- **The macOS DMG is no longer built automatically when a version tag is pushed.** Start **Actions → macOS DMG → Run workflow** yourself, like the Windows MSI: run it on the `v*` tag to attach the DMG to that release, or on a branch for a test build.
+
+## 0.15.2
+
+### New
+
+- **Present as can be a typed AE Title.** Every **Present as** dropdown (Worklist, Testbench, Dicomtag Analytics, Anonymizer, Cleaner, Import, Send Image, Tag Editor, the DIMSE tools and the Dicom Router PDF rule) has a last choice, **Type an AE Title…**, with a box for any calling AE Title (up to 16 printable characters, no backslash). You no longer have to save a virtual AE under Configuration first. Only the calling AE Title changes: a typed title has no station or modality defaults. The PACS must still allow the title. An operator can use it too, so anyone who may run the tools can present as any AE Title (see SECURITY.md). A typed title is kept with a saved query or Router rule, and in the settings export.
+
+## 0.15.1
+
+### New
+
+- **Dicom Import can scan and send `.zip` and `.7z` files.** Type the path of a folder or of a `.zip` or `.7z` file, or use the new **Archive…** button next to **Folder…**. The folder path box is longer. A folder may contain ZIPs, which are scanned together with its loose DICOM files, and the same patient, study and edit steps apply. A ZIP is read in place: nothing is unpacked to disk, so no copy of the images is left behind. A file name that would point outside the ZIP, a password-protected file, a ZIP inside a ZIP and a single file over 1 GB inside a ZIP are left out, and the scan lists how many. A DICOMDIR inside a ZIP is not cross-checked (its files are read directly). A `.7z` cannot be read file by file, so it is unpacked to a temporary folder (`import_tmp` in the data folder) that is deleted when you start over, after 30 minutes idle, and when the app starts; one that would unpack to more than 8 GB, or has no room on the disk, is left out, and links inside a 7z are never followed. RAR and tar are not read. This adds the `py7zr` package.
+
+## 0.15.0
+
+### New
+
+- **Stop listening / Start listening.** A button on the Dashboard (next to the listen address) and on the Local DICOM AE page frees this workstation's DICOM port at once, so another program such as a viewer can use it, and takes it back when you start listening again. It only pauses the listener: the MWL SCP and C-STORE settings stay as they are, a pause survives a restart of the service and saving the form, and the pages say "Paused" instead of "Not listening". The paused state is not part of exported settings and an import does not change it. The button is only shown when something is switched on to listen.
+
+### Fixes
+
+- **macOS: changing the port or upgrading could leave the service stopped.** `launchctl bootout` returns while the old job is still shutting down, so the immediate `bootstrap` failed with "Input/output error". The macOS service now waits (up to 20 seconds) until launchd has forgotten the job, then starts it, retrying up to five times. The macOS smoke test now changes the port right after installing.
+
+## 0.14.1
+
+### New
+
+- **Dicom Router: watch a folder for PDFs.** A route rule now has a **Kind**: *Query a PACS for new studies* (as before) or *Watch a folder for PDFs*. A PDF rule looks in one folder on each run, wraps every new PDF as Encapsulated PDF Storage (the same engine and the same patient, accession, study description, title and modality choices as PDF to DICOM) and sends it to the node you pick. A sent file moves to a `Sent` subfolder; a file that is not a PDF moves to `Failed`; a PDF the PACS refuses or that cannot be reached stays where it is and is tried again next run. Only the top of the folder is read, hidden files are ignored, and a file still being written (changed in the last 10 seconds) waits for the next run. It uses the same Start, Pause, Stop, Run now and schedule as other rules, and shows on the status dashboard as Sent / Failed PDF counts with a chart per status. File names and patient data are never stored: only counts are.
+- **Dicom Router PDF rules can read the patient and study from the file name.** A new **File name pattern** such as `{PatientID}_{PatientName}_{Accession}` reads `1001_DOE^JANE_ACC7.pdf` as Patient ID 1001, Patient Name DOE^JANE and Accession ACC7. The tokens are `{PatientID}`, `{PatientName}`, `{Accession}`, `{Description}`, `{Title}` and `{*}` (ignore this part). What the name gives replaces the Patient, Accession, Description and Title settings for that file; anything it does not give falls back to those settings. A file whose name does not fit goes to `Failed` and is not sent, rather than to a made-up patient. Each such file is sent on its own association.
+
+### Changes
+
+- **The word "headless" is gone.** The Windows installer is now `dicommunication-<version>-win64.msi` (it was `dicommunication-headless-<version>-win64.msi`), its name in Windows' list of apps is "Arnout.pro Dicommunication Tool", and the README, Help and SECURITY.md say "Windows service". Nothing else changes: it is the same program and the same installer identity, so installing over an older version still upgrades it and keeps your settings.
+
+### Fixes
+
+- **Fixed: "Run C-ECHO" did nothing with a saved node.** The page keeps the boxes for typing a node's details (AE Title, Host) hidden while "Saved node" is chosen, but the Host box stayed marked as required. A required box that is hidden can never be filled in, so the browser refused to send the form and gave no sign. The switch now turns "required" on and off for both boxes.
+- **A required dropdown with nothing chosen now says so.** The page's dropdowns hide the browser's own select, so a missing choice (for example no remote node) could make the button seem dead. The dropdown now gets a red edge and the words "Choose one".
+- On the C-ECHO page the first row is now called "Connect to" (Saved node / Enter details manually), so it no longer repeats "Remote node".
+
+## 0.14.0
 
 ### Searching with wildcards
 
@@ -64,8 +237,6 @@
 - **No coloured borders.** The red or green bar under the header and the coloured edge on each tile are gone, and so are the outlines and divider lines. A small coloured square in front of each rule name (green ok, red failing, grey no recent data) and the coloured summary text in the header say the same thing.
 - **History starts now.** There is no way to rebuild days from before this version. A rule that looks back several days fills its chart at the first check; a "today" rule builds one bar per day from now on.
 
-## 0.14.0
-
 ### Look and feel (a flat, dense style)
 
 Users said the interface looked machine-made: rounded corners, pill shapes and large text. This is the first step of a redesign, and it changes the look only, not what anything does. The sidebar stays.
@@ -97,7 +268,6 @@ Users said the interface looked machine-made: rounded corners, pill shapes and l
 - **Dashboard:** the three cards (workstation, remote nodes, next step) are one Status panel of label/value rows, with the same facts and buttons: C-STORE and Worklist state, node counts with C-ECHO all nodes, and the next step. The node table and recent results below are unchanged.
 - **Worklist, C-ECHO board and About:** the summary cards are one line each, the two Worklist forms use the field rows, and the About page no longer says the web UI has no login (it signs in once an account exists or other computers can reach it) or that DICOM TLS is simply "not spoken" without saying the PACS traffic is unencrypted.
 - **Flat content area and Configuration in the sidebar.** The area where data is shown is one flat surface in every theme (white in Light mode), with no grey behind the panels. The Configuration button moved from the top bar to the bottom of the left menu, above the version line, still for administrators only; it is highlighted while you are on a Configuration page.
-- Not yet redone: the result blocks and tables that appear after a tool runs, and the Sign-in and Setup pages (they keep their stacked layout).
 
 ## 0.13.2
 

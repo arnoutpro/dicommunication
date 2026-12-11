@@ -25,7 +25,7 @@ Added in 0.11.0, for running the app on a network with patient data. None of it
 needs another system (no Entra ID, no certificate authority).
 
 **When sign-in applies.** It is required as soon as the app can be reached from
-another computer (`--host 0.0.0.0`, the headless installer's network option,
+another computer (`--host 0.0.0.0`, the Windows installer's network option,
 `DICOMM_HTTP_BIND`) or as soon as any account exists. On one computer with no
 accounts the app opens as before. While no account exists on a network-reachable
 app, every page answers *Setup needed*; the first administrator is created from the
@@ -33,7 +33,7 @@ computer itself (`/setup`, only from the loopback address), or from a command li
 
 ```bash
 dicommunication.exe --create-admin NAME --password-file password.txt
-# the headless edition, run as an administrator: add --service-data
+# the Windows service, run as an administrator: add --service-data
 ```
 
 It reads the first line of the file, creates the administrator (or, for a name that
@@ -41,8 +41,13 @@ exists, resets it to an enabled administrator with that password), and prints th
 result. Delete the file afterwards. This is also the way back in after losing the
 last administrator's password.
 
-**Accounts.** Passwords are at least 12 characters and stored only as scrypt hashes
-in `users.json`. Five wrong passwords for a name, or from an address, lock that name
+**Accounts.** Passwords are at least 12 characters and stored only as Argon2id hashes
+in `users.json` (the OWASP first choice and the winner of the Password Hashing Competition:
+128 MiB of memory, 2 passes, 1 lane, about 0.3 s per check, a random salt each; OWASP's
+minimum is 19 MiB; at most four checks run at once so a flood of sign-in attempts cannot use
+up the memory). An account made before that, with an scrypt hash, is still accepted and is
+re-hashed with Argon2id the next time its owner signs in; until then it is made to answer as
+slowly as the others. Five wrong passwords for a name, or from an address, lock that name
 or address for five minutes; the answer is the same for a wrong name and a wrong
 password. A session ends after 30 minutes idle or 12 hours in all, is kept in memory
 (restarting the app signs everyone out), and uses an `HttpOnly`, `SameSite=Strict`
@@ -61,12 +66,16 @@ disabled, demoted or deleted, and nobody can delete their own account.
 Every route is listed in a permission table (`app/auth.py`); a route nobody listed
 needs an administrator, and a test fails if one is missing.
 
+**Calling AE Title.** A user who may run the tools (operator and up) can type any calling AE Title in **Present as**, not only the saved virtual AEs an administrator made. A DICOM AE Title is a label, not a credential, so this does not bypass anything the PACS enforces by address and port, but a PACS that trusts a title alone (for example to let a modality push studies) can be sent as that title. Limit who may run the tools, and let the PACS check the address as well as the title.
+
 **Operator limits.** Without them an operator could make the server read any folder
 it can, or send to any address. So an operator may only use **saved nodes** (no typed
 C-ECHO address, and an HL7 host and port must match a saved node) and **folders an
 administrator listed** under Configuration > Security: the PDF directory, the
 Anonymizer's output folder, and Dicom Import / PDF scans. The folder Browse dialog
 is for administrators.
+
+**Dicom Import and archives.** A `.zip` is read in place, nothing is unpacked. A `.7z` has to be unpacked, so its files (real patient images) are written to `import_tmp` in the data folder while a scan is open. That folder is deleted when you start over, when a scan is discarded or idle for 30 minutes, and when the app starts, but it is not encrypted and a crash or power cut can leave files there until the next start. Links inside a 7z are never followed, a 7z that would unpack to more than 8 GB is refused, and an operator can only use folders an administrator listed.
 
 **HTTPS.** When the app listens on a network address it serves **HTTPS
 automatically**, with a certificate it makes for itself (EC P-256, valid for this
@@ -105,9 +114,9 @@ encrypted volume), does not protect DICOM or HL7 on the wire, does not do two-fa
 login or single sign-on, and cannot stop an administrator or someone with access to
 the computer itself.
 
-## Headless edition (Windows)
+## Windows service
 
-`dicommunication-headless-<version>-win64.msi` runs the same program as a background
+`dicommunication-<version>-win64.msi` runs the same program as a background
 Windows service (see `packaging/windows/README.md`). The threat model above is
 unchanged, and two things matter more because nobody is watching a window:
 
@@ -204,7 +213,10 @@ vulnerabilities — but do factor them into where you deploy it.
 | `/api/logs` returns absolute host paths | Diagnostic output for the person at the keyboard | Same as above |
 | The MWL SCP listens on all interfaces | A modality has to be able to C-FIND this workstation or the feature is pointless | It only listens once enabled in Configuration. `DICOMM_DICOM_BIND` pins it to one NIC. |
 | **Tag Editor** writes patient study data back to the configured PACS, with no confirmation beyond the browser prompt | It exists specifically to correct stuck report-workflow metadata on a real archive | Only overwrites a tag already present, never invents one. Against a real Vue archive, Push has been observed to report success without the stored object actually changing — Fetch and check the current values before *and after* every Push. Use **Seed test studies** (synthetic `ARNPRO^TESTBENCH` patient, not a real one) to try Push before ever running it against a real study. |
+| **Dicom Router DICOM rules** read every item (file, sub-folder, `.zip`, `.7z`) in a folder, send it to the configured node, and move it to `Sent` inside that folder, as the app's own (service) account | An unattended schedule does this without confirmation | Same limits as the PDF rules below. In addition a `.7z` is unpacked to `router_tmp` in the data folder for the run (real patient images on disk, unencrypted, removed at the end of the run and when the app starts); links inside it are never followed. |
+| **Dicom Router PDF rules** read every top-level `.pdf` in a folder and move it to `Sent` or `Failed` inside that folder, as the app's own (service) account, then send it to the configured node as a DICOM document | An unattended schedule does this without confirmation | The folder is exactly the one on the rule (administrators only), hidden files, symlinks and subfolders are ignored, nothing is overwritten (a clash gets `name (2).pdf`), and file names are never stored or logged, only counts. Point it at a folder meant for this, with only the PDFs you intend to send. |
 | **Dicom Router** moves real patient studies (C-MOVE then C-STORE) to configured destination nodes on an unattended schedule, with no per-study confirmation | That's the point of a router — it forwards without anyone watching | A route rule's destinations are exactly what you configured, nothing else; there is no discovery or fan-out beyond the node list on the rule. Review a rule's destination nodes and filters before enabling it, same care as any AE you register as a C-MOVE destination elsewhere. |
+| **Dicom Send** copies real patient studies from one registered archive to another, with only a browser confirmation prompt in front of it | That is what it is for | It only uses nodes an administrator registered (no typed address), refuses the same node as source and destination, sends with the original UIDs (the destination gets a copy; nothing is deleted or changed at the source), and keeps no copy: the images pass through memory. Anyone who may run the tools (operator and up) can use it, so limit who has that role. |
 | **Dicom Cleaner** permanently overwrites pixel data (a black rectangle) on real patient studies and C-STOREs the result back to a PACS, with only a browser confirmation prompt in front of it | It exists specifically to redact burned-in identifiers on a real archive | It only redacts the one rectangle you configure — verify the region against the actual image layout before running it on a real study, not just the synthetic default. **New UID** (the default) leaves the original instance on the PACS untouched, so a wrong region is recoverable; **Same UID** relies on the destination PACS overwriting on a duplicate SOP Instance UID C-STORE, which is not guaranteed — confirm that behavior on a test study first. Dicom Cleaner does not touch PatientName/PatientID/other tags; it is not a substitute for Dicom Anonymizer. |
 
 ## Patient data on disk
@@ -258,7 +270,7 @@ explains a UI that will not load from another machine.
 
 ## Reporting something
 
-Do not open a public issue. This repository does not accept bug reports or patches.
+Do not open a public issue for a security problem. Ordinary bugs and ideas go to Issues.
 
 If you found a security problem, use **Security → Report a vulnerability** so the report stays private. Include the version from **About** (or `GET /health`), what you pointed the tool at, and the smallest reproduction you have. There is no bounty and no SLA — this is a single-maintainer tool.
 

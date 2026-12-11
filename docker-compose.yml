@@ -13,6 +13,8 @@ services:
       # The MWL SCP has to be reachable for a modality to C-FIND this
       # workstation, so it stays on every interface. It only listens once
       # "Serve the web worklist over DICOM" is enabled in Configuration.
+      # The same port receives images a PACS C-MOVEs here (Accept C-STORE);
+      # retrieving with C-GET needs no inbound connection.
       # Set DICOMM_DICOM_BIND to pin it to one address.
       - "${DICOMM_DICOM_BIND:-0.0.0.0}:11112:11112"
     volumes:

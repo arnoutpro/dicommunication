@@ -4,9 +4,9 @@
 {% if not storage_scp_running %}
 <p class="caution" role="note">
   {% if not config.local.storage_scp_enabled %}
-  <strong>Accept C-STORE is off</strong>, so the PACS can't send the studies to this workstation and the run will fail.
+  <strong>Accept C-STORE is off</strong>, so a PACS that can only C-MOVE can't send the studies to this workstation, and a run against such a node will fail. A remote node set to Auto or C-GET only does not need it.
   {% else %}
-  <strong>The local Storage SCP isn't listening</strong>, so the PACS can't send the studies to this workstation and the run will fail.
+  <strong>The local Storage SCP isn't listening</strong>, so a PACS that can only C-MOVE can't send the studies to this workstation, and a run against such a node will fail. A remote node set to Auto or C-GET only does not need it.
   {% endif %}
   <a href="{{ href('/config/local') }}">Open Local DICOM AE</a>
 </p>

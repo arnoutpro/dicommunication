@@ -1,0 +1,123 @@
+{# One series in the viewer. `stage` is built by routes/viewer.py. #}
+{% if stage.error %}
+<p class="viewer-note fail">{{ stage.error }}</p>
+{% if stage.details %}{% with details=stage.details, open_details=true %}{% include "partials/viewer_details.html" %}{% endwith %}{% endif %}
+{% else %}
+{% set s = stage.series %}
+{% if stage.token %}<input type="hidden" name="previous" value="{{ stage.token }}" data-viewer-token>{% endif %}
+<div class="viewer-head">
+  <div class="viewer-title">
+    <strong>Series {{ s.SeriesNumber or "–" }} · {{ s.Modality }}{% if s.SeriesDescription %} · {{ s.SeriesDescription }}{% endif %}</strong>
+    <span class="muted">{{ [stage.study_date, stage.study_description] | select | join(" · ") }}</span>
+  </div>
+  {% if stage.token and not stage.waveform and not stage.documents and not stage.raw %}<label class="viewer-stretch"><input type="checkbox" data-viewer-stretch> Stretch contrast</label>{% endif %}
+  <button class="button compact" type="button" data-viewer-patient-toggle aria-expanded="false">Show patient details</button>
+</div>
+<p class="viewer-patient" data-viewer-patient hidden>
+  <span><span class="muted">Name</span> {{ stage.patient_name or "—" }}</span>
+  <span><span class="muted">Patient ID</span> {{ stage.patient_id or "—" }}</span>
+  <span><span class="muted">Accession</span> {{ stage.accession or "—" }}</span>
+</p>
+{% if stage.reports %}
+<div class="viewer-reports">
+  {% for report in stage.reports %}
+  <article class="viewer-report">
+    <h4>{{ report.document_title or "Structured Report" }}
+      <span class="muted">{{ [report.completion_flag, report.verification_flag] | select | join(" · ") }}</span></h4>
+    {% if report.findings %}<h5>Findings</h5><pre class="find-sr-prose">{{ report.findings }}</pre>{% endif %}
+    {% if report.impression %}<h5>Impression</h5><pre class="find-sr-prose">{{ report.impression }}</pre>{% endif %}
+    <details{% if not report.findings and not report.impression %} open{% endif %}>
+      <summary>Content ({{ report["items"] | length }} items{% if report.truncated %}, cut at {{ stage.reports_item_cap }}{% endif %})</summary>
+      {% if report["items"] %}
+      <div class="table-wrap">
+        <table class="find-sr-tree">
+          <thead><tr><th>Concept</th><th>Type</th><th>Value</th></tr></thead>
+          <tbody>
+            {% for item in report["items"] %}
+            <tr><td style="padding-left: {{ (item.depth|int) * 1.1 + 0.4 }}rem">{{ item.name }}</td><td>{{ item.value_type }}</td><td>{{ item.value }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p class="hint">This report has no content to show.</p>{% endif %}
+    </details>
+  </article>
+  {% endfor %}
+  {% if stage.reports_cut %}<p class="hint">Only the first {{ stage.reports | length }} reports of this series are shown.</p>{% endif %}
+</div>
+<p class="hint">This series is a report, so it is shown as text. The report text can name the patient, and that cannot be hidden here.</p>
+{% elif stage.raw %}
+{% set raw = stage.raw %}
+{% set has_pdf = raw.payloads and raw.payloads[0].kind == "pdf" %}
+<p class="viewer-note">{% if has_pdf %}This {{ raw.sop_class }} object holds a PDF.{% else %}The quick viewer has no picture for this object ({{ raw.sop_class }}), so here is what it holds.{% endif %}{% if raw.objects > 1 %} The series has {{ raw.objects }} objects; this is the first.{% endif %}</p>
+{% if raw.payloads %}
+<div class="viewer-raw">
+  {% for blob in raw.payloads %}
+  <section class="viewer-payload">
+    <h4>{{ blob.name }} <code>{{ blob.path }}</code> <span class="muted">{{ "{:,}".format(blob.size) }} bytes · {{ blob.kind }}</span></h4>
+    {% if blob.kind == "pdf" %}
+    <iframe class="viewer-pdf" title="PDF in {{ blob.path }}" src="{{ href('/tools/c-find-advanced/view/' ~ stage.token ~ '/blob/' ~ blob.number) }}"></iframe>
+    <p class="hint"><a href="{{ href('/tools/c-find-advanced/view/' ~ stage.token ~ '/blob/' ~ blob.number) }}" target="_blank" rel="noopener">Open in a new tab</a> if it does not show here.</p>
+    {% elif blob.kind in ("png", "jpeg") %}
+    <img class="viewer-blob-image" alt="Image stored in {{ blob.path }}" src="{{ href('/tools/c-find-advanced/view/' ~ stage.token ~ '/blob/' ~ blob.number) }}">
+    {% elif blob.kind in ("xml", "text") %}
+    <pre class="viewer-text">{{ blob.text }}</pre>
+    {% if blob.text_cut %}<p class="hint">Only the first {{ "{:,}".format(blob.text | length) }} characters are shown.</p>{% endif %}
+    {% else %}
+    <p class="hint">{{ blob.kind | capitalize }} data the quick viewer cannot show.</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+<p class="hint">It has no large values (no private data, document or picture) to show.</p>
+{% endif %}
+<details class="viewer-details">
+  <summary>Attributes ({{ raw.elements | length }}{% if raw.elements_cut %}, cut{% endif %})</summary>
+  <div class="table-wrap">
+    <table class="context-table viewer-attributes">
+      <thead><tr><th>Tag</th><th>Name</th><th>VR</th><th>Bytes</th><th>Value</th></tr></thead>
+      <tbody>
+        {% for row in raw.elements %}
+        <tr><td><code>{{ row.tag }}</code></td><td style="padding-left: {{ row.depth * 1.1 + 0.4 }}rem">{{ row.name }}{% if row.private %} <span class="badge">private</span>{% endif %}</td><td>{{ row.vr }}</td><td>{{ row.size if row.size is not none else "" }}</td><td>{{ row.value }}{% if row.kind %} <span class="muted">{{ row.kind }}</span>{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="hint">Values of attributes that identify a person are not printed here. The text of a private value can still name the patient, and that cannot be hidden.</p>
+</details>
+{% elif stage.documents %}
+<div class="viewer-docs">
+  {% for n in range(stage.documents) %}
+  <iframe class="viewer-pdf" title="PDF {{ n + 1 }} of {{ stage.documents }}" src="{{ href('/tools/c-find-advanced/view/' ~ stage.token ~ '/' ~ n ~ '.pdf') }}"></iframe>
+  <p class="hint"><a href="{{ href('/tools/c-find-advanced/view/' ~ stage.token ~ '/' ~ n ~ '.pdf') }}" target="_blank" rel="noopener">Open PDF {{ n + 1 }} in a new tab</a> if it does not show here.</p>
+  {% endfor %}
+</div>
+<p class="hint">A PDF is shown with your browser's own PDF viewer and held in memory only for a few minutes. Its text can name the patient, and that cannot be hidden here.</p>
+{% else %}
+{% if stage.render_error %}
+<p class="viewer-note fail">{{ stage.render_error }}</p>
+{% else %}
+<div class="viewer-canvas{% if stage.waveform %} is-waveform{% endif %}" data-viewer-canvas
+     data-viewer-src="{{ href('/tools/c-find-advanced/view/' ~ stage.token ~ '/') }}"
+     data-viewer-count="{{ stage.pages }}" tabindex="0">
+  <img alt="{% if stage.waveform %}Waveform{% else %}Image{% endif %} of the series" data-viewer-img>
+  <p class="viewer-note fail" data-viewer-error hidden>This {% if stage.waveform %}waveform{% else %}image{% endif %} can't be shown.</p>
+</div>
+{% if stage.pages > 1 %}
+<div class="viewer-controls">
+  <input type="range" min="1" max="{{ stage.pages }}" value="1" data-viewer-slider aria-label="Page number">
+  <span class="viewer-pos" data-viewer-pos>1 / {{ stage.pages }}</span>
+</div>
+{% else %}
+<div class="viewer-controls" hidden><input type="range" min="1" max="1" value="1" data-viewer-slider><span data-viewer-pos>1 / 1</span></div>
+{% endif %}
+{% endif %}
+{% if stage.waveform %}
+<p class="hint">A quick look at the waveform, not a measurement: every channel is drawn on one common scale (grid: 0.2 s and 1 s), with no filters or calipers. Burned-in or typed patient text can't be hidden.</p>
+{% else %}
+<p class="hint">A quick look, not for diagnosis: images are scaled down and held in memory only for a few minutes. Scroll, use the arrow keys or drag the slider. Burned-in patient text in an image can't be hidden.{% if stage.truncated %} Only the first {{ stage.pages }} of a longer series are loaded.{% endif %}</p>
+{% endif %}
+{% endif %}
+{% if stage.details %}{% with details=stage.details, open_details=false %}{% include "partials/viewer_details.html" %}{% endwith %}{% endif %}
+{% endif %}

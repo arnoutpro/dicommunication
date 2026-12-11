@@ -1,0 +1,27 @@
+{# Result of Configuration > Remote nodes > Test connection (app/node_test.py). #}
+{% if problem %}
+<p class="hint fail-text">{{ problem }}</p>
+{% else %}
+<article class="result {% if outcome.ok %}ok{% else %}fail{% endif %}">
+  <header>
+    <span class="badge {% if outcome.ok %}ok{% else %}fail{% endif %}">{% if outcome.ok %}Reachable{% else %}Failed{% endif %}</span>
+    <div>
+      <strong>{{ node.name }}</strong> <span class="muted">{{ node.ae_title }} · {{ node.endpoint }}</span>
+      <p>{{ outcome.conclusion }}</p>
+    </div>
+    <span class="muted">{{ outcome.duration_ms }} ms</span>
+  </header>
+  <ol class="steps">
+    {% for check in outcome.checks %}
+    <li>
+      <span class="dot {{ 'ok' if check.status == 'ok' else 'fail' if check.status == 'fail' else 'warn' }}"></span>
+      <div>
+        <strong>{{ check.name }}</strong>
+        <p>{{ check.message }}</p>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  <p class="hint">Nothing was stored or retrieved. The C-MOVE destination line asks for a study that does not exist, so no patient data is involved.</p>
+</article>
+{% endif %}

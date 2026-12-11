@@ -27,6 +27,7 @@ from app.shell import (
     display_tool_name,
 )
 from app.tools import category_label, get_tool, list_tools, list_tools_by_category
+from app.tools.find_keys import STUDY_FILTERS
 
 BASE_DIR = package_dir()
 
@@ -119,7 +120,13 @@ def study_query_from_form(form: Any) -> dict[str, Any]:
         "accession_number": str(form.get("accession_number") or "").strip(),
         "study_date": str(form.get("study_date") or "").strip(),
         "modalities": [v for v in form.getlist("modality") if v],
+        **{field: str(form.get(field) or "").strip() for field in STUDY_FILTERS},
     }
+
+
+def study_filter_options(query: dict[str, Any]) -> dict[str, str]:
+    """The extra Study-level filters of a query, for a tool's options."""
+    return {field: str(query.get(field) or "") for field in STUDY_FILTERS}
 
 
 def _check_operator_limits(request: Request, tool_id: str, options: dict[str, Any] | None, manual_remote: RemoteNode | None) -> None:
@@ -161,8 +168,8 @@ def execute_tool(
     try:
         local = config.calling_ae(identity_id or None)
     except KeyError as exc:
-        raise HTTPException(status_code=400, detail="Virtual local AE not found") from exc
-    if tool_id in ("c-find-advanced", "tag-editor", "anonymize", "dicom-cleaner"):
+        raise HTTPException(status_code=400, detail="Present as: the AE Title is not valid, or that virtual AE no longer exists") from exc
+    if tool_id in ("c-find-advanced", "tag-editor", "anonymize", "dicom-cleaner", "dicom-send"):
         options = dict(options or {})
         scp = getattr(app.state, "mwl_scp", None)
         options.setdefault("_listen_ae", config.local.ae_title)
@@ -172,7 +179,7 @@ def execute_tool(
             bool(scp and scp.running and config.local.storage_scp_enabled),
         )
         options.setdefault("_storage_error", getattr(scp, "last_error", None) if scp else None)
-    if tool_id in ("dicom-cleaner", "send-image"):
+    if tool_id in ("dicom-cleaner", "dicom-send", "send-image"):
         options = dict(options or {})
         options.setdefault("_remotes", {node.id: node for node in config.remotes})
     result = tool.run(local, remote, options)

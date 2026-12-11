@@ -33,16 +33,16 @@ from typing import Any
 from pydicom.dataset import Dataset
 from pynetdicom.sop_class import (
     StudyRootQueryRetrieveInformationModelFind,
-    StudyRootQueryRetrieveInformationModelMove,
 )
 
 from app.dicom_client import associate, capture_pynetdicom_log, context_rows, reject_reason, rejected_sop_message
 from app.models import LocalAE, RemoteNode, ToolResult, ToolStep
 from app.mwl_scp import STORAGE_INBOX
+from app.retrieve import METHOD_LABELS, Retriever, retrieve_gate
 from app.tools.anon_engine import MODE_LABELS, MODES, AnonBatch
 from app.tools.base import BaseTool, elapsed_ms
 from app.tools.find_advanced import retrieve_storage_gate_message
-from app.tools.find_keys import build_identifier, normalize_da, record_from_dataset
+from app.tools.find_keys import build_identifier, normalize_da, record_from_dataset, study_filter_values
 from app.tools.registry import register
 
 PENDING = {0xFF00, 0xFF01}
@@ -259,115 +259,95 @@ def _selection_label(entity: dict[str, Any]) -> str:
     return f"{kind} …{uid[-8:]}"
 
 
+def _move_summary(status: Any, identifier: Any) -> dict[str, Any]:
+    """The numbers a C-MOVE response carries, for the retrieve details: its status and how many
+    sub-operations (C-STOREs to this computer) are done, failed, warned about or still to do."""
+    summary: dict[str, Any] = {"status": f"0x{int(status.Status):04X}"}
+    for key, keyword in (
+        ("completed", "NumberOfCompletedSuboperations"),
+        ("failed", "NumberOfFailedSuboperations"),
+        ("warning", "NumberOfWarningSuboperations"),
+        ("remaining", "NumberOfRemainingSuboperations"),
+    ):
+        value = getattr(status, keyword, None)
+        if value is not None:
+            summary[key] = int(value)
+    failed = getattr(identifier, "FailedSOPInstanceUIDList", None) if identifier is not None else None
+    if failed:
+        values = failed.split("\\") if isinstance(failed, str) else [str(uid) for uid in failed]
+        summary["failed_uids"] = [value for value in values if value][:20]
+    return summary
+
+
 def _retrieve_selections(
-    local: LocalAE, remote: RemoteNode, entities: list[dict[str, Any]], dest_ae: str
+    local: LocalAE,
+    remote: RemoteNode,
+    entities: list[dict[str, Any]],
+    dest_ae: str,
+    move_ready: bool = True,
 ) -> tuple[list[Dataset], str | None, list[dict[str, Any]], list[dict[str, Any]]]:
-    """One C-MOVE per selection, all captured together. Returns the datasets, the last error, the
-    association contexts and one outcome per selection (``label``, ``count``, ``error``).
+    """One retrieve (C-GET or C-MOVE, see app/retrieve.py) per selection, all captured together.
+    Returns the datasets, the last error, the association contexts and one outcome per selection
+    (``label``, ``count``, ``error``, ``method``).
 
     A selection that gets nothing because the PACS closed the association (some PACS allow only a
     few moves per association) is retried once on a new association, and later selections carry on
     on the new one; before, everything after the first dropped association was silently lost."""
     STORAGE_INBOX.begin()
-    contexts: list[dict[str, Any]] = []
-    assoc = None
+    retriever = Retriever(local, remote, dest_ae, move_ready=move_ready)
     error: str | None = None
     outcomes: list[dict[str, Any]] = []
-
-    def open_association():
-        nonlocal contexts
-        _ae, new_assoc = associate(local, remote, [StudyRootQueryRetrieveInformationModelMove])
-        rows = context_rows(new_assoc)
-        if not contexts:
-            contexts = rows
-        rejected = rejected_sop_message(
-            rows,
-            "Study Root Query/Retrieve MOVE",
-            "The remote must accept C-MOVE (not C-GET) and know this AE as a destination.",
-        )
-        if not getattr(new_assoc, "is_established", False):
-            return None, rejected or reject_reason(new_assoc)
-        if not new_assoc.accepted_contexts:
-            new_assoc.release()
-            return None, rejected or "Study Root Query/Retrieve MOVE was not accepted."
-        return new_assoc, None
-
-    def close(current) -> None:
-        if current is not None and getattr(current, "is_established", False):
-            try:
-                current.release()
-            except Exception:  # noqa: BLE001
-                try:
-                    current.abort()
-                except Exception:  # noqa: BLE001
-                    pass
-
     try:
         for entity in entities:
-            before = STORAGE_INBOX.count()
-            note = ""
-            for attempt in (1, 2):
-                if assoc is None or not getattr(assoc, "is_established", False):
-                    assoc, open_error = open_association()
-                    if assoc is None:
-                        if not outcomes and attempt == 1 and not STORAGE_INBOX.count():
-                            # Could not connect at all for the first selection: report why and stop.
-                            return [], open_error, contexts, []
-                        note = open_error or "Could not connect to the PACS."
-                        break
-                identifier = _move_identifier(entity)
-                note = ""
-                lost = False
-                try:
-                    for status, _remaining in assoc.send_c_move(
-                        identifier, dest_ae, StudyRootQueryRetrieveInformationModelMove
-                    ):
-                        if not status:
-                            note = "No C-MOVE response (timeout, abort, or invalid PDU)."
-                            lost = True
-                            break
-                        code = int(status.Status)
-                        if code in PENDING:
-                            continue
-                        if code != 0x0000:
-                            note = f"C-MOVE status 0x{code:04X}"
-                        break
-                except Exception as exc:  # noqa: BLE001 — a dropped association must not crash the request
-                    note = f"{type(exc).__name__}: {exc}"
-                    lost = True
-                got = STORAGE_INBOX.count() - before
-                # No answer at all means the association is gone, even when it has not noticed yet.
-                dropped = lost or not getattr(assoc, "is_established", False)
-                if dropped:
-                    if lost:
-                        try:
-                            assoc.abort()
-                        except Exception:  # noqa: BLE001
-                            pass
-                    assoc = None
-                if got == 0 and dropped and attempt == 1:
-                    continue  # the PACS closed the association: try this selection once on a new one
-                break
-            got = STORAGE_INBOX.count() - before
+            result = retriever.fetch(_move_identifier(entity))
+            if result.open_failed and not outcomes and not STORAGE_INBOX.count():
+                # Could not connect at all for the first selection: report why and stop.
+                return [], result.error, retriever.contexts, []
+            note = result.error
+            label = _selection_label(entity)
             if note:
-                error = f"{_selection_label(entity)}: {note}"
-            outcomes.append({"label": _selection_label(entity), "count": got, "error": note})
-        close(assoc)
+                error = f"{label}: {note}"
+            outcomes.append(
+                {
+                    "label": label,
+                    "count": result.got,
+                    "error": note,
+                    "method": METHOD_LABELS.get(result.method, ""),
+                    "notes": result.notes,
+                    **result.summary,
+                }
+            )
+        retriever.close()
         time.sleep(0.05)
-        return STORAGE_INBOX.finish(), error, contexts, outcomes
+        return STORAGE_INBOX.finish(), error, retriever.contexts, outcomes
     finally:
-        if assoc is not None and getattr(assoc, "is_established", False):
-            try:
-                assoc.abort()
-            except Exception:  # noqa: BLE001
-                pass
+        retriever.abort()
         STORAGE_INBOX.finish()
 
 
+def _method_suffix(outcomes: list[dict[str, Any]]) -> str:
+    """" (with C-GET)" for a result line, naming the method(s) that delivered; "" when nothing did."""
+    used = [m for m in dict.fromkeys(item.get("method") for item in outcomes if item.get("count")) if m]
+    return f" (with {' and '.join(used)})" if used else ""
+
+
+def retrieve_summary(outcomes: list[dict[str, Any]]) -> str:
+    """" Retrieved with C-GET." for a result's summary line, plus why Auto fell back when it did; "" when
+    nothing was retrieved."""
+    used = [m for m in dict.fromkeys(item.get("method") for item in outcomes if item.get("count")) if m]
+    if not used:
+        return ""
+    text = f" Retrieved with {' and '.join(used)}."
+    notes = [note for item in outcomes for note in item.get("notes") or []]
+    if notes:
+        text += f" {notes[0]}."
+    return text
+
+
 def _retrieve_many(
-    local: LocalAE, remote: RemoteNode, entities: list[dict[str, Any]], dest_ae: str
+    local: LocalAE, remote: RemoteNode, entities: list[dict[str, Any]], dest_ae: str, move_ready: bool = True
 ) -> tuple[list[Dataset], str | None, list[dict[str, Any]]]:
-    datasets, error, contexts, _outcomes = _retrieve_selections(local, remote, entities, dest_ae)
+    datasets, error, contexts, _outcomes = _retrieve_selections(local, remote, entities, dest_ae, move_ready)
     return datasets, error, contexts
 
 
@@ -540,6 +520,10 @@ class AnonymizeTool(BaseTool):
             values["AccessionNumber"] = accession_number
         if modality:
             values["ModalitiesInStudy"] = modality
+        try:
+            values.update(study_filter_values(options))
+        except ValueError as exc:
+            return ToolResult(tool_id=self.id, tool_name=self.name, ok=False, summary=str(exc), remote_id=remote.id, remote_name=remote.name)
 
         started = time.perf_counter()
         with capture_pynetdicom_log() as log_stream:
@@ -656,6 +640,7 @@ class AnonymizeTool(BaseTool):
             dest_ae=dest_ae, port=int(local.port), calling_ae=local.ae_title,
             enabled=storage_enabled, running=storage_running, storage_error=storage_error,
         )
+        blocked, move_ready = retrieve_gate(remote, blocked)
         if blocked:
             return ToolResult(
                 tool_id=self.id, tool_name=self.name, ok=False, summary=blocked,
@@ -667,11 +652,11 @@ class AnonymizeTool(BaseTool):
         records: list[dict[str, Any]] = []
         with capture_pynetdicom_log() as log_stream:
             move_started = time.perf_counter()
-            datasets, move_error, contexts, outcomes = _retrieve_selections(local, remote, entities, dest_ae)
+            datasets, move_error, contexts, outcomes = _retrieve_selections(local, remote, entities, dest_ae, move_ready)
             if not datasets:
                 steps.append(
                     ToolStep(
-                        name="C-MOVE", ok=False,
+                        name="Retrieve", ok=False,
                         message=move_error or "No instances were stored on this AE.",
                         duration_ms=elapsed_ms(move_started),
                     )
@@ -685,13 +670,17 @@ class AnonymizeTool(BaseTool):
                 )
             empty = [item for item in outcomes if not item["count"]]
             table = "\n".join(
-                f"{item['label']}: {item['count']} instance(s)" + (f" ({item['error']})" if item["error"] else "")
+                f"{item['label']}: {item['count']} instance(s)"
+                + (f" via {item['method']}" if item.get("method") and item["count"] else "")
+                + (f" ({item['error']})" if item["error"] else "")
+                + "".join(f"\n    note: {note}" for note in item.get("notes") or [])
                 for item in outcomes
             )
             steps.append(
                 ToolStep(
-                    name="C-MOVE", ok=not empty,
+                    name="Retrieve", ok=not empty,
                     message=f"Retrieved {len(datasets)} instance(s) from {len(entities) - len(empty)} of {len(entities)} selection(s)"
+                    + _method_suffix(outcomes)
                     + (f". Nothing came back for: {'; '.join(item['label'] + (' (' + item['error'] + ')' if item['error'] else '') for item in empty)}" if empty else "")
                     + (f". Last error: {move_error}" if move_error and not empty else ""),
                     duration_ms=elapsed_ms(move_started),
@@ -785,10 +774,10 @@ class AnonymizeTool(BaseTool):
 
         ok = bool(anonymized) and bool(steps) and all(step.ok for step in steps)
         if ok:
-            summary = f"Anonymized and exported {len(anonymized)} instance(s) to {final_path}"
+            summary = f"Anonymized and exported {len(anonymized)} instance(s) to {final_path}." + retrieve_summary(outcomes)
         elif anonymized:
             problems = [step.message for step in steps if not step.ok and step.name != "Export"]
-            summary = f"Exported {len(anonymized)} instance(s) to {final_path}, but not everything: " + " | ".join(problems)
+            summary = f"Exported {len(anonymized)} instance(s) to {final_path}, but not everything: " + " | ".join(problems) + retrieve_summary(outcomes)
         else:
             summary = next((s.message for s in steps if not s.ok), "Anonymize run failed")
         return ToolResult(

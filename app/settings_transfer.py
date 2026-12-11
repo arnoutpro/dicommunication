@@ -53,7 +53,7 @@ DEFAULT_EXPORT = (SECTION_REMOTES, SECTION_IDENTITIES, SECTION_RULES)
 DEFAULT_IMPORT = (SECTION_REMOTES, SECTION_IDENTITIES, SECTION_QUERIES, SECTION_RULES)
 
 # A rule's run bookkeeping is not part of its settings.
-_RULE_STATE_FIELDS = ("status", "seen_study_uids", "last_run_at", "next_run_at", "last_run_ok", "last_error", "created_at", "updated_at")
+_RULE_STATE_FIELDS = ("status", "seen_study_uids", "pdf_sent_keys", "last_run_at", "next_run_at", "last_run_ok", "last_error", "created_at", "updated_at")
 
 ADD, UPDATE, SAME = "add", "update", "same"
 
@@ -75,7 +75,7 @@ def export_settings(store: ConfigStore, sections: list[str] | tuple[str, ...]) -
     if SECTION_IDENTITIES in chosen:
         body[SECTION_IDENTITIES] = [item.model_dump(mode="json") for item in config.identities]
     if SECTION_LOCAL in chosen:
-        body[SECTION_LOCAL] = config.local.model_dump(mode="json")
+        body[SECTION_LOCAL] = config.local.model_dump(mode="json", exclude={"listener_paused"})  # runtime state, not a setting
     if SECTION_QUERIES in chosen:
         body[SECTION_QUERIES] = [item.model_dump(mode="json", exclude={"created_at", "updated_at"}) for item in store.list_saved_queries()]
     if SECTION_RULES in chosen:
@@ -287,7 +287,7 @@ def plan_import(store: ConfigStore, parsed: ParsedSettings, sections: list[str] 
             if action != SAME:
                 plan._remotes.append((action, incoming))
     if SECTION_LOCAL in chosen and parsed.local is not None:
-        same = parsed.local.model_dump(mode="json") == config.local.model_dump(mode="json")
+        same = parsed.local.model_dump(mode="json", exclude={"listener_paused"}) == config.local.model_dump(mode="json", exclude={"listener_paused"})
         plan.items.append(PlanItem(SECTION_LOCAL, parsed.local.ae_title, SAME if same else UPDATE, "replaces this workstation's AE settings" if not same else ""))
         if not same:
             plan._local = parsed.local
@@ -312,7 +312,7 @@ def plan_import(store: ConfigStore, parsed: ParsedSettings, sections: list[str] 
                     "identity_id": identity_ids.get(query.identity_id, query.identity_id),
                 }
             )
-            if incoming.identity_id and incoming.identity_id not in known_identities:
+            if incoming.identity_id and not incoming.identity_id.startswith("ae:") and incoming.identity_id not in known_identities:
                 plan.warnings.append(f"{who} uses a virtual AE that does not exist on this computer; it will fall back to this workstation's AE.")
                 incoming = incoming.model_copy(update={"identity_id": ""})
             action = ADD if current is None else SAME if _same_payload(incoming, current, {"id", "created_at", "updated_at"}) else UPDATE
@@ -327,14 +327,21 @@ def plan_import(store: ConfigStore, parsed: ParsedSettings, sections: list[str] 
             incoming = rule.model_copy(
                 update={
                     "id": current.id if current else rule.id,
-                    "source_remote_id": remote_ref(rule.source_remote_id, who),
+                    "source_remote_id": remote_ref(rule.source_remote_id, who) if rule.source_remote_id else "",
                     "destination_remote_ids": [remote_ref(item, who) for item in rule.destination_remote_ids],
+                    "pdf_destination_id": remote_ref(rule.pdf_destination_id, who) if rule.pdf_destination_id else "",
+                    "pdf_identity_id": identity_ids.get(rule.pdf_identity_id, rule.pdf_identity_id),
                 }
             )
-            ignore = {"created_at", "updated_at", "status", "seen_study_uids", "last_run_at", "next_run_at", "last_run_ok", "last_error"}
+            if incoming.pdf_identity_id and not incoming.pdf_identity_id.startswith("ae:") and incoming.pdf_identity_id not in known_identities:
+                plan.warnings.append(f"{who} presents as a virtual AE that does not exist on this computer; it will fall back to this workstation's AE.")
+                incoming = incoming.model_copy(update={"pdf_identity_id": ""})
+            ignore = {"created_at", "updated_at", "status", "seen_study_uids", "pdf_sent_keys", "last_run_at", "next_run_at", "last_run_ok", "last_error"}
             action = ADD if current is None else SAME if _same_payload(incoming, current, ignore) else UPDATE
             detail = "new rules start stopped" if action == ADD else "keeps its running state" if action == UPDATE else ""
             plan.items.append(PlanItem(SECTION_RULES, rule.name, action, detail))
+            if rule.is_folder_watch and action != SAME:
+                plan.warnings.append(f"{who} watches {rule.pdf_folder}. Check that folder exists on this computer, and that the app's account may read and write it.")
             if rule.export_dir and action != SAME:
                 plan.warnings.append(f"{who} writes files to {rule.export_dir}. Check that folder exists on this computer.")
             if action != SAME:
@@ -379,7 +386,7 @@ def apply_import(store: ConfigStore, plan: ImportPlan, on_error: Callable[[Excep
             else:
                 store.update_remote(remote.id, remote)
         if plan._local is not None:
-            store.save_local(plan._local)
+            store.save_local(plan._local.model_copy(update={"listener_paused": store.load().local.listener_paused}))
         for query in plan._queries:
             store.save_query(query)
         for action, rule in plan._rules:

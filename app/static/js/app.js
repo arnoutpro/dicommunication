@@ -240,9 +240,25 @@ function enhanceSelectMenus(root = document) {
       }
     });
 
+    // The native <select> is hidden behind this widget, so the browser cannot point at it when a
+    // required choice is missing and the form just seems to ignore the button. Say it here instead.
+    const missing = document.createElement("span");
+    missing.className = "choice-error";
+    missing.hidden = true;
+    missing.setAttribute("role", "alert");
+    missing.textContent = "Choose one";
+    wrap.appendChild(missing);
+    select.addEventListener("invalid", () => {
+      wrap.classList.add("is-invalid");
+      missing.hidden = false;
+      toggle.focus();
+    });
+
     select.addEventListener("change", () => {
       label.textContent = selectedOptionLabel(select);
       renderItems();
+      wrap.classList.remove("is-invalid");
+      missing.hidden = true;
     });
   });
 }
@@ -929,7 +945,13 @@ function initRouteRuleForm() {
     form.querySelectorAll("[data-required-when-daily]").forEach((el) => { el.required = daily; });
     form.querySelectorAll("[data-reveal-when]").forEach((el) => {
       const [name, value] = el.getAttribute("data-reveal-when").split("=");
-      el.hidden = form.querySelector(`[name="${name}"]`)?.value !== value;
+      el.hidden = !value.split("|").includes(form.querySelector(`[name="${name}"]`)?.value);
+    });
+    // A box that is only needed for one kind of rule is required only then: a required box that is
+    // hidden can never be filled in, and the browser would refuse the form without a word.
+    form.querySelectorAll("[data-required-when]").forEach((el) => {
+      const [name, value] = el.getAttribute("data-required-when").split("=");
+      el.required = value.split("|").includes(form.querySelector(`[name="${name}"]`)?.value);
     });
   }
   form.addEventListener("change", sync);
@@ -1008,14 +1030,16 @@ function initToolRemoteModeForm(scope) {
     const savedFields = form.querySelectorAll("[data-remote-mode-saved]");
     const manualFields = form.querySelectorAll("[data-remote-mode-manual]");
     const remoteSelect = form.querySelector('[name="remote_id"]');
-    const manualAeTitle = form.querySelector('[name="manual_ae_title"]');
+    // Every required box in the manual group (AE Title and Host). A required box that is hidden can
+    // never be filled in, and the browser then refuses to submit the form without saying why.
+    const manualRequired = form.querySelectorAll("[data-remote-mode-manual] [required]");
     function sync() {
       const checked = form.querySelector("[data-remote-mode-radio]:checked");
       const manual = checked ? checked.value === "manual" : false;
       savedFields.forEach((el) => { el.hidden = manual; });
       manualFields.forEach((el) => { el.hidden = !manual; });
       if (remoteSelect) remoteSelect.required = !manual;
-      if (manualAeTitle) manualAeTitle.required = manual;
+      manualRequired.forEach((el) => { el.required = manual; });
     }
     form.querySelectorAll("[data-remote-mode-radio]").forEach((radio) => {
       radio.addEventListener("change", sync);
@@ -1101,6 +1125,33 @@ document.querySelectorAll("[data-autohide]").forEach((node) => {
     node.style.display = "none";
   }, 3500);
 });
+
+// "Present as" can be a typed AE Title: the last option of the dropdown stands for it, and its value follows the box.
+function syncIdentityPick(pick) {
+  const select = pick.querySelector("select");
+  const input = pick.querySelector("[data-identity-ae]");
+  const typed = select ? select.querySelector("option[data-typed]") : null;
+  if (!select || !(input instanceof HTMLInputElement) || !typed) {
+    return;
+  }
+  const on = select.selectedOptions[0] === typed;
+  input.hidden = !on;
+  input.required = on; // a hidden box must never be required, or the form refuses to send with no sign
+  typed.value = "ae:" + input.value.trim();
+}
+function syncIdentityPicks() {
+  document.querySelectorAll("[data-identity-pick]").forEach(syncIdentityPick);
+}
+["change", "input"].forEach((type) =>
+  document.addEventListener(type, (event) => {
+    const pick = event.target instanceof Element ? event.target.closest("[data-identity-pick]") : null;
+    if (pick) {
+      syncIdentityPick(pick);
+    }
+  })
+);
+document.addEventListener("htmx:afterSwap", syncIdentityPicks);
+syncIdentityPicks();
 
 document.body.addEventListener("change", (event) => {
   const select = event.target;
@@ -1342,6 +1393,21 @@ function initHl7Editors(scope) {
   }
   root.querySelectorAll("[data-hl7-editor]").forEach(initHl7Editor);
 }
+
+// A message handed over from the HL7 analyzer (same tab; kept in sessionStorage only until it is read here).
+(function takeHl7Handoff() {
+  try {
+    const raw = document.querySelector("[data-hl7-editor] .hl7-body");
+    const text = window.sessionStorage.getItem("az-handoff-hl7-send");
+    if (text === null || !(raw instanceof HTMLTextAreaElement)) {
+      return;
+    }
+    window.sessionStorage.removeItem("az-handoff-hl7-send");
+    raw.value = text.replace(/\r\n|\r|\n/g, "\n");
+  } catch {
+    // Browser storage can be blocked; the message can be copied instead.
+  }
+})();
 
 initHl7Editors(document);
 initHl7Form(document);
@@ -1786,7 +1852,17 @@ function parseFindExport(root) {
   }
   const raw = node.tagName === "TEXTAREA" ? node.value : node.textContent;
   try {
-    return JSON.parse(raw || "null");
+    const payload = JSON.parse(raw || "null");
+    // Exports (and the column choice in the export window) follow the order the columns are shown in.
+    const table = root.querySelector("[data-find-table]");
+    if (payload && Array.isArray(payload.columns) && table) {
+      const shown = findTableColumns(table).map((cell) => cell.dataset.col);
+      payload.columns = [
+        ...shown.filter((key) => payload.columns.includes(key)),
+        ...payload.columns.filter((key) => !shown.includes(key)),
+      ];
+    }
+    return payload;
   } catch {
     return null;
   }
@@ -2506,7 +2582,8 @@ function initDicomImport() {
       const status = root.querySelector("[data-import-browse-status]");
       browse.disabled = true;
       try {
-        const response = await fetch("/api/fs/pick-directory?purpose=dicom", { method: "POST" });
+        const url = browse.dataset.importBrowse === "zip" ? "/api/fs/pick-zip" : "/api/fs/pick-directory?purpose=dicom";
+        const response = await fetch(url, { method: "POST" });
         const payload = await response.json().catch(() => ({}));
         if (response.ok && payload.path && input instanceof HTMLInputElement) {
           input.value = payload.path;
@@ -2517,9 +2594,9 @@ function initDicomImport() {
           status.hidden = false;
           status.textContent =
             response.status === 403
-              ? "Your account may not use the folder dialog. Type a folder from the allowed list."
+              ? "Your account may not use the dialog. Type a path from the allowed list."
               : response.status === 400
-                ? "No folder was chosen, or this computer could not show a folder dialog. Type the path instead."
+                ? "Nothing was chosen, or this computer could not show a dialog. Type the path instead."
                 : payload.detail || "The folder dialog is not available. Type the path instead.";
         }
       } catch (error) {
@@ -2832,7 +2909,10 @@ document.addEventListener("click", (event) => {
   const patientSummary = event.target.closest("[data-find-patient-summary]");
   const row = event.target.closest("[data-find-row]");
   const result = event.target.closest("[data-find-result]");
-  if (copy && result) {
+  const view = event.target.closest("[data-viewer-open]");
+  if (view && result) {
+    openFindViewer(view, result);
+  } else if (copy && result) {
     copyFindTable(result);
   } else if (csv && result) {
     downloadFindCsv(result);
@@ -3007,5 +3087,327 @@ document.body.addEventListener("htmx:responseError", (event) => {
   if (target) {
     target.innerHTML =
       '<article class="result fail"><header><span class="badge fail">Fail</span><div><strong>Request failed</strong><p>The tool could not be started. Check the application logs.</p></div></header></article>';
+  }
+});
+
+
+// Quick viewer (Dicomtag Analytics "View" column): a few images of one series, scrolled through in a dialog.
+function openFindViewer(button, result) {
+  const form = findAdvancedForm();
+  const dialog = result.querySelector("[data-find-viewer-dialog]");
+  const body = dialog ? dialog.querySelector("[data-find-viewer-body]") : null;
+  if (!form || !body || typeof htmx === "undefined") {
+    return;
+  }
+  const field = (name) => {
+    const input = form.querySelector(`[name="${name}"]`);
+    return input ? input.value : "";
+  };
+  body.innerHTML = '<p class="hint viewer-note">Fetching the series list and the first images…</p>';
+  if (!dialog.open) {
+    dialog.showModal();
+  }
+  htmx.ajax("POST", dialog.getAttribute("data-viewer-url"), {
+    target: body,
+    swap: "innerHTML",
+    values: {
+      remote_id: field("remote_id"),
+      identity_id: field("identity_id"),
+      study_uid: button.getAttribute("data-study-uid") || "",
+      series_uid: button.getAttribute("data-series-uid") || "",
+    },
+  });
+}
+
+function viewerCanvas(node) {
+  const stage = node instanceof Element ? node.closest("[data-viewer-stage]") : null;
+  return stage ? stage.querySelector("[data-viewer-canvas]") : null;
+}
+
+function viewerShow(canvas, page) {
+  const count = Number(canvas.getAttribute("data-viewer-count")) || 1;
+  const next = Math.min(Math.max(page, 0), count - 1);
+  const stage = canvas.closest("[data-viewer-stage]");
+  const stretch = stage.querySelector("[data-viewer-stretch]")?.checked ? 1 : 0;
+  const base = canvas.getAttribute("data-viewer-src");
+  const img = canvas.querySelector("[data-viewer-img]");
+  const error = canvas.querySelector("[data-viewer-error]");
+  canvas.dataset.page = String(next);
+  error.hidden = true;
+  img.hidden = false;
+  img.src = `${base}${next}.png?stretch=${stretch}`;
+  stage.querySelector("[data-viewer-slider]").value = String(next + 1);
+  stage.querySelector("[data-viewer-pos]").textContent = `${next + 1} / ${count}`;
+  [next + 1, next + 2].forEach((ahead) => {
+    if (ahead < count) {
+      new Image().src = `${base}${ahead}.png?stretch=${stretch}`;
+    }
+  });
+}
+
+function viewerStep(canvas, delta) {
+  viewerShow(canvas, (Number(canvas.dataset.page) || 0) + delta);
+}
+
+document.body.addEventListener("htmx:afterSwap", (event) => {
+  const target = event.detail && event.detail.target;
+  const canvas = target instanceof Element ? target.querySelector("[data-viewer-canvas]") : null;
+  if (canvas && !canvas.dataset.ready) {
+    canvas.dataset.ready = "1";
+    canvas.querySelector("[data-viewer-img]").addEventListener("error", () => {
+      canvas.querySelector("[data-viewer-img]").hidden = true;
+      canvas.querySelector("[data-viewer-error]").hidden = false;
+    });
+    viewerShow(canvas, 0);
+    canvas.focus({ preventScroll: true });
+  }
+});
+
+document.addEventListener("click", (event) => {
+  const series = event.target.closest("[data-viewer-series]");
+  if (series) {
+    series.closest("ul")?.querySelectorAll(".is-current").forEach((item) => item.classList.remove("is-current"));
+    series.classList.add("is-current");
+    return;
+  }
+  const toggle = event.target.closest("[data-viewer-patient-toggle]");
+  if (toggle) {
+    const patient = toggle.closest("[data-viewer-stage]").querySelector("[data-viewer-patient]");
+    patient.hidden = !patient.hidden;
+    toggle.setAttribute("aria-expanded", patient.hidden ? "false" : "true");
+    toggle.textContent = patient.hidden ? "Show patient details" : "Hide patient details";
+  }
+});
+
+document.addEventListener("input", (event) => {
+  const slider = event.target.closest("[data-viewer-slider]");
+  const canvas = slider ? viewerCanvas(slider) : null;
+  if (canvas) {
+    viewerShow(canvas, Number(slider.value) - 1);
+  }
+});
+
+document.addEventListener("change", (event) => {
+  const stretch = event.target.closest("[data-viewer-stretch]");
+  const canvas = stretch ? viewerCanvas(stretch) : null;
+  if (canvas) {
+    viewerShow(canvas, Number(canvas.dataset.page) || 0);
+  }
+});
+
+document.addEventListener(
+  "wheel",
+  (event) => {
+    const canvas = event.target instanceof Element ? event.target.closest("[data-viewer-canvas]") : null;
+    if (canvas) {
+      event.preventDefault();
+      viewerStep(canvas, event.deltaY > 0 ? 1 : -1);
+    }
+  },
+  { passive: false },
+);
+
+document.addEventListener("keydown", (event) => {
+  const dialog = document.querySelector("[data-find-viewer-dialog][open]");
+  const canvas = dialog ? dialog.querySelector("[data-viewer-canvas]") : null;
+  if (!canvas || (event.target instanceof Element && event.target.closest("input[type=text], textarea, select"))) {
+    return;
+  }
+  const keys = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1, PageUp: -10, PageDown: 10 };
+  if (event.key in keys) {
+    event.preventDefault();
+    viewerStep(canvas, keys[event.key]);
+  } else if (event.key === "Home" || event.key === "End") {
+    event.preventDefault();
+    viewerShow(canvas, event.key === "Home" ? 0 : Number(canvas.getAttribute("data-viewer-count")));
+  }
+});
+
+// Closing the viewer drops what it held right away instead of waiting for the few minutes to pass.
+document.addEventListener(
+  "close",
+  (event) => {
+    const dialog = event.target;
+    if (!(dialog instanceof HTMLElement) || !dialog.matches("[data-find-viewer-dialog]")) {
+      return;
+    }
+    const body = dialog.querySelector("[data-find-viewer-body]");
+    const tokens = [...dialog.querySelectorAll("[data-viewer-token]")].map((input) => input.value);
+    if (tokens.length) {
+      const data = new URLSearchParams();
+      tokens.forEach((token) => data.append("token", token));
+      fetch(dialog.getAttribute("data-viewer-release-url"), { method: "POST", body: data }).catch(() => {});
+    }
+    if (body) {
+      body.innerHTML = "";
+    }
+  },
+  true,
+);
+
+
+// Result columns: drag a header (or Alt+Left / Alt+Right on it) to move a column. The order is kept in this
+// browser only, and applies to every later result that has those columns. The View column stays first.
+const FIND_COLUMN_ORDER_KEY = "dicommunication.findColumnOrder";
+
+function loadFindColumnOrder() {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(FIND_COLUMN_ORDER_KEY) || "[]");
+    return Array.isArray(saved) ? saved.filter((key) => typeof key === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveFindColumnOrder(order) {
+  try {
+    if (order.length) {
+      window.localStorage.setItem(FIND_COLUMN_ORDER_KEY, JSON.stringify(order));
+    } else {
+      window.localStorage.removeItem(FIND_COLUMN_ORDER_KEY);
+    }
+  } catch {
+    // Browser storage can be blocked; the order then lasts until the next result.
+  }
+}
+
+function findTableColumns(table) {
+  const head = table.tHead && table.tHead.rows[0];
+  return head ? [...head.cells].filter((cell) => cell.dataset.col) : [];
+}
+
+function setFindColumnOrder(table, keys) {
+  const place = (row, attribute) => {
+    const byKey = new Map();
+    const fixed = [];
+    [...row.cells].forEach((cell) => {
+      const key = attribute === "col" ? cell.dataset.col : cell.dataset.key;
+      if (key) {
+        byKey.set(key, cell);
+      } else {
+        fixed.push(cell);
+      }
+    });
+    row.append(...fixed, ...keys.map((key) => byKey.get(key)).filter(Boolean));
+  };
+  place(table.tHead.rows[0], "col");
+  [...table.tBodies].forEach((body) => [...body.rows].forEach((row) => place(row, "key")));
+}
+
+function applyFindColumnOrder(root) {
+  const saved = loadFindColumnOrder();
+  (root || document).querySelectorAll("[data-find-table]").forEach((table) => {
+    const keys = findTableColumns(table).map((cell) => cell.dataset.col);
+    if (!keys.length) {
+      return;
+    }
+    const rank = (key) => (saved.includes(key) ? saved.indexOf(key) : saved.length + keys.indexOf(key));
+    const wanted = [...keys].sort((a, b) => rank(a) - rank(b));
+    if (wanted.some((key, index) => key !== keys[index])) {
+      setFindColumnOrder(table, wanted);
+    }
+    const result = table.closest("[data-find-result]");
+    const reset = result ? result.querySelector("[data-find-columns-reset]") : null;
+    if (reset) {
+      reset.hidden = !saved.length;
+    }
+  });
+}
+
+function moveFindColumn(table, key, targetKey, after) {
+  const keys = findTableColumns(table).map((cell) => cell.dataset.col).filter((item) => item !== key);
+  const at = keys.indexOf(targetKey);
+  if (at < 0 || key === targetKey) {
+    return;
+  }
+  keys.splice(after ? at + 1 : at, 0, key);
+  setFindColumnOrder(table, keys);
+  saveFindColumnOrder([...keys, ...loadFindColumnOrder().filter((item) => !keys.includes(item))]);
+  const reset = table.closest("[data-find-result]")?.querySelector("[data-find-columns-reset]");
+  if (reset) {
+    reset.hidden = false;
+  }
+}
+
+let findDraggedColumn = null;
+
+function clearFindDropMarks(table) {
+  table.querySelectorAll("th.drop-before, th.drop-after").forEach((cell) => cell.classList.remove("drop-before", "drop-after"));
+}
+
+document.addEventListener("dragstart", (event) => {
+  const head = event.target instanceof Element ? event.target.closest("th[data-col]") : null;
+  if (!head) {
+    return;
+  }
+  findDraggedColumn = head.dataset.col;
+  head.classList.add("is-dragging");
+  event.dataTransfer.effectAllowed = "move";
+  event.dataTransfer.setData("text/plain", head.dataset.col);
+});
+
+document.addEventListener("dragover", (event) => {
+  const head = event.target instanceof Element ? event.target.closest("th[data-col]") : null;
+  if (!head || !findDraggedColumn) {
+    return;
+  }
+  event.preventDefault();
+  const table = head.closest("table");
+  clearFindDropMarks(table);
+  const box = head.getBoundingClientRect();
+  head.classList.add(event.clientX > box.left + box.width / 2 ? "drop-after" : "drop-before");
+});
+
+document.addEventListener("drop", (event) => {
+  const head = event.target instanceof Element ? event.target.closest("th[data-col]") : null;
+  if (!head || !findDraggedColumn) {
+    return;
+  }
+  event.preventDefault();
+  const table = head.closest("table");
+  moveFindColumn(table, findDraggedColumn, head.dataset.col, head.classList.contains("drop-after"));
+  clearFindDropMarks(table);
+});
+
+document.addEventListener("dragend", () => {
+  findDraggedColumn = null;
+  document.querySelectorAll("th.is-dragging").forEach((cell) => cell.classList.remove("is-dragging"));
+  document.querySelectorAll("th.drop-before, th.drop-after").forEach((cell) => cell.classList.remove("drop-before", "drop-after"));
+});
+
+document.addEventListener("keydown", (event) => {
+  const head = event.target instanceof Element ? event.target.closest("th[data-col]") : null;
+  if (!head || !event.altKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) {
+    return;
+  }
+  event.preventDefault();
+  const table = head.closest("table");
+  const keys = findTableColumns(table).map((cell) => cell.dataset.col);
+  const at = keys.indexOf(head.dataset.col) + (event.key === "ArrowLeft" ? -1 : 1);
+  if (at >= 0 && at < keys.length) {
+    moveFindColumn(table, head.dataset.col, keys[at], event.key === "ArrowRight");
+    table.querySelector(`th[data-col="${CSS.escape(head.dataset.col)}"]`)?.focus();
+  }
+});
+
+document.addEventListener("click", (event) => {
+  const reset = event.target.closest("[data-find-columns-reset]");
+  if (!reset) {
+    return;
+  }
+  saveFindColumnOrder([]);
+  const table = reset.closest("[data-find-result]")?.querySelector("[data-find-table]");
+  if (table) {
+    const original = JSON.parse(table.closest("[data-find-result]").querySelector("[data-find-export]")?.value || "{}").columns || [];
+    setFindColumnOrder(table, original.filter((key) => table.querySelector(`th[data-col="${CSS.escape(key)}"]`)));
+  }
+  reset.hidden = true;
+});
+
+document.addEventListener("DOMContentLoaded", () => applyFindColumnOrder(document));
+document.body.addEventListener("htmx:afterSwap", (event) => {
+  const target = event.detail && event.detail.target;
+  if (target instanceof Element) {
+    applyFindColumnOrder(target);
   }
 });

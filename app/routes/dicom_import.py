@@ -184,7 +184,7 @@ def _render(
         expired=expired,
         dialogs_available=dialogs_available(),
         base=BASE,
-        relative=lambda path: os.path.relpath(path, scan.root) if scan is not None else path,
+        relative=lambda path: scan.display(path) if scan is not None else path,
         READY=READY,
         DONE=DONE,
         FAILED=FAILED,
@@ -291,7 +291,7 @@ async def import_send(request: Request, sid: str) -> HTMLResponse:
     try:
         local = config.calling_ae(identity_id or None)
     except KeyError:
-        return _render(request, session, flash="That virtual AE no longer exists.", **common)
+        return _render(request, session, flash="Present as: the AE Title is not valid, or that virtual AE no longer exists.", **common)
     try:
         _sessions(request).start_send(session, local, remote, edits, SendOptions(study_uids=selected, decompress=decompress))
     except ImportProblem as exc:

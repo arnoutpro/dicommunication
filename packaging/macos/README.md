@@ -1,6 +1,6 @@
 # macOS installer (DMG with a service package)
 
-Hospital Macs often cannot run Docker. This folder freezes the FastAPI app with PyInstaller into a command-line program, wraps it in an installer package (`.pkg`) that registers a **launchd background service**, and puts that package in a DMG. It behaves like the Windows headless installer: the service starts with the Mac, needs nobody logged in, has no window, always asks for sign-in, and you open it in a browser.
+Hospital Macs often cannot run Docker. This folder freezes the FastAPI app with PyInstaller into a command-line program, wraps it in an installer package (`.pkg`) that registers a **launchd background service**, and puts that package in a DMG. It behaves like the Windows installer: the service starts with the Mac, needs nobody logged in, has no window, always asks for sign-in, and you open it in a browser.
 
 The package **bundles a private Python runtime**. Nobody installs Python from python.org.
 
@@ -57,7 +57,7 @@ source .venv/bin/activate
 ./packaging/macos/build.sh
 ```
 
-CI does the same and uploads `dicommunication-*-macos-arm64.dmg`. A `v*` tag attaches that DMG to the GitHub Release next to the Windows MSI.
+CI does the same and uploads `dicommunication-*-macos-arm64.dmg`. It runs only when you start it (**Actions → macOS DMG → Run workflow**); pushing a tag does not. Run it on a `v*` tag and the DMG is attached to that GitHub Release next to the Windows MSI.
 
 To attach a DMG to an already-cut tag without making a new version, run **macOS DMG** with `release_tag` set to the tag (for example `v0.2.0`).
 

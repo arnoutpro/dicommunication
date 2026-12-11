@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
 from pydantic import ValidationError
 
 from app.auth import ADMIN, ROLE_LABELS, ROLES, AuthError, AuthState, network_exposed
@@ -55,7 +56,7 @@ async def users_add(request: Request):
     form = await request.form()
     username, password, role = str(form.get("username") or ""), str(form.get("password") or ""), str(form.get("role") or "")
     try:
-        user = _auth(request).users.add(username, password, role)
+        user = await run_in_threadpool(_auth(request).users.add, username, password, role)
     except AuthError as exc:
         return _users_page(request, flash=str(exc), status_code=400)
     _note(request, "User created", f"{user.username} ({user.role})")
@@ -94,7 +95,7 @@ async def users_password(request: Request, user_id: str):
     if user is None:
         return _users_page(request, flash="That user no longer exists.", status_code=404)
     try:
-        auth.users.set_password(user_id, str(form.get("password") or ""))
+        await run_in_threadpool(auth.users.set_password, user_id, str(form.get("password") or ""))
     except AuthError as exc:
         return _users_page(request, flash=str(exc), status_code=400)
     auth.sessions.delete_user(user_id)
@@ -126,7 +127,7 @@ async def users_delete(request: Request, user_id: str):
 def _security_page(request: Request, *, flash: str = "", ok: bool = False, settings: SecuritySettings | None = None, error_roots: str = "", status_code: int = 200) -> HTMLResponse:
     auth = _auth(request)
     current = settings or request.app.state.security_settings.load()
-    reason = "other computers can reach this app" if auth.exposed else "this is the headless edition, which always asks for sign-in" if auth.always else "an account exists" if auth.users.has_users() else ""
+    reason = "other computers can reach this app" if auth.exposed else "this is the Windows service, which always asks for sign-in" if auth.always else "an account exists" if auth.users.has_users() else ""
     return templates.TemplateResponse(
         request,
         "config_security.html",

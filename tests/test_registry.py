@@ -53,8 +53,10 @@ def test_tools_grouped_by_category() -> None:
         "mwl-find",
         "send-image",
         "dicom-import",
+        "dicom-send",
         "tag-editor",
         "anonymize",
         "dicom-cleaner",
     ]
-    assert [tool.id for tool in groups["HL7"]] == ["hl7-send"]
+    assert [tool.id for tool in groups["HL7"]] == ["hl7-send", "hl7-analyzer"]
+    assert [tool.id for tool in groups["FHIR"]] == ["fhir-analyzer"]

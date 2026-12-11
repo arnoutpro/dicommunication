@@ -8,6 +8,8 @@ from pydantic import ValidationError
 
 from app.applog import log
 from app.models import LocalAE, RemoteNode, VirtualAE
+from app.node_test import test_remote
+from app.retrieve import forget_detected
 from app.routes._shared import _as_bool, _first_error, page, templates
 
 router = APIRouter()
@@ -120,6 +122,7 @@ def save_local(
             station_ae_title=station_ae_title,
             mwl_scp_enabled=_as_bool(mwl_scp_enabled),
             storage_scp_enabled=_as_bool(storage_scp_enabled),
+            listener_paused=request.app.state.store.load().local.listener_paused,  # not a form field: keep it as it is
         )
     except ValidationError as exc:
         return config_view(request, page_id="local", error=_first_error(exc), status_code=400)
@@ -136,6 +139,25 @@ def save_local(
     return RedirectResponse("/config/local?saved=local", status_code=303)
 
 
+LISTENER_RETURN_PAGES = {"/", "/config/local", "/config"}
+
+
+@router.post("/config/local/listener")
+def set_local_listener(request: Request, action: str = Form(...), next: str = Form("/config/local")):
+    """Stop or start the local DICOM listener (MWL SCP / C-STORE) right now, so its port can be used by another program.
+
+    The settings stay as they are: Stop only pauses the listener, Start brings it back.
+    """
+    if action not in {"pause", "resume"}:
+        raise HTTPException(status_code=400, detail="action must be pause or resume")
+    store = request.app.state.store
+    local = store.load().local.model_copy(update={"listener_paused": action == "pause"})
+    store.save_local(local)
+    request.app.state.mwl_scp.restart()
+    log.info("Local DICOM listener %s on %s:%s", "paused" if local.listener_paused else "resumed", local.host, local.port)
+    return RedirectResponse(next if next in LISTENER_RETURN_PAGES else "/config/local", status_code=303)
+
+
 @router.post("/config/remotes")
 def add_or_update_remote(
     request: Request,
@@ -148,6 +170,7 @@ def add_or_update_remote(
     remote_id: str = Form(""),
     kind: str = Form("other"),
     provides_mwl: str | None = Form(None),
+    retrieve_method: str = Form("auto"),
 ):
     try:
         remote = RemoteNode(
@@ -159,6 +182,7 @@ def add_or_update_remote(
             notes=notes,
             kind=kind,  # type: ignore[arg-type]
             provides_mwl=_as_bool(provides_mwl),
+            retrieve_method=retrieve_method,  # type: ignore[arg-type]
         )
     except ValidationError as exc:
         config = request.app.state.store.load()
@@ -175,11 +199,61 @@ def add_or_update_remote(
             request.app.state.store.update_remote(remote_id, remote)
         except KeyError:
             raise HTTPException(status_code=404, detail="Remote node not found") from None
+        forget_detected()
         log.info("Updated remote %s (%s %s)", remote.name, remote.ae_title, remote.endpoint)
         return RedirectResponse("/config/remotes?saved=remote", status_code=303)
     request.app.state.store.add_remote(remote)
     log.info("Added remote %s (%s %s)", remote.name, remote.ae_title, remote.endpoint)
     return RedirectResponse("/config/remotes?saved=remote", status_code=303)
+
+
+@router.post("/config/remotes/test", response_class=HTMLResponse)
+def test_remote_node(
+    request: Request,
+    remote_id: str = Form(""),
+    name: str = Form(""),
+    ae_title: str = Form(""),
+    host: str = Form(""),
+    hostname: str = Form(""),
+    port: str = Form(""),
+    retrieve_method: str = Form("auto"),
+):
+    """Test a node from the form (before saving) or a saved node (its id only). Nothing is stored."""
+    config = request.app.state.store.load()
+    node = None
+    problem = ""
+    if ae_title.strip() or host.strip() or hostname.strip():
+        try:
+            node = RemoteNode(
+                name=name.strip() or "Test node",
+                ae_title=ae_title,
+                host=host,
+                hostname=hostname,
+                port=int(port) if port.strip().isdigit() else 0,
+                retrieve_method=retrieve_method,  # type: ignore[arg-type]
+            )
+        except (ValidationError, ValueError) as exc:
+            problem = _first_error(exc) if isinstance(exc, ValidationError) else str(exc)
+    elif remote_id:
+        node = config.get_remote(remote_id)
+        problem = "" if node else "That remote node no longer exists."
+    else:
+        problem = "Fill in at least the AE Title, the address and the port first."
+    if node is None:
+        return templates.TemplateResponse(
+            request, "partials/node_test.html", {"request": request, "problem": problem or "Nothing to test."}
+        )
+    scp = getattr(request.app.state, "mwl_scp", None)
+    storage_ready = bool(scp and scp.running and config.local.storage_scp_enabled)
+    outcome = test_remote(config.local, node, dest_ae=config.local.ae_title, storage_ready=storage_ready)
+    log.info(
+        "Tested remote %s (%s %s): %s",
+        node.name, node.ae_title, node.endpoint,
+        "; ".join(f"{check.name} {check.status}" for check in outcome.checks),
+    )
+    return templates.TemplateResponse(
+        request, "partials/node_test.html", {"request": request, "node": node, "outcome": outcome}
+    )
 
 
 @router.post("/config/remotes/{remote_id}/delete")

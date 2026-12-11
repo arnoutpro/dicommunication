@@ -14,13 +14,18 @@ BUILTIN_TOOL_MODULES = (
     "anon_tags",
     "anonymize",
     "cleaner",
+    "dicom_compare",
     "dicom_import",
+    "dicom_send",
     "dicom_preview",
     "echo",
     "find",
     "find_advanced",
     "find_keys",
+    "fhir_analyzer",
     "hl7",
+    "hl7_analyzer",
+    "label_text",
     "mwl",
     "pdf_store",
     "ping",
@@ -61,9 +66,10 @@ CATEGORY_LABELS = {
     "connectivity": "Connectivity",
     "dimse": "DIMSE",
     "hl7": "HL7",
+    "fhir": "FHIR",
     "general": "General",
 }
-CATEGORY_ORDER = ("connectivity", "dimse", "hl7", "general")
+CATEGORY_ORDER = ("connectivity", "dimse", "hl7", "fhir", "general")
 TOOL_ORDER = (
     "ping",
     "c-echo",
@@ -74,8 +80,12 @@ TOOL_ORDER = (
     "mwl-find",
     "send-image",
     "dicom-import",
+    "dicom-send",
     "hl7-send",
+    "hl7-analyzer",
+    "fhir-analyzer",
     "tag-editor",
+    "dicom-compare",
     "anonymize",
     "dicom-cleaner",
 )

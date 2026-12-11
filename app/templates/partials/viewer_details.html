@@ -1,0 +1,76 @@
+{# What happened while the viewer fetched a series: associations, the C-MOVE answer, what arrived. #}
+<details class="viewer-details"{% if open_details %} open{% endif %}>
+  <summary>Retrieve details</summary>
+  <dl class="viewer-facts">
+    <dt>This computer</dt><dd>calling AE <code>{{ details.calling_ae }}</code>, listening on <code>{{ details.listener }}</code></dd>
+    <dt>PACS</dt><dd>{{ details.remote }}</dd>
+    <dt>C-MOVE destination</dt><dd><code>{{ details.dest_ae }}</code> (only used when the images come by C-MOVE: the PACS must know this AE and where it listens)</dd>
+  </dl>
+  {% if details.refused and details.clean %}
+  <p class="hint">What you asked for arrived in full. The PACS also offered {{ details.refused | length }} SOP Class{{ "es" if details.refused | length != 1 }} this computer does not accept (listed below). That is normal: a PACS offers every class it can send, and none of them was needed here.</p>
+  {% elif details.refused %}
+  <p class="viewer-note fail">This computer turned away these SOP Classes when the PACS tried to send them: {{ details.refused | join(", ") }}.</p>
+  {% endif %}
+
+  {% if details.moves %}
+  <h4>C-MOVE answer</h4>
+  <div class="table-wrap">
+    <table class="context-table">
+      <thead><tr><th>Request</th><th>Status</th><th>Done</th><th>Failed</th><th>Warning</th><th>Left</th><th>Arrived here</th></tr></thead>
+      <tbody>
+        {% for move in details.moves %}
+        <tr class="{% if move.error %}row-fail{% else %}row-pass{% endif %}">
+          <td>{{ move.label }}</td>
+          <td><code>{{ move.status or "no answer" }}</code></td>
+          <td>{{ move.completed if move.completed is defined else "—" }}</td>
+          <td>{{ move.failed if move.failed is defined else "—" }}</td>
+          <td>{{ move.warning if move.warning is defined else "—" }}</td>
+          <td>{{ move.remaining if move.remaining is defined else "—" }}</td>
+          <td>{{ move.count }}</td>
+        </tr>
+        {% if move.hint %}<tr><td colspan="7" class="hint">{{ move.hint }}</td></tr>{% endif %}
+        {% if move.error and not move.hint %}<tr><td colspan="7" class="hint">{{ move.error }}</td></tr>{% endif %}
+        {% if move.failed_uids %}<tr><td colspan="7" class="hint">Failed SOP Instance UIDs: {{ move.failed_uids | join(", ") }}</td></tr>{% endif %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  {% if details.incoming %}
+  <h4>Associations the PACS made to this computer</h4>
+  {% for entry in details.incoming %}
+  <p class="hint">From <code>{{ entry.calling_ae or "?" }}</code> at {{ entry.address }}: {{ entry.accepted | length }} accepted, {{ entry.rejected | length }} {{ 'not accepted' if details.clean else 'refused' }}.</p>
+  <div class="table-wrap">
+    <table class="context-table">
+      <thead><tr><th>SOP Class</th><th>Transfer syntax</th><th>Result</th></tr></thead>
+      <tbody>
+        {% for c in entry.accepted %}<tr class="row-pass"><td>{{ c.sop_class }}</td><td>{{ c.transfer_syntax or "—" }}</td><td><span class="badge ok">Accepted</span></td></tr>{% endfor %}
+        {% for c in entry.rejected %}<tr class="{{ '' if details.clean else 'row-fail' }}"><td>{{ c.sop_class }}</td><td>—</td><td>{% if details.clean %}<span class="badge">Not needed</span>{% else %}<span class="badge fail">Refused</span>{% endif %}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endfor %}
+  {% elif details.moves %}
+  <p class="hint">The PACS made no association to this computer while the series was moved, so nothing could be stored here. Check the C-MOVE destination: the PACS needs this AE Title registered with this computer's address and listen port.</p>
+  {% endif %}
+
+  {% if details.received %}
+  <h4>What arrived</h4>
+  <div class="table-wrap">
+    <table class="context-table">
+      <thead><tr><th>SOP Class</th><th>Transfer syntax</th><th>Objects</th></tr></thead>
+      <tbody>{% for r in details.received %}<tr><td>{{ r.sop_class }}</td><td>{{ r.transfer_syntax }}</td><td>{{ r.count }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  {% if details.series_contexts %}
+  <h4>Association for the series list (C-FIND)</h4>
+  {% with contexts=details.series_contexts %}{% include "partials/contexts.html" %}{% endwith %}
+  {% endif %}
+  {% if details.move_contexts %}
+  <h4>Association for the C-MOVE</h4>
+  {% with contexts=details.move_contexts %}{% include "partials/contexts.html" %}{% endwith %}
+  {% endif %}
+</details>

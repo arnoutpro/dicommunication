@@ -278,7 +278,13 @@ def test_server_is_up_answers_for_https_with_a_self_signed_certificate(tmp_path:
             if server.started:
                 break
             time.sleep(0.05)
-        assert launcher.server_is_up(f"https://127.0.0.1:{port}/health", timeout=2)
+        # The first HTTPS answer can be slow on a busy CI machine (it failed once on a Windows runner): try a few times.
+        for _ in range(10):
+            if launcher.server_is_up(f"https://127.0.0.1:{port}/health", timeout=3):
+                break
+            time.sleep(0.5)
+        else:
+            raise AssertionError("the HTTPS server never answered")
         assert not launcher.server_is_up(f"http://127.0.0.1:{port}/health", timeout=1)  # plain HTTP to an HTTPS port
     finally:
         server.should_exit = True
@@ -286,6 +292,6 @@ def test_server_is_up_answers_for_https_with_a_self_signed_certificate(tmp_path:
 
 
 def test_the_installer_limits_the_firewall_to_the_local_subnet_and_opens_https_shortcuts() -> None:
-    wxs = (Path(__file__).resolve().parent.parent / "packaging" / "windows" / "Headless.wxs").read_text(encoding="utf-8")
+    wxs = (Path(__file__).resolve().parent.parent / "packaging" / "windows" / "Dicommunication.wxs").read_text(encoding="utf-8")
     assert 'Scope="localSubnet"' in wxs and 'Scope="any"' not in wxs
     assert "[SHORTCUTSCHEME]://localhost:[PORT]/" in wxs and 'Property Id="SHORTCUTSCHEME"' in wxs

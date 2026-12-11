@@ -11,7 +11,7 @@ Roles, lowest to highest:
 
 * ``viewer``    the status dashboard and help only.
 * ``operator``  everything that works with PACS nodes already configured: Analytics,
-                Import, Anonymizer, Cleaner, Send Image, PDF, Tag Editor, Testbench,
+                Import, Anonymizer, Cleaner, Dicom Send, Send Image, PDF, Tag Editor, Testbench,
                 Worklist, HL7, and starting or stopping Router rules.
 * ``admin``     everything, including configuration, users, logs, settings import
                 and export, and any folder or host.
@@ -37,6 +37,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError
+
 VIEWER, OPERATOR, ADMIN = "viewer", "operator", "admin"
 ROLES = (VIEWER, OPERATOR, ADMIN)
 RANK = {VIEWER: 1, OPERATOR: 2, ADMIN: 3}
@@ -47,7 +50,18 @@ IDLE_SECONDS = 30 * 60
 ABSOLUTE_SECONDS = 12 * 60 * 60
 MIN_PASSWORD = 12
 MAX_PASSWORD = 256
-SCRYPT_N, SCRYPT_R, SCRYPT_P = 2**15, 8, 1
+# Passwords are hashed with Argon2id (the OWASP first choice, winner of the Password Hashing Competition, RFC 9106):
+# 128 MiB of memory, 2 passes, one lane, about 0.3 s on a normal computer. That is 6.7 times OWASP's minimum
+# memory (19 MiB). Tests lower these so the suite stays fast; the *_DEFAULT values are the real ones.
+ARGON2_MEMORY_KIB_DEFAULT = 128 * 1024
+ARGON2_TIME_DEFAULT = 2
+ARGON2_MEMORY_KIB, ARGON2_TIME, ARGON2_PARALLELISM = ARGON2_MEMORY_KIB_DEFAULT, ARGON2_TIME_DEFAULT, 1
+# Accounts made before 0.15.8 have scrypt hashes. They are still accepted and are replaced by an Argon2id hash
+# the first time their owner signs in. SCRYPT_* is only the cost of the scrypt hashes that are still being read.
+SCRYPT_R, SCRYPT_P = 8, 1
+SCRYPT_MAXMEM = 256 * 1024 * 1024
+# At most this many hashes run at once, so a flood of sign-in attempts cannot use gigabytes of memory.
+_HASH_SLOTS = threading.BoundedSemaphore(4)
 LOCK_AFTER = 5
 LOCK_SECONDS = 5 * 60
 USERNAME = re.compile(r"^[A-Za-z0-9._-]{3,40}$")
@@ -61,32 +75,109 @@ class AuthError(Exception):
 # --- passwords -----------------------------------------------------------------
 
 
-def hash_password(password: str, *, n: int = SCRYPT_N) -> str:
+def _hasher() -> PasswordHasher:
+    # Built per call, so the settings above are read when they are used. The cost of a stored hash is part of
+    # the hash itself; these settings only apply to new ones.
+    return PasswordHasher(time_cost=ARGON2_TIME, memory_cost=ARGON2_MEMORY_KIB, parallelism=ARGON2_PARALLELISM)
+
+
+def hash_password(password: str) -> str:
+    """An Argon2id hash in the standard PHC form: ``$argon2id$v=19$m=...,t=...,p=...$salt$hash``, random salt each."""
+    with _HASH_SLOTS:
+        return _hasher().hash(password)
+
+
+def hash_scrypt(password: str, *, n: int) -> str:
+    """The earlier hash form. Only used to make old-style hashes for tests and for the upgrade path's checks."""
     salt = secrets.token_bytes(16)
-    digest = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=n, r=SCRYPT_R, p=SCRYPT_P, maxmem=128 * 1024 * 1024, dklen=32)
+    with _HASH_SLOTS:
+        digest = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=n, r=SCRYPT_R, p=SCRYPT_P, maxmem=SCRYPT_MAXMEM, dklen=32)
     return "scrypt${}${}${}${}${}".format(n, SCRYPT_R, SCRYPT_P, base64.b64encode(salt).decode(), base64.b64encode(digest).decode())
 
 
+def _is_argon2id(stored: str) -> bool:
+    return stored.startswith("$argon2id$")
+
+
+def needs_rehash(stored: str) -> bool:
+    """True for a scrypt hash, or an Argon2id hash made with weaker settings than the current ones (re-hashed at sign-in)."""
+    if not _is_argon2id(stored):
+        return True
+    try:
+        return _hasher().check_needs_rehash(stored)
+    except InvalidHashError:
+        return True
+
+
 def verify_password(password: str, stored: str) -> bool:
+    if _is_argon2id(stored):
+        try:
+            with _HASH_SLOTS:
+                return _hasher().verify(stored, password)
+        except (VerificationError, InvalidHashError):
+            return False
     try:
         scheme, n, r, p, salt, digest = stored.split("$")
         if scheme != "scrypt":
             return False
         expected = base64.b64decode(digest)
-        actual = hashlib.scrypt(
-            password.encode("utf-8"), salt=base64.b64decode(salt), n=int(n), r=int(r), p=int(p), maxmem=128 * 1024 * 1024, dklen=len(expected)
-        )
+        with _HASH_SLOTS:
+            actual = hashlib.scrypt(
+                password.encode("utf-8"), salt=base64.b64decode(salt), n=int(n), r=int(r), p=int(p), maxmem=SCRYPT_MAXMEM, dklen=len(expected)
+            )
     except (ValueError, TypeError):
         return False
     return hmac.compare_digest(actual, expected)
 
 
-_DUMMY_HASH = hash_password("not a real password, used to keep timing the same", n=2**12)
+# A throwaway Argon2id hash with the current cost, made once. A cheaper one would make an unknown username answer
+# measurably faster than a known one.
+_DUMMY: list[str] = []
+_DUMMY_LOCK = threading.Lock()
+_COST_SECONDS: list[float] = []
+
+
+def _dummy_hash() -> str:
+    with _DUMMY_LOCK:
+        if not _DUMMY:
+            _DUMMY.append(hash_password("not a real password, used to keep timing the same"))
+        return _DUMMY[0]
 
 
 def burn_time(password: str) -> None:
-    """Spend the time a real check takes, so an unknown username answers no faster."""
-    verify_password(password, _DUMMY_HASH)
+    """Spend the time a real check takes, so an unknown (or disabled) username answers no faster."""
+    verify_password(password, _dummy_hash())
+
+
+def _current_cost_seconds() -> float:
+    """How long one current-cost check takes on this computer, measured once (the faster of two tries)."""
+    with _DUMMY_LOCK:
+        known = _COST_SECONDS[0] if _COST_SECONDS else None
+    if known is None:
+        timings = []
+        for _ in range(2):
+            start = time.perf_counter()
+            verify_password("measuring how long a check takes", _dummy_hash())
+            timings.append(time.perf_counter() - start)
+        known = min(timings)
+        with _DUMMY_LOCK:
+            _COST_SECONDS[:] = [known]
+    return known
+
+
+def pad_to_current_cost(password: str, stored: str, started: float | None = None) -> None:
+    """After checking an older (scrypt) hash, wait for the rest of the time an Argon2id check takes.
+
+    Without this an account that still has an older hash would answer at a different speed from the others until its
+    owner signs in once (which upgrades it), and the answer time would show which usernames exist. ``started`` is when
+    the check began; by default the wait is measured from now.
+    """
+    if _is_argon2id(stored):
+        return
+    spent = time.perf_counter() - started if started is not None else 0.0
+    left = _current_cost_seconds() - spent
+    if left > 0:
+        time.sleep(left)
 
 
 def check_password_rules(password: str, username: str = "") -> None:
@@ -211,6 +302,21 @@ class UserStore:
         check_password_rules(password, user.username)
         hashed = hash_password(password)
         return self._change(user_id, lambda u, _all: setattr(u, "password_hash", hashed))
+
+    def upgrade_hash(self, user_id: str, password: str, old_hash: str) -> bool:
+        """Re-hash a password that was just checked, at the current cost, unless the hash changed in the meantime."""
+        hashed = hash_password(password)
+
+        def change(user: User, _all: list[User]) -> None:
+            if user.password_hash != old_hash:
+                raise AuthError("changed")
+            user.password_hash = hashed
+
+        try:
+            self._change(user_id, change)
+        except AuthError:
+            return False
+        return True
 
     def set_role(self, user_id: str, role: str) -> User:
         if role not in ROLES:
@@ -383,6 +489,7 @@ POLICY: tuple[Rule, ...] = (
     _rule(r"^/logout$", PUBLIC, "Sign out", POST),
     # Any signed-in user.
     _rule(r"^/(help|about)$", VIEWER, "Read help", GET),
+    _rule(r"^/manual\.pdf$", VIEWER, "Read the PDF manual", GET),
     _rule(r"^/lite(/api/(status|history))?$", VIEWER, "View the status dashboard", GET),
     _rule(r"^/account(/password)?$", VIEWER, "Own account", "GET POST"),
     # Administrators only. These come before the broader operator rules below.
@@ -402,7 +509,7 @@ POLICY: tuple[Rule, ...] = (
     _rule(r"^/(testbench|echo-board|worklist)(/.*)?$", OPERATOR, "Use a test tool", "GET POST"),
     _rule(r"^/tools/(dicom-import)(/.*)?$", OPERATOR, "Dicom Import", "GET POST"),
     _rule(r"^/tools/c-find-advanced/run$", OPERATOR, "Run an Analytics query", POST),
-    _rule(r"^/tools/(anonymize|dicom-cleaner|send-image|pdf-store|tag-editor|hl7-send)(/.*)?$", OPERATOR, "Use a PACS tool", "GET POST"),
+    _rule(r"^/tools/(anonymize|dicom-cleaner|dicom-send|send-image|pdf-store|tag-editor|hl7-send)(/.*)?$", OPERATOR, "Use a PACS tool", "GET POST"),
     _rule(r"^/tools(/.*)?$", OPERATOR, "Use a tool", "GET POST"),
     _rule(r"^/api/(tools|echo-board|worklist|hl7)(/.*)?$", OPERATOR, "Use a tool (API)", "GET POST PUT DELETE"),
 )
@@ -444,7 +551,7 @@ def network_exposed(environ: dict | None = None) -> bool:
 
 
 def login_always_required(environ: dict | None = None) -> bool:
-    """True for the Windows headless edition, whose service sets ``DICOMM_REQUIRE_LOGIN=1``."""
+    """True for the Windows service, which sets ``DICOMM_REQUIRE_LOGIN=1``."""
     environ = os.environ if environ is None else environ
     return (environ.get("DICOMM_REQUIRE_LOGIN") or "").strip() == "1"
 
@@ -457,8 +564,8 @@ class AuthState:
     sessions: SessionStore = field(default_factory=SessionStore)
     limiter: LoginLimiter = field(default_factory=LoginLimiter)
     exposed: bool = False
-    always: bool = False  # the headless edition: a service on a server, whether or not the network option is ticked
+    always: bool = False  # the Windows service: a service on a server, whether or not the network option is ticked
 
     def required(self) -> bool:
-        """Login is required when other computers can reach the app, in the headless edition, or as soon as an account exists."""
+        """Login is required when other computers can reach the app, in the Windows service, or as soon as an account exists."""
         return self.exposed or self.always or self.users.has_users()

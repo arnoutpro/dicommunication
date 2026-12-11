@@ -39,10 +39,6 @@ def _load_harvest():
     return _load_module("windows_harvest", "harvest.py")
 
 
-def _load_pack_nuget():
-    return _load_module("windows_pack_nuget", "pack_nuget.py")
-
-
 def _load_make_dmg():
     spec = importlib.util.spec_from_file_location(
         "macos_make_dmg",
@@ -180,39 +176,6 @@ def test_harvest_wix_fragment(tmp_path) -> None:
     out = tmp_path / "harvested.wxs"
     assert harvest.main([str(dist), str(out)]) == 0
     assert out.read_text(encoding="utf-8") == xml
-
-
-def test_pack_nuget_wraps_msi(tmp_path) -> None:
-    import zipfile
-    from xml.etree import ElementTree
-
-    msi = tmp_path / "dicommunication-0.2.0-win64.msi"
-    msi.write_bytes(b"msi-payload")
-    pack_nuget = _load_pack_nuget()
-    nupkg = pack_nuget.pack(msi, "0.2.0", tmp_path / "out")
-    assert nupkg == tmp_path / "out" / "dicommunication.msi.0.2.0.nupkg"
-    with zipfile.ZipFile(nupkg) as zf:
-        names = set(zf.namelist())
-        assert "dicommunication.msi.nuspec" in names
-        assert "tools/dicommunication-0.2.0-win64.msi" in names
-        assert zf.read("tools/dicommunication-0.2.0-win64.msi") == b"msi-payload"
-        nuspec = ElementTree.fromstring(zf.read("dicommunication.msi.nuspec"))
-        ns = {"n": "http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd"}
-        assert nuspec.find("n:metadata/n:id", ns).text == "dicommunication.msi"
-        assert nuspec.find("n:metadata/n:version", ns).text == "0.2.0"
-
-
-def test_pack_nuget_cli(tmp_path) -> None:
-    msi = tmp_path / "dicommunication-9.9.9-win64.msi"
-    msi.write_bytes(b"msi")
-    pack_nuget = _load_pack_nuget()
-    assert (
-        pack_nuget.main(
-            [str(msi), "--version", "9.9.9", "--output", str(tmp_path)]
-        )
-        == 0
-    )
-    assert (tmp_path / "dicommunication.msi.9.9.9.nupkg").is_file()
 
 
 def test_keep_alive_hint_macos(monkeypatch) -> None:
@@ -565,7 +528,7 @@ def test_packaging_icons_have_every_size() -> None:
 
 def test_windows_spec_and_wix_use_app_icon() -> None:
     spec = (ROOT / "packaging" / "windows" / "dicommunication.spec").read_text(encoding="utf-8")
-    wxs = (ROOT / "packaging" / "windows" / "Headless.wxs").read_text(encoding="utf-8")
+    wxs = (ROOT / "packaging" / "windows" / "Dicommunication.wxs").read_text(encoding="utf-8")
     assert "app.ico" in spec
     assert 'icon=ICON' in spec
     assert 'SourceFile="packaging\\icons\\app.ico"' in wxs
@@ -579,7 +542,7 @@ def test_windows_wxs_comments_have_no_double_hyphen() -> None:
     comment body, and a comment can't end in "-" either — real failure seen
     in CI: a comment mentioning a CLI flag like "--profile" broke the build.
     """
-    wxs = (ROOT / "packaging" / "windows" / "Headless.wxs").read_text(encoding="utf-8")
+    wxs = (ROOT / "packaging" / "windows" / "Dicommunication.wxs").read_text(encoding="utf-8")
     for match in re.finditer(r"<!--(.*?)-->", wxs, re.S):
         body = match.group(1)
         assert "--" not in body, body
@@ -587,7 +550,7 @@ def test_windows_wxs_comments_have_no_double_hyphen() -> None:
 
 
 def test_windows_wxs_upgrades_replace_a_same_version_install() -> None:
-    wxs = (ROOT / "packaging" / "windows" / "Headless.wxs").read_text(encoding="utf-8")
+    wxs = (ROOT / "packaging" / "windows" / "Dicommunication.wxs").read_text(encoding="utf-8")
     assert 'AllowSameVersionUpgrades="yes"' in wxs
 
 
@@ -841,7 +804,7 @@ def test_uninstall_cleanup_flag_skips_the_server(monkeypatch) -> None:
 
 
 def test_windows_wxs_prompts_before_deleting_data_on_uninstall() -> None:
-    wxs = (ROOT / "packaging" / "windows" / "Headless.wxs").read_text(encoding="utf-8")
+    wxs = (ROOT / "packaging" / "windows" / "Dicommunication.wxs").read_text(encoding="utf-8")
     assert '--uninstall-cleanup' in wxs
     assert 'Execute="deferred"' in wxs
     assert 'Return="ignore"' in wxs

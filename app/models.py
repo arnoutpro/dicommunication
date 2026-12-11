@@ -22,6 +22,9 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+TYPED_AE_PREFIX = "ae:"  # "Present as" can be a saved virtual AE's id, or "ae:" and an AE Title typed on the page
+
+
 def normalize_ae_title(value: str) -> str:
     """Normalize a DICOM Application Entity Title (16-char printable ASCII)."""
     value = value.strip()
@@ -49,6 +52,9 @@ class LocalAE(BaseModel):
     station_ae_title: str = ""
     mwl_scp_enabled: bool = False
     storage_scp_enabled: bool = False
+    # Set by the Stop listening / Start listening button: the SCP is switched on above but not running, so the
+    # port is free for another program (such as a viewer) until it is started again. Not part of exported settings.
+    listener_paused: bool = False
 
     @field_validator("ae_title")
     @classmethod
@@ -138,6 +144,8 @@ class RemoteNode(BaseModel):
     notes: str = ""
     kind: Literal["pacs", "mwl", "modality", "vna", "other"] = "other"
     provides_mwl: bool = False
+    # How images are fetched from this node: "auto" tries C-GET and falls back to C-MOVE; see app/retrieve.py.
+    retrieve_method: Literal["auto", "c-get", "c-move"] = "auto"
     created_at: datetime = Field(default_factory=utc_now)
 
     @field_validator("name")
@@ -195,6 +203,8 @@ class RemoteNode(BaseModel):
 
 HHMM_PATTERN = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 MAX_SEEN_STUDY_UIDS = 5000
+WATCH_KINDS = ("pdf_folder", "dicom_folder")  # rule kinds that watch a folder
+MAX_PDF_SENT_KEYS = 5000
 ROUTE_RUN_MAX_MATCHES = 500
 
 
@@ -221,7 +231,14 @@ class RouteRule(BaseModel):
     name: str
     status: Literal["active", "paused", "stopped"] = "active"
 
-    source_remote_id: str
+    # "query" is the rule described above. "pdf_folder" watches a folder: each run sends the PDFs
+    # in it to a PACS as Encapsulated PDF Storage (the PDF to DICOM tool's engine) and moves the
+    # sent ones into a "Sent" subfolder. It uses the schedule below and none of the query fields.
+    # "dicom_folder" does the same for DICOM files (loose files, study folders, .zip and .7z): it shares the
+    # pdf_folder, pdf_destination_id, pdf_identity_id and pdf_sent_keys fields below, and uses none of the PDF-only ones.
+    kind: Literal["query", "pdf_folder", "dicom_folder"] = "query"
+
+    source_remote_id: str = ""
     level: Literal["STUDY", "SERIES"] = "STUDY"
     modality: str = ""
     date_scope: Literal["today", "yesterday", "last_n_days", "all"] = "today"
@@ -241,6 +258,9 @@ class RouteRule(BaseModel):
     # only — no PatientName/PatientID) to a dated JSON file in this folder,
     # for an external reporting/graphing tool to read. See RouterScheduler.
     export_dir: str = ""
+    # "daily": one <rule>-YYYY-MM-DD.json per day. "single": one <rule>.json
+    # that keeps every study the rule has matched (deduplicated).
+    export_mode: Literal["daily", "single"] = "daily"
 
     # Status check: a find key (e.g. "TamarStudyStatus") to ask the PACS for and
     # count per value. With export_dir set, every run (even an empty or failed
@@ -256,6 +276,27 @@ class RouteRule(BaseModel):
     last_error: str = ""
     seen_study_uids: list[str] = Field(default_factory=list)
 
+    # --- kind == "pdf_folder" -----------------------------------------------------------------
+    pdf_folder: str = ""
+    pdf_destination_id: str = ""
+    pdf_identity_id: str = ""  # "Present as"; empty is this workstation's AE
+    pdf_modality: str = "DOC"
+    # How each PDF gets its patient: "per_file" (named after its file, one patient per PDF),
+    # "typed" (pdf_patient_name / pdf_patient_id on every PDF) or "generated" (one made-up patient).
+    pdf_patient_mode: Literal["per_file", "typed", "generated"] = "per_file"
+    pdf_patient_name: str = ""
+    pdf_patient_id: str = ""
+    pdf_accession_number: str = ""
+    pdf_generate_accession: bool = False
+    pdf_study_description: str = ""
+    pdf_generate_study_description: bool = False
+    pdf_document_title: str = ""
+    pdf_generate_document_title: bool = True
+    pdf_name_pattern: str = ""
+    # What a finished run remembers so a file whose move into "Sent" failed is not sent twice:
+    # a short hash of name, size and modification time per sent file (never the name itself).
+    pdf_sent_keys: list[str] = Field(default_factory=list)
+
     @field_validator("name")
     @classmethod
     def _required_name(cls, value: str) -> str:
@@ -266,11 +307,8 @@ class RouteRule(BaseModel):
 
     @field_validator("source_remote_id")
     @classmethod
-    def _required_source(cls, value: str) -> str:
-        value = (value or "").strip()
-        if not value:
-            raise ValueError("Source PACS is required")
-        return value
+    def _strip_source(cls, value: str) -> str:
+        return (value or "").strip()
 
     @field_validator("station_ae_title")
     @classmethod
@@ -328,11 +366,63 @@ class RouteRule(BaseModel):
                 seen.append(item)
         return seen
 
+    @field_validator(
+        "pdf_folder", "pdf_destination_id", "pdf_identity_id", "pdf_patient_name", "pdf_patient_id",
+        "pdf_accession_number", "pdf_study_description", "pdf_document_title", "pdf_name_pattern",
+    )
+    @classmethod
+    def _strip_pdf_text(cls, value: str) -> str:
+        return (value or "").strip()
+
+    @field_validator("pdf_modality")
+    @classmethod
+    def _pdf_modality(cls, value: str) -> str:
+        text = (value or "").strip().upper() or "DOC"
+        if not re.fullmatch(r"[A-Z0-9_ ]{1,16}", text):
+            raise ValueError("Stored as (Modality) takes up to 16 capital letters, digits, spaces or underscores")
+        return text
+
     @model_validator(mode="after")
     def _require_daily_times(self) -> RouteRule:
         if self.schedule_mode == "daily" and not self.daily_times:
             raise ValueError("Add at least one time of day for a daily schedule")
+        if self.kind == "query":
+            if not self.source_remote_id:
+                raise ValueError("Source PACS is required")
+        else:
+            if not self.pdf_folder:
+                raise ValueError("Watch folder is required")
+            if not self.pdf_destination_id:
+                raise ValueError("Send to is required")
+            if self.kind == "pdf_folder":
+                if self.pdf_name_pattern:
+                    from app.pdf_names import compile_pattern
+
+                    compile_pattern(self.pdf_name_pattern)
+                if self.pdf_patient_mode == "typed":
+                    if not self.pdf_patient_name:
+                        raise ValueError("Patient Name is required, or choose another way to name the patient")
+                    if not self.pdf_patient_id:
+                        raise ValueError("Patient ID is required, or choose another way to name the patient")
         return self
+
+    @property
+    def is_folder_watch(self) -> bool:
+        return self.kind in WATCH_KINDS
+
+    @property
+    def watch_unit(self) -> str:
+        """What a folder-watch rule counts: PDFs, or items (a file, a study folder or an archive)."""
+        return "PDFs" if self.kind == "pdf_folder" else "items"
+
+    def mark_pdf_sent(self, keys: Iterable[str]) -> None:
+        """Remember sent files (most recent first, bounded like seen_study_uids)."""
+        merged = list(self.pdf_sent_keys)
+        for key in keys:
+            key = (key or "").strip()
+            if key and key not in merged:
+                merged.insert(0, key)
+        self.pdf_sent_keys = merged[:MAX_PDF_SENT_KEYS]
 
     def has_seen(self, study_instance_uid: str) -> bool:
         return study_instance_uid in self.seen_study_uids
@@ -398,6 +488,10 @@ class RouteRun(BaseModel):
     status: Literal["completed", "interrupted"] = "completed"
     matched_count: int = 0
     new_count: int = 0
+    # How many of the matched studies were already in the results of an earlier check (None: not recorded, as in an older
+    # history entry), and, for a rule with a status key, how many of the new ones had each status value. Counts only.
+    seen_count: int | None = None
+    new_status_counts: dict[str, int] = Field(default_factory=dict)
     # The studies found, with patient details. Used while the run is in memory (the
     # export file, forwarding) and never written to the history: exclude=True keeps
     # it out of every dump, so only the counts below are stored.
@@ -418,6 +512,9 @@ class RouteRun(BaseModel):
     # Studies per study date (YYYY-MM-DD), then per status (key "" when the rule has no
     # status key). Counts only: it feeds the history charts on the status dashboard.
     day_counts: dict[str, dict[str, int]] = Field(default_factory=dict)
+    # "latest": a later run's count for a day replaces the earlier one (a query sees the same day
+    # again). "add": the counts are added (a folder watch sends different files each time).
+    day_counts_mode: Literal["latest", "add"] = "latest"
 
 
 class LoggingSettings(BaseModel):
@@ -445,7 +542,7 @@ class AppConfig(BaseModel):
         return None
 
     def get_identity(self, identity_id: str | None) -> VirtualAE | None:
-        if not identity_id:
+        if not identity_id or identity_id.startswith(TYPED_AE_PREFIX):
             return None
         for identity in self.identities:
             if identity.id == identity_id:
@@ -456,6 +553,12 @@ class AppConfig(BaseModel):
         """Workstation listen settings with an optional virtual calling AE Title."""
         if not identity_id:
             return self.local
+        if identity_id.startswith(TYPED_AE_PREFIX):
+            try:
+                title = normalize_ae_title(identity_id[len(TYPED_AE_PREFIX):])
+            except ValueError as exc:
+                raise KeyError(str(exc)) from None
+            return self.local.model_copy(update={"ae_title": title})
         identity = self.get_identity(identity_id)
         if identity is None:
             raise KeyError(identity_id)

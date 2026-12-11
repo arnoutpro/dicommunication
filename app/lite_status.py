@@ -30,18 +30,30 @@ def tile_for_rule(rule: RouteRule, run: RouteRun | None, now: datetime | None = 
         state = "stale"
     else:
         state = "ok" if run.ok else "error"
-    if rule.status_key:
+    unit = "exams"
+    if rule.is_folder_watch:
+        # A folder watch: what was sent and what failed on the last run, and files still waiting.
+        unit = rule.watch_unit
+        by_status = dict(run.status_counts)
+        modalities = {}
+    elif rule.status_key:
         by_status = dict(run.status_counts)
         modalities = dict(run.modality_counts)
     else:
         by_status = {"Matched": run.matched_count}
         modalities = {"Matched": run.modality_counts.get("", {})}
+    seen = run.seen_count if not rule.is_folder_watch else None
     return {
         **base,
         "state": state,
         "checked_at": started.isoformat(),
         "age_seconds": int(age),
         "total": run.matched_count,
+        # Of the total: how many were already in an earlier check's results, and how many are new (None: not known).
+        "seen": seen,
+        "new": run.matched_count - seen if seen is not None else None,
+        "new_by_status": dict(run.new_status_counts) if seen is not None else {},
+        "unit": unit,
         "by_status": by_status,
         "modalities": modalities,
         "error": run.error,
@@ -63,9 +75,13 @@ def history_for_rule(rule: RouteRule, daily: dict[str, dict[str, int]], days: in
             if label not in labels:
                 labels.append(label)
     labels.sort()
-    if rule.status_key:
+    keyed = bool(rule.status_key) or rule.is_folder_watch
+    if keyed:
         series = {label: [daily[day].get(label, 0) if day in daily else None for day in dates] for label in labels}
     else:
         series = {"Matched": [sum(daily[day].values()) if day in daily else None for day in dates]}
     totals = [sum(daily[day].values()) if day in daily else None for day in dates]
-    return {"rule_id": rule.id, "rule_name": rule.name, "keyed": bool(rule.status_key), "series": series, "totals": totals}
+    return {
+        "rule_id": rule.id, "rule_name": rule.name, "keyed": keyed, "series": series, "totals": totals,
+        "unit": rule.watch_unit if rule.is_folder_watch else "exams",
+    }

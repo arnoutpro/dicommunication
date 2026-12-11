@@ -1,0 +1,2766 @@
+/* Styling of DICOM Tag Compare for Dicommunication (rules scoped to a wrapper element, <div class="dcmp-app">).
+   Derived once from the pacsadministration.com stylesheets with tools/port_css.py; maintained in this repository now. */
+
+/* ===== tool-shell.css ===== */
+/*
+ * Tokens and chrome shared by every in-browser tool: the HL7 and FHIR Message
+ * Analyzers, DICOM Tag Compare and the Worklist and PACS Admin simulators
+ * (<body class="tool-app">).
+ *
+ * Follows DESIGN.md ("The Reading Room"): Signal Cyan is for things you can act
+ * on, everything else is ink, muted ink and hairlines; nothing functional under
+ * 12px. Load this before a tool's own stylesheet.
+ */
+
+
+:root {
+  --az-canvas: #0a1330;
+  --az-ink: #eef2ff;
+  --az-subtle: #cbd5e1;
+  --az-muted: #94a3b8;
+
+  /* Signal Cyan: actions, links, focus, the selected tab. */
+  --az-accent-rgb: 34 211 238;
+  --az-accent-text: #22d3ee;
+  --az-accent-text-strong: #a5f3fc;
+  --az-accent-strong: #06b6d4;
+  --az-accent-tint: #ecfeff;
+  --az-accent-fill: #06b6d4;
+  --az-accent-fill-hover: #22d3ee;
+  --az-on-accent: #020617;
+  /* Hover and selected fills; follows the theme through --az-accent-rgb. */
+  --az-accent-soft: rgb(var(--az-accent-rgb) / 0.12);
+
+  --az-hairline: rgb(255 255 255 / 0.08);
+  --az-hairline-strong: rgb(255 255 255 / 0.14);
+  --az-tint: rgb(255 255 255 / 0.04);
+  --az-tint-strong: rgb(255 255 255 / 0.08);
+  --az-surface-raised: #0e1a3f;
+
+  /* Added lines in Compare. */
+  --az-ok-rgb: 52 211 153;
+
+  --az-text-label: 0.75rem;
+  --az-text-ui: 0.8rem;
+  --az-font-ui: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --az-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+
+:root.light-mode {
+  --az-canvas: #ffffff;
+  --az-ink: #0f172a;
+  --az-subtle: #334155;
+  --az-muted: #475569;
+
+  /* Deep cyan (-700) so white button labels and cyan text clear 4.5:1. */
+  --az-accent-rgb: 14 116 144;
+  --az-accent-text: #0e7490;
+  --az-accent-text-strong: #164e63;
+  --az-accent-strong: #0e7490;
+  --az-accent-tint: #ecfeff;
+  --az-accent-fill: #0e7490;
+  --az-accent-fill-hover: #155e75;
+  --az-on-accent: #f8fafc;
+
+  --az-hairline: rgb(15 23 42 / 0.1);
+  --az-hairline-strong: rgb(15 23 42 / 0.18);
+  --az-tint: rgb(15 23 42 / 0.03);
+  --az-tint-strong: rgb(15 23 42 / 0.06);
+  --az-surface-raised: #ffffff;
+
+  --az-ok-rgb: 4 120 87;
+}
+
+
+/* The Worklist and PACS Admin simulators use Indigo in place of Signal Cyan. */
+
+
+/* ── Browser surfaces ─────────────────────────────────────────────── */
+
+
+.dcmp-app {
+  caret-color: var(--az-accent-text);
+}
+
+
+.dcmp-app ::selection {
+  background: rgb(var(--az-accent-rgb) / 0.3);
+}
+
+
+.dcmp-app :focus-visible {
+  outline: 2px solid var(--az-accent-text);
+  outline-offset: 2px;
+}
+
+
+/* DESIGN.md 12px floor: lift tiny Tailwind sizes left in the simulator markup. */
+
+.dcmp-app .text-\[9px\],
+.dcmp-app .text-\[10px\],
+.dcmp-app .text-\[11px\] {
+  font-size: var(--az-text-label);
+}
+
+
+/* ── Top bar ──────────────────────────────────────────────────────── */
+
+
+.az-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  background: rgba(2, 6, 23, 0.85);
+  backdrop-filter: blur(12px);
+  flex-shrink: 0;
+}
+
+
+@media (max-width: 640px) {
+
+  .az-topbar-actions {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: flex-start;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+
+  .az-topbar-actions::-webkit-scrollbar {
+    display: none;
+  }
+
+
+  .az-topbar-actions > * {
+    flex-shrink: 0;
+  }
+}
+
+
+.light-mode .az-topbar {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(15, 23, 42, 0.08);
+}
+
+
+.light-mode .az-topbar .text-white {
+  color: #0f172a !important;
+}
+
+
+/* ── Buttons: ghost and one solid primary ─────────────────────────── */
+
+
+.az-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  font-size: var(--az-text-ui);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+
+.az-action-btn:hover {
+  border-color: rgb(var(--az-accent-rgb) / 0.35);
+  background: var(--az-accent-soft);
+  color: var(--az-accent-text);
+}
+
+
+.az-action-btn:disabled,
+.az-action-btn:disabled:hover {
+  opacity: 0.45;
+  cursor: not-allowed;
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+}
+
+
+.az-action-btn-primary {
+  border-color: var(--az-accent-fill);
+  background: var(--az-accent-fill);
+  color: var(--az-on-accent);
+  font-weight: 700;
+}
+
+
+.az-action-btn-primary:hover {
+  background: var(--az-accent-fill-hover);
+  border-color: var(--az-accent-fill-hover);
+  color: var(--az-on-accent);
+}
+
+
+.light-mode .az-action-btn {
+  background: rgba(15, 23, 42, 0.04);
+  color: #334155;
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+
+.light-mode .az-action-btn:hover {
+  color: var(--az-accent-text);
+  border-color: rgb(var(--az-accent-rgb) / 0.35);
+  background: rgb(var(--az-accent-rgb) / 0.08);
+}
+
+
+.light-mode .az-action-btn-primary {
+  background: var(--az-accent-fill);
+  border-color: var(--az-accent-fill);
+  color: var(--az-on-accent);
+}
+
+
+.light-mode .az-action-btn-primary:hover {
+  background: var(--az-accent-fill-hover);
+  border-color: var(--az-accent-fill-hover);
+  color: var(--az-on-accent);
+}
+
+
+/* ── Top bar: the tool name is the page's h1 ──────────────────────── */
+
+
+.az-app-title {
+  margin: 0;
+  font-size: var(--az-text-label);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--az-muted);
+}
+
+
+.az-crumb-sep {
+  color: var(--az-muted);
+  opacity: 0.6;
+}
+
+
+@media (max-width: 640px) {
+
+  /* Keep the tool name on phones; drop only the "/ Inspect" trail. */
+
+  .az-crumb-trail {
+    display: none !important;
+  }
+}
+
+
+/* ── Theme choice: System / Light / Dark (ThemeChoice.astro) ──────── */
+
+
+/* ── Dialogs: one radius and one flat surface, like the analyzers' privacy dialog ── */
+
+
+.dcmp-app dialog.rounded-3xl {
+  border-radius: 1rem;
+}
+
+
+.dcmp-app dialog::backdrop {
+  background: rgb(2 6 23 / 0.72);
+  backdrop-filter: none;
+}
+
+
+.light-mode .dcmp-app dialog::backdrop {
+  background: rgb(15 23 42 / 0.3);
+}
+
+
+/* ── Config drawer: flat surface, no glow (DESIGN.md "Two Exceptions") ── */
+
+/* ===== dicom-compare-shell.css ===== */
+/* DICOM Tag Compare. Top bar, buttons, Config drawer, colours and fonts come from
+ * tool-shell.css (shared with the HL7 / FHIR analyzers and the simulators); this
+ * file holds the compare layout and the dataset / status colours, which label data. */
+
+
+.dcmp-app {
+  --dcmp-accent: var(--az-accent-text);
+  --dcmp-accent-strong: var(--az-accent-text-strong);
+  --dcmp-accent-soft: var(--az-accent-soft);
+  --dcmp-text: var(--az-ink);
+  --dcmp-muted: var(--az-muted);
+  --dcmp-subtle: var(--az-subtle);
+  --dcmp-match: #34d399;
+  --dcmp-diff: #fb923c;
+  --dcmp-only-a: #38bdf8;
+  --dcmp-only-b: #f472b6;
+  --dcmp-only-c: #2dd4bf;
+  --dcmp-partial: #a1a1aa;
+  --dcmp-font-ui: var(--az-font-ui);
+  --dcmp-font-mono: var(--az-font-mono);
+}
+
+
+.dcmp-app {
+  overflow: hidden !important;
+  background: var(--az-canvas) !important;
+  margin: 0;
+  font-family: var(--dcmp-font-ui);
+  color-scheme: dark;
+  color: var(--dcmp-text);
+  scrollbar-color: #334155 #0f172a;
+}
+
+
+#dcmp-viewer-root {
+  color: var(--dcmp-text);
+  font-family: var(--dcmp-font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+
+.dcmp-workspace {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+
+/* ---- Buttons / chips / form controls ---- */
+
+.dcmp-select {
+  /* Long sample names must not push the select past the panel edge. */
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(15, 23, 42, 0.85);
+  color: var(--dcmp-text);
+  font-size: 0.75rem;
+  padding: 0.4rem 0.65rem;
+}
+
+
+.dcmp-select:focus,
+.dcmp-textarea:focus,
+.dcmp-search:focus {
+  outline: none;
+  border-color: rgb(var(--az-accent-rgb) / 0.45);
+  box-shadow: 0 0 0 2px rgb(var(--az-accent-rgb) / 0.15);
+}
+
+
+.dcmp-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+
+/* ---- Layout toggle in the top bar: Tags / Split / Results ---- */
+
+.dcmp-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.15rem;
+  border: 1px solid var(--az-hairline);
+  border-radius: 0.55rem;
+  background: var(--az-tint);
+}
+
+
+.dcmp-view-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--az-subtle);
+  font-family: var(--az-font-ui);
+  font-size: var(--az-text-ui);
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+
+.dcmp-view-btn svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex-shrink: 0;
+}
+
+
+.dcmp-view-btn:hover {
+  color: var(--az-ink);
+  background: var(--az-tint-strong);
+}
+
+
+.dcmp-view-btn.is-active {
+  color: var(--az-accent-text);
+  background: rgb(var(--az-accent-rgb) / 0.12);
+  border-color: rgb(var(--az-accent-rgb) / 0.3);
+}
+
+
+@media (max-width: 640px) {
+
+  /* Icons only on phones so the bar keeps the tool name and Config. */
+
+  .dcmp-view-btn span {
+    display: none;
+  }
+
+
+  .dcmp-view-btn {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    justify-content: center;
+    padding: 0.3rem;
+  }
+
+
+  /* Config keeps its name for screen readers (aria-label) but shows the gear only. */
+
+  .dcmp-topbar-label {
+    display: none;
+  }
+
+
+  #dcmp-viewer-root .az-topbar .az-action-btn {
+    min-width: 2.75rem;
+  }
+}
+
+
+/* ---- Main scroll stage ---- */
+
+.dcmp-main-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+
+/* ---- Input section (panels + compare button) ---- */
+
+.dcmp-input-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+
+.dcmp-main-stage[data-dcmp-view='split'] .dcmp-input-section,
+.dcmp-main-stage[data-dcmp-view='split'] .dcmp-results-panel {
+  flex: 1 1 50%;
+}
+
+
+.dcmp-main-stage[data-dcmp-view='input'] .dcmp-input-section {
+  flex: 1 1 100%;
+}
+
+
+.dcmp-main-stage[data-dcmp-view='input'] .dcmp-results-panel {
+  display: none;
+}
+
+
+.dcmp-main-stage[data-dcmp-view='results'] .dcmp-input-section {
+  display: none;
+}
+
+
+.dcmp-main-stage[data-dcmp-view='results'] .dcmp-results-panel {
+  flex: 1 1 100%;
+}
+
+
+/* ---- Input panels ---- */
+
+.dcmp-input-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.85rem;
+  flex: 1 1 auto;
+  min-height: 12rem;
+}
+
+
+.dcmp-input-row[data-b-active='true'] {
+  grid-template-columns: 1fr 1fr auto;
+}
+
+
+.dcmp-input-row[data-c-active='true'] {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+
+/* B can only be removed while C is not open (C compares against both). */
+
+.dcmp-input-row[data-c-active='true'] [data-dcmp-remove-b] {
+  display: none;
+}
+
+
+.dcmp-add-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: 4.5rem;
+  border: 1.5px dashed var(--az-hairline-strong);
+  border-radius: 0.75rem;
+  background: transparent;
+  color: var(--dcmp-muted);
+  cursor: pointer;
+  padding: 0.5rem;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+
+.dcmp-add-panel:hover {
+  border-color: var(--dcmp-accent);
+  color: var(--dcmp-accent);
+  background: var(--dcmp-accent-soft);
+}
+
+
+.dcmp-add-panel svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+
+.dcmp-add-panel span {
+  font-size: var(--az-text-label);
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.2;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+}
+
+
+@media (max-width: 900px) {
+
+  .dcmp-add-panel {
+    width: auto;
+    flex-direction: row;
+    padding: 0.6rem 0.85rem;
+  }
+
+  .dcmp-add-panel span {
+    writing-mode: horizontal-tb;
+    font-size: var(--az-text-label);
+  }
+}
+
+
+.dcmp-panel {
+  border: 1px solid var(--az-hairline);
+  border-radius: 0.75rem;
+  background: rgba(2, 6, 23, 0.25);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+
+.dcmp-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.65rem 0.85rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+
+.dcmp-panel-name-input {
+  border: none;
+  background: transparent;
+  color: var(--az-ink);
+  font-size: 0.85rem;
+  font-weight: 800;
+  padding: 0;
+  width: 100%;
+  min-width: 0;
+}
+
+
+.dcmp-panel-name-input::placeholder {
+  color: var(--dcmp-muted);
+  font-weight: 700;
+}
+
+
+.dcmp-panel-name-input:focus {
+  outline: none;
+}
+
+
+.dcmp-panel-badge {
+  flex-shrink: 0;
+  font-family: var(--az-font-mono);
+  font-size: var(--az-text-label);
+  font-weight: 800;
+  padding: 0.1rem 0.45rem;
+  border-radius: 0.3rem;
+}
+
+
+.dcmp-panel-badge--a {
+  color: var(--dcmp-only-a);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  background: rgba(56, 189, 248, 0.1);
+}
+
+
+.dcmp-panel-badge--b {
+  color: var(--dcmp-only-b);
+  border: 1px solid rgba(244, 114, 182, 0.3);
+  background: rgba(244, 114, 182, 0.1);
+}
+
+
+.dcmp-panel-badge--c {
+  color: var(--dcmp-only-c);
+  border: 1px solid rgba(45, 212, 191, 0.3);
+  background: rgba(45, 212, 191, 0.1);
+}
+
+
+.dcmp-panel-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 0.4rem;
+  color: var(--dcmp-muted);
+  cursor: pointer;
+}
+
+
+.dcmp-panel-remove:hover {
+  border-color: rgba(244, 114, 182, 0.4);
+  color: #fda4af;
+  background: rgba(244, 114, 182, 0.08);
+}
+
+
+.dcmp-panel-remove svg {
+  width: 0.7rem;
+  height: 0.7rem;
+}
+
+
+.dcmp-panel-body {
+  padding: 0.75rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+
+.dcmp-textarea {
+  width: 100%;
+  resize: vertical;
+  flex: 1 1 auto;
+  min-height: 6rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--az-hairline);
+  background: rgba(2, 6, 23, 0.45);
+  color: var(--dcmp-text);
+  font-family: var(--dcmp-font-mono);
+  font-size: var(--az-text-ui);
+  line-height: 1.45;
+  padding: 0.75rem;
+}
+
+
+.dcmp-scrub-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.6rem;
+  margin: 0.35rem 0 0;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--az-hairline-strong);
+  border-radius: 0.45rem;
+  font-size: 0.75rem;
+  color: var(--az-muted);
+}
+
+
+.dcmp-scrub-note[hidden] {
+  display: none;
+}
+
+
+.dcmp-scrub-undo {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--az-accent, #818cf8);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+
+.dcmp-status-text {
+  font-size: var(--az-text-label);
+  font-weight: 700;
+  color: var(--dcmp-muted);
+}
+
+
+/* A parsed count is a status, not an action: ink, not Signal Cyan. */
+
+.dcmp-status-text[data-has-count='true'] {
+  color: var(--dcmp-subtle);
+}
+
+
+/* ---- Compare action row ---- */
+
+.dcmp-compare-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+}
+
+
+/* Scoped to .az-action-btn so it wins over the shared padding in any bundle order. */
+
+.az-action-btn.dcmp-compare-btn {
+  min-height: 2.5rem;
+  padding: 0.55rem 1.4rem;
+}
+
+
+/* ---- Results panel ---- */
+
+.dcmp-results-panel {
+  border: 1px solid var(--az-hairline);
+  border-radius: 0.75rem;
+  background: rgba(2, 6, 23, 0.25);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+
+.dcmp-results-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.85rem 0.95rem 0.6rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+
+.dcmp-results-title {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--az-ink);
+  letter-spacing: -0.01em;
+}
+
+
+.dcmp-results-sub {
+  font-size: 0.75rem;
+  color: var(--dcmp-muted);
+  margin-top: 0.15rem;
+}
+
+
+.dcmp-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: 0.5rem;
+  padding: 0.75rem 0.95rem;
+}
+
+
+.dcmp-summary-card {
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 0.65rem;
+  padding: 0.5rem 0.65rem;
+  background: rgba(2, 6, 23, 0.35);
+  text-align: left;
+}
+
+
+.dcmp-summary-card--total { border-color: rgba(255, 255, 255, 0.1); }
+
+.dcmp-summary-card--match { border-color: rgba(52, 211, 153, 0.25); }
+
+.dcmp-summary-card--different { border-color: rgba(251, 146, 60, 0.3); }
+
+.dcmp-summary-card--only-a { border-color: rgba(56, 189, 248, 0.28); }
+
+.dcmp-summary-card--only-b { border-color: rgba(244, 114, 182, 0.28); }
+
+.dcmp-summary-card--only-c { border-color: rgba(45, 212, 191, 0.28); }
+
+.dcmp-summary-card--partial { border-color: rgba(161, 161, 170, 0.35); }
+
+
+.dcmp-summary-label {
+  display: block;
+  font-size: var(--az-text-label);
+  letter-spacing: 0.01em;
+  color: var(--dcmp-muted);
+  margin-bottom: 0.15rem;
+  font-weight: 700;
+}
+
+
+.dcmp-summary-value {
+  font-size: 1.1rem;
+  font-weight: 800;
+  font-family: var(--dcmp-font-mono);
+}
+
+
+.dcmp-summary-card--match .dcmp-summary-value { color: var(--dcmp-match); }
+
+.dcmp-summary-card--different .dcmp-summary-value { color: var(--dcmp-diff); }
+
+.dcmp-summary-card--only-a .dcmp-summary-value { color: var(--dcmp-only-a); }
+
+.dcmp-summary-card--only-b .dcmp-summary-value { color: var(--dcmp-only-b); }
+
+.dcmp-summary-card--only-c .dcmp-summary-value { color: var(--dcmp-only-c); }
+
+.dcmp-summary-card--partial .dcmp-summary-value { color: var(--dcmp-partial); }
+
+
+/* ---- Results: sidebar of controls + table ---- */
+
+.dcmp-results-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+
+.dcmp-sidebar {
+  flex: 0 0 15.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.85rem 0.85rem 1rem 0.95rem;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+
+.dcmp-sidebar[hidden] {
+  display: none;
+}
+
+
+.dcmp-results-main {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+
+.dcmp-side-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+
+.dcmp-side-section[hidden] {
+  display: none;
+}
+
+
+.dcmp-side-title {
+  margin: 0;
+  font-size: var(--az-text-label);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--dcmp-muted);
+}
+
+
+.dcmp-sidebar .dcmp-filter-chips,
+.dcmp-sidebar .dcmp-group-nav {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 0.25rem;
+}
+
+
+.dcmp-sidebar .dcmp-chip {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+}
+
+
+.dcmp-side-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+
+.dcmp-side-toggle:hover {
+  color: var(--az-accent-text);
+}
+
+
+.dcmp-side-toggle:focus-visible {
+  outline: 2px solid var(--dcmp-accent);
+  outline-offset: 2px;
+  border-radius: 0.2rem;
+}
+
+
+.dcmp-side-toggle .dcmp-category-chevron {
+  flex: none;
+}
+
+
+[data-dcmp-summary-body][hidden] {
+  display: none;
+}
+
+
+.dcmp-sidebar .dcmp-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0;
+}
+
+
+.dcmp-sidebar .dcmp-summary[hidden],
+.dcmp-summary-card[hidden] {
+  display: none;
+}
+
+
+/* One compact line per result: label left, value right, status colour as a bar on the left. */
+
+.dcmp-sidebar .dcmp-summary-card {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem 0.55rem;
+  border-width: 0 0 0 3px;
+  border-style: solid;
+  border-radius: 0.35rem;
+}
+
+
+.dcmp-sidebar .dcmp-summary-label {
+  display: inline;
+  margin: 0;
+}
+
+
+.dcmp-sidebar .dcmp-summary-value {
+  font-size: 0.9rem;
+}
+
+
+.dcmp-side-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+
+.dcmp-side-actions .az-action-btn {
+  flex: 1 1 0;
+  justify-content: center;
+}
+
+
+.dcmp-group-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+
+.dcmp-group-nav .dcmp-chip[data-collapsed='true'] {
+  opacity: 0.65;
+}
+
+
+.dcmp-table tbody tr.is-group-active td {
+  background: rgb(var(--az-accent-rgb) / 0.1);
+}
+
+
+.dcmp-table tbody tr.is-group-active td:first-child {
+  box-shadow: inset 3px 0 0 var(--dcmp-accent);
+}
+
+
+.dcmp-chip-count {
+  font-weight: 600;
+  color: var(--dcmp-muted);
+}
+
+
+.dcmp-search {
+  flex: none;
+  width: 100%;
+  min-width: 0;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(15, 23, 42, 0.85);
+  color: var(--dcmp-text);
+  font-size: 0.75rem;
+  padding: 0.4rem 0.65rem;
+}
+
+
+.dcmp-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+
+.dcmp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--dcmp-subtle);
+  border-radius: 0.55rem;
+  padding: 0.3rem 0.65rem;
+  font-size: var(--az-text-label);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+
+.dcmp-chip:hover {
+  border-color: rgb(var(--az-accent-rgb) / 0.35);
+  color: var(--az-accent-text);
+}
+
+
+.dcmp-chip[aria-pressed='true'] {
+  border-color: rgb(var(--az-accent-rgb) / 0.3);
+  background: rgb(var(--az-accent-rgb) / 0.12);
+  color: var(--az-accent-text-strong);
+}
+
+
+.dcmp-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: var(--az-text-label);
+  color: var(--dcmp-subtle);
+  cursor: pointer;
+  user-select: none;
+}
+
+
+.dcmp-toggle input {
+  accent-color: var(--dcmp-accent);
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+
+/* ---- Results table ---- */
+
+.dcmp-table-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 0.95rem 0.95rem;
+}
+
+
+.dcmp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--az-text-ui);
+}
+
+
+.dcmp-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  text-align: left;
+  font-size: var(--az-text-label);
+  letter-spacing: 0.01em;
+  color: var(--dcmp-muted);
+  font-weight: 800;
+  padding: 0.5rem 0.6rem;
+  background: rgba(9, 13, 33, 0.95);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  white-space: nowrap;
+}
+
+
+.dcmp-table tbody td {
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  vertical-align: top;
+}
+
+
+.dcmp-table tbody tr {
+  transition: background-color 0.1s ease;
+}
+
+
+.dcmp-table tbody tr:hover td {
+  background: var(--az-tint-strong);
+}
+
+
+.dcmp-col-tag code {
+  font-family: var(--dcmp-font-mono);
+  font-size: var(--az-text-label);
+  color: var(--az-ink);
+  white-space: nowrap;
+}
+
+
+.dcmp-tag-context {
+  display: block;
+  font-family: var(--dcmp-font-mono);
+  font-size: 0.7rem;
+  color: var(--az-ink-muted, currentColor);
+  opacity: 0.7;
+  white-space: nowrap;
+}
+
+
+.dcmp-col-keyword {
+  min-width: 10rem;
+}
+
+
+.dcmp-keyword-name {
+  font-weight: 700;
+  color: var(--az-ink);
+}
+
+
+.dcmp-keyword-code {
+  display: block;
+  font-family: var(--dcmp-font-mono);
+  font-size: var(--az-text-label);
+  color: var(--dcmp-muted);
+}
+
+
+.dcmp-phi-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.35rem;
+  font-size: var(--az-text-label);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #6ee7b7;
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  background: rgba(52, 211, 153, 0.1);
+  border-radius: 0.3rem;
+  padding: 0.05rem 0.3rem;
+  vertical-align: middle;
+}
+
+
+.dcmp-col-value {
+  font-family: var(--dcmp-font-mono);
+  font-size: var(--az-text-label);
+  max-width: 22rem;
+  word-break: break-all;
+}
+
+
+.dcmp-col-vr {
+  font-family: var(--dcmp-font-mono);
+  color: var(--dcmp-muted);
+}
+
+
+.dcmp-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: var(--az-text-label);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  padding: 0.1rem 0.45rem;
+  border-radius: 0.3rem;
+  white-space: nowrap;
+}
+
+
+.dcmp-status-badge--match {
+  color: var(--dcmp-match);
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  background: rgba(52, 211, 153, 0.08);
+}
+
+
+.dcmp-status-badge--different {
+  color: var(--dcmp-diff);
+  border: 1px solid rgba(251, 146, 60, 0.4);
+  background: rgba(251, 146, 60, 0.14);
+}
+
+
+.dcmp-status-badge--only-a {
+  color: var(--dcmp-only-a);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  background: rgba(56, 189, 248, 0.1);
+}
+
+
+.dcmp-status-badge--only-b {
+  color: var(--dcmp-only-b);
+  border: 1px solid rgba(244, 114, 182, 0.32);
+  background: rgba(244, 114, 182, 0.1);
+}
+
+
+.dcmp-status-badge--only-c {
+  color: var(--dcmp-only-c);
+  border: 1px solid rgba(45, 212, 191, 0.32);
+  background: rgba(45, 212, 191, 0.1);
+}
+
+
+.dcmp-status-badge--partial {
+  color: var(--dcmp-partial);
+  border: 1px solid rgba(161, 161, 170, 0.35);
+  background: rgba(161, 161, 170, 0.1);
+}
+
+
+.dcmp-row--different td.dcmp-col-value { color: var(--dcmp-diff); }
+
+.dcmp-row--only-a td.dcmp-col-value-a { color: var(--dcmp-only-a); }
+
+.dcmp-row--only-b td.dcmp-col-value-b { color: var(--dcmp-only-b); }
+
+.dcmp-row--only-c td.dcmp-col-value-c { color: var(--dcmp-only-c); }
+
+.dcmp-row--partial td.dcmp-col-value { color: var(--dcmp-partial); }
+
+
+.dcmp-category-row {
+  cursor: pointer;
+  user-select: none;
+  /* Clear the sticky table header when a group chip scrolls here. */
+  scroll-margin-top: 2.6rem;
+}
+
+
+.dcmp-category-row.is-flash td {
+  animation: dcmp-category-flash 1.2s ease-out;
+}
+
+
+@keyframes dcmp-category-flash {
+  0% { background: rgb(var(--az-accent-rgb) / 0.28); }
+  100% { background: transparent; }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+
+  .dcmp-category-row.is-flash td { animation: none; }
+}
+
+
+.dcmp-category-row:focus-visible {
+  outline: 2px solid var(--dcmp-accent);
+  outline-offset: -2px;
+}
+
+
+.dcmp-category-row td {
+  padding: 0.5rem 0.6rem 0.3rem;
+  border-bottom: none;
+  color: var(--dcmp-muted);
+  font-size: var(--az-text-label);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  background: transparent;
+}
+
+
+.dcmp-category-row:hover td {
+  color: var(--az-accent-text);
+}
+
+
+.dcmp-category-chevron {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.35rem;
+  vertical-align: -0.1em;
+  transition: transform 0.15s cubic-bezier(0.25, 1, 0.5, 1);
+  transform: rotate(90deg);
+}
+
+
+.dcmp-category-chevron[data-collapsed='true'] {
+  transform: rotate(0deg);
+}
+
+
+.dcmp-masked {
+  letter-spacing: 0.1em;
+  color: var(--dcmp-muted) !important;
+}
+
+
+.dcmp-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.5rem;
+  padding: 2.5rem 1rem;
+  color: var(--dcmp-muted);
+}
+
+
+.dcmp-empty-state h3 {
+  color: var(--az-ink);
+  font-size: 0.95rem;
+  margin: 0;
+}
+
+
+.dcmp-empty-state p {
+  font-size: 0.8rem;
+  max-width: 32rem;
+  margin: 0;
+}
+
+
+.dcmp-source-credit {
+  margin: 0.6rem 0.95rem 0.75rem;
+  font-size: var(--az-text-label);
+  color: var(--dcmp-muted);
+}
+
+
+.dcmp-warning-banner {
+  font-size: var(--az-text-label);
+  color: #fde68a;
+  border: 1px solid rgba(251, 191, 36, 0.28);
+  background: rgba(251, 191, 36, 0.08);
+  border-radius: 0.6rem;
+  padding: 0.5rem 0.65rem;
+  margin: 0 0.95rem 0.75rem;
+}
+
+
+/* ---- Help / privacy dialogs ---- */
+
+.dcmp-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+
+.dcmp-dialog-overlay[hidden] {
+  display: none;
+}
+
+
+.dcmp-dialog-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.72);
+}
+
+
+.dcmp-dialog {
+  position: relative;
+  z-index: 1;
+  max-width: 34rem;
+  width: 100%;
+  max-height: min(85vh, 40rem);
+  overflow-y: auto;
+  border-radius: 1rem;
+  border: 1px solid var(--az-hairline-strong);
+  background: var(--az-surface-raised);
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
+  padding: 1.1rem 1.25rem 1.3rem;
+}
+
+
+.dcmp-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.6rem;
+}
+
+
+.dcmp-dialog h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--az-ink);
+}
+
+
+.dcmp-dialog h3 {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--az-ink);
+  margin: 0.9rem 0 0.3rem;
+}
+
+
+.dcmp-dialog p,
+.dcmp-dialog li {
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--dcmp-subtle);
+}
+
+
+.dcmp-dialog ul {
+  margin: 0.2rem 0 0;
+  padding-left: 1.1rem;
+}
+
+
+.dcmp-dialog li + li {
+  margin-top: 0.25rem;
+}
+
+
+.dcmp-dialog-policy a,
+.dcmp-dialog a {
+  color: var(--az-accent-text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+
+.dcmp-help-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.6rem;
+}
+
+
+/* ---- Responsive ---- */
+
+@media (max-width: 900px) {
+
+  /* One scrolling page on narrow screens: in the split view each half was capped
+     at 50% height, so the results toolbar spilled out of its panel and the table
+     had no room. Sections take their natural height; the table scrolls sideways. */
+
+  .dcmp-main-stage {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .dcmp-main-stage .dcmp-input-section,
+  .dcmp-main-stage .dcmp-results-panel {
+    flex: 0 0 auto !important;
+  }
+
+  .dcmp-input-section {
+    overflow: visible;
+  }
+
+  .dcmp-table-wrap {
+    flex: 0 0 auto;
+    overflow-x: auto;
+    overflow-y: visible;
+  }
+
+  .dcmp-input-row {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 auto;
+    min-height: 0;
+  }
+
+  .dcmp-panel {
+    flex: 0 0 auto;
+  }
+
+  .dcmp-textarea {
+    flex: 0 0 auto;
+    min-height: 9rem;
+  }
+
+  .dcmp-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Narrow screens: the sidebar sits above the table and its lists wrap like chips. */
+
+  .dcmp-results-body {
+    flex-direction: column;
+    flex: 0 0 auto;
+  }
+
+  .dcmp-sidebar {
+    flex: 0 0 auto;
+    overflow: visible;
+    border-right: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .dcmp-sidebar .dcmp-filter-chips,
+  .dcmp-sidebar .dcmp-group-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .dcmp-sidebar .dcmp-chip {
+    width: auto;
+  }
+
+  .dcmp-sidebar .dcmp-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dcmp-sidebar .dcmp-summary[hidden] {
+    display: none;
+  }
+
+  .dcmp-results-main {
+    flex: 0 0 auto;
+  }
+}
+
+
+@media (max-width: 640px) {
+
+  /* 44px targets for the actions people tap most, as in the analyzers. */
+
+  #dcmp-viewer-root .az-action-btn,
+  .dcmp-select,
+  .dcmp-chip {
+    min-height: 2.75rem;
+  }
+}
+
+
+/* ---- Light mode: sand ----
+ * The same warm off-white as the marketing pages (#f6f1e7) instead of pure white. Panels sit a
+ * step lighter than the page, fields are the lightest thing on screen with a mid-brown edge
+ * (>= 3:1 against panel and page) so inputs and buttons read as controls, and text stays well
+ * above 4.5:1. Scoped to this tool; the shared --az-* tokens are overridden on the body only.
+ */
+
+.light-mode .dcmp-app {
+  color-scheme: light;
+  scrollbar-color: #b8a98a #f6f1e7;
+  --az-canvas: #f6f1e7;
+  --az-surface-raised: #fbf8f1;
+  --az-ink: #1c1917;
+  --az-subtle: #44403c;
+  --az-muted: #57534e;
+  --az-hairline: rgb(68 45 12 / 0.16);
+  --az-hairline-strong: #968566;
+  --az-tint: rgb(120 90 40 / 0.06);
+  --az-tint-strong: rgb(120 90 40 / 0.12);
+  --dcmp-text: var(--az-ink);
+  --dcmp-muted: var(--az-muted);
+  --dcmp-subtle: var(--az-subtle);
+  --dcmp-panel: #fbf8f1;
+  --dcmp-panel-head: #f1ead9;
+  --dcmp-field: #fffdf9;
+  --dcmp-edge: #8f7f60;
+  --dcmp-sunken: #ece4d3;
+  --dcmp-match: #046c4e;
+  --dcmp-diff: #b93c0b;
+  --dcmp-only-a: #0369a1;
+  --dcmp-only-b: #be185d;
+  --dcmp-only-c: #0d6b63;
+  --dcmp-partial: #52525b;
+  color: var(--az-ink);
+  background: var(--az-canvas) !important;
+}
+
+
+.light-mode .dcmp-app .az-topbar {
+  background: rgb(246 241 231 / 0.94);
+  border-color: rgb(68 45 12 / 0.18);
+}
+
+
+.light-mode .dcmp-app .az-topbar .text-white {
+  color: var(--az-ink) !important;
+}
+
+
+.light-mode .dcmp-app .dcmp-panel,
+.light-mode .dcmp-app .dcmp-results-panel {
+  background: var(--dcmp-panel);
+  border-color: rgb(68 45 12 / 0.24);
+  box-shadow: 0 1px 2px rgb(68 45 12 / 0.08);
+}
+
+
+.light-mode .dcmp-app .dcmp-panel-header,
+.light-mode .dcmp-app .dcmp-results-header {
+  background: var(--dcmp-panel-head);
+  border-color: var(--az-hairline);
+}
+
+
+.light-mode .dcmp-app .dcmp-results-body,
+.light-mode .dcmp-app .dcmp-sidebar {
+  border-color: var(--az-hairline);
+}
+
+
+/* Fields: lightest surface, clear edge. */
+
+.light-mode .dcmp-app .dcmp-textarea,
+.light-mode .dcmp-app .dcmp-select,
+.light-mode .dcmp-app .dcmp-search,
+.light-mode .dcmp-app .dcmp-panel-name-input {
+  background: var(--dcmp-field);
+  border: 1px solid var(--dcmp-edge);
+  color: var(--az-ink);
+}
+
+
+.light-mode .dcmp-app .dcmp-panel-name-input {
+  padding: 0.3rem 0.5rem;
+  border-radius: 0.45rem;
+}
+
+
+.light-mode .dcmp-app .dcmp-textarea::placeholder,
+.light-mode .dcmp-app .dcmp-search::placeholder,
+.light-mode .dcmp-app .dcmp-panel-name-input::placeholder {
+  color: #6b6458;
+}
+
+
+.light-mode .dcmp-app .dcmp-textarea:focus,
+.light-mode .dcmp-app .dcmp-select:focus,
+.light-mode .dcmp-app .dcmp-search:focus,
+.light-mode .dcmp-app .dcmp-panel-name-input:focus {
+  outline: none;
+  border-color: var(--az-accent-text);
+  box-shadow: 0 0 0 2px rgb(var(--az-accent-rgb) / 0.22);
+}
+
+
+/* Buttons: light face, visible edge and a hairline of depth; the primary button keeps its fill. */
+
+.light-mode .dcmp-app .az-action-btn:not(.az-action-btn-primary) {
+  background: var(--dcmp-field);
+  border-color: var(--dcmp-edge);
+  color: #292524;
+  box-shadow: 0 1px 0 rgb(68 45 12 / 0.14);
+}
+
+
+.light-mode .dcmp-app .az-action-btn:not(.az-action-btn-primary):hover {
+  background: #e4f0f2;
+  border-color: var(--az-accent-text);
+  color: var(--az-accent-text-strong);
+}
+
+
+.light-mode .dcmp-app .az-action-btn:not(.az-action-btn-primary):disabled {
+  background: var(--dcmp-sunken);
+  border-color: var(--az-hairline-strong);
+  color: var(--az-muted);
+  box-shadow: none;
+}
+
+
+.light-mode .dcmp-app .dcmp-chip {
+  background: var(--dcmp-field);
+  border-color: var(--az-hairline-strong);
+  color: var(--az-subtle);
+}
+
+
+.light-mode .dcmp-app .dcmp-chip:hover {
+  border-color: var(--az-accent-text);
+  color: var(--az-accent-text-strong);
+}
+
+
+.light-mode .dcmp-app .dcmp-chip[aria-pressed='true'] {
+  border-color: var(--az-accent-text);
+  background: rgb(var(--az-accent-rgb) / 0.14);
+  color: var(--az-accent-text-strong);
+  font-weight: 800;
+}
+
+
+.light-mode .dcmp-app .dcmp-panel-remove {
+  background: var(--dcmp-field);
+  border-color: var(--dcmp-edge);
+  color: var(--az-subtle);
+}
+
+
+.light-mode .dcmp-app .dcmp-panel-remove:hover {
+  border-color: #be185d;
+  background: #fdecf3;
+  color: #9d174d;
+}
+
+
+.light-mode .dcmp-app .dcmp-add-panel {
+  color: var(--az-subtle);
+}
+
+
+/* Config drawer buttons read as buttons on the sand surface too. */
+
+
+/* Results. */
+
+.light-mode .dcmp-app .dcmp-summary-card,
+.light-mode .dcmp-app .dcmp-warning-banner {
+  background: var(--dcmp-field);
+}
+
+
+.light-mode .dcmp-app .dcmp-sidebar .dcmp-summary-card {
+  background: rgb(120 90 40 / 0.07);
+}
+
+
+.light-mode .dcmp-app .dcmp-summary-card--total { border-color: var(--dcmp-edge); }
+
+.light-mode .dcmp-app .dcmp-summary-card--match { border-color: var(--dcmp-match); }
+
+.light-mode .dcmp-app .dcmp-summary-card--different { border-color: var(--dcmp-diff); }
+
+.light-mode .dcmp-app .dcmp-summary-card--only-a { border-color: var(--dcmp-only-a); }
+
+.light-mode .dcmp-app .dcmp-summary-card--only-b { border-color: var(--dcmp-only-b); }
+
+.light-mode .dcmp-app .dcmp-summary-card--only-c { border-color: var(--dcmp-only-c); }
+
+.light-mode .dcmp-app .dcmp-summary-card--partial { border-color: var(--dcmp-partial); }
+
+
+.light-mode .dcmp-app .dcmp-table thead th {
+  background: var(--dcmp-sunken);
+  border-color: rgb(68 45 12 / 0.3);
+  color: var(--az-subtle);
+}
+
+
+.light-mode .dcmp-app .dcmp-table tbody td {
+  border-color: rgb(68 45 12 / 0.12);
+}
+
+
+.light-mode .dcmp-app .dcmp-table tbody tr:hover td {
+  background: rgb(var(--az-accent-rgb) / 0.07);
+}
+
+
+.light-mode .dcmp-app .dcmp-table tbody tr.is-group-active td {
+  background: rgb(var(--az-accent-rgb) / 0.13);
+}
+
+
+.light-mode .dcmp-app .dcmp-tag-context {
+  color: var(--az-muted);
+  opacity: 1;
+}
+
+
+.light-mode .dcmp-app .dcmp-keyword-name,
+.light-mode .dcmp-app .dcmp-results-title,
+.light-mode .dcmp-app .dcmp-empty-state h3 {
+  color: var(--az-ink);
+}
+
+
+.light-mode .dcmp-app .dcmp-phi-tag {
+  color: #065f46;
+  border-color: rgb(4 120 87 / 0.45);
+  background: rgb(4 120 87 / 0.1);
+}
+
+
+.light-mode .dcmp-app .dcmp-dialog {
+  background: var(--dcmp-panel);
+  border-color: var(--az-hairline-strong);
+}
+
+
+.light-mode .dcmp-app .dcmp-dialog h2 {
+  color: var(--az-ink);
+}
+
+
+.light-mode .dcmp-app .dcmp-dialog p,
+.light-mode .dcmp-app .dcmp-dialog li {
+  color: var(--az-subtle);
+}
+
+
+
+.dcmp-toggle[hidden] {
+  display: none;
+}
+
+/* ===== tool-flat.css ===== */
+/*
+ * The flat, dense style of the Dicommunication app (its DESIGN.md, "In Dicommunication", and
+ * app/static/css/app.css), shared by the tools that use it: DICOM Tag Compare (<body class=
+ * "dcmp-app">), the HL7 and FHIR Message Analyzers (<body class="az-app">) and the Worklist and
+ * PACS Admin simulators (<body class="worklist-app"> / "admin-app").
+ *
+ * Square corners everywhere, 1px lines, no shadows, glow or blur, 13px working text with 12px
+ * labels, the operating system's own interface font (nothing is downloaded), and a plain blue accent
+ * on neutral greys instead of Signal Cyan on navy.
+ *
+ * It re-points the shared --az-* tokens on those bodies only. Each tool adds its own rules in its
+ * own flat file.
+ * Selectors are written out in full so these rules also win over the older per-tool light-mode blocks.
+ */
+
+
+/* ── Tokens: dark (the reference theme) ───────────────────────────── */
+
+.dcmp-app.dcmp-app {
+  --az-canvas: #1e2329;
+  --az-ink: #e4e8ec;
+  --az-subtle: #c3cad2;
+  --az-muted: #959fab;
+  --az-accent-rgb: 108 178 240;
+  --az-accent-text: #6cb2f0;
+  --az-accent-text-strong: #9ccbf6;
+  --az-accent-strong: #2670bd;
+  --az-accent-tint: #e8f2fc;
+  --az-accent-fill: #2670bd;
+  --az-accent-fill-hover: #2f7fd0;
+  --az-on-accent: #ffffff;
+  --az-accent-soft: rgb(108 178 240 / 0.13);
+  --az-hairline: #323a43;
+  --az-hairline-strong: #454f5a;
+  --az-tint: rgb(255 255 255 / 0.03);
+  --az-tint-strong: rgb(255 255 255 / 0.07);
+  --az-surface-raised: #252b32;
+  --az-text-ui: 0.8125rem;
+  --az-text-label: 0.75rem;
+  --az-font-ui: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --flat-chrome: #171b20;
+  --flat-topbar: #1b2025;
+  --flat-panel: #1e2329;
+  --flat-panel-head: var(--az-tint);
+  --flat-field: #13171b;
+  --flat-edge: var(--az-hairline-strong);
+  /* Opaque: the table header is sticky, so rows scroll beneath it. */
+  --flat-sunken: #2a3037;
+  --flat-placeholder: #6a7480;
+  scrollbar-color: #3b444e #1e2329;
+}
+
+
+/* ── Tokens: light ────────────────────────────────────────────────── */
+
+:root.light-mode .dcmp-app.dcmp-app {
+  --az-canvas: #ffffff;
+  --az-ink: #1a2027;
+  --az-subtle: #36404b;
+  --az-muted: #5a6573;
+  --az-accent-rgb: 11 92 173;
+  --az-accent-text: #0b5cad;
+  --az-accent-text-strong: #084a8c;
+  --az-accent-strong: #0b5cad;
+  --az-accent-tint: #e8f2fc;
+  --az-accent-fill: #0b5cad;
+  --az-accent-fill-hover: #084a8c;
+  --az-on-accent: #ffffff;
+  --az-accent-soft: rgb(11 92 173 / 0.09);
+  --az-hairline: #d3d8de;
+  --az-hairline-strong: #b3bbc5;
+  --az-tint: rgb(26 32 39 / 0.03);
+  --az-tint-strong: #e9ecf0;
+  --az-surface-raised: #ffffff;
+  --flat-chrome: #ffffff;
+  --flat-topbar: #ffffff;
+  --flat-panel: #ffffff;
+  --flat-field: #ffffff;
+  --flat-sunken: #e9ecf0;
+  --flat-placeholder: #8a94a0;
+  scrollbar-color: #c4cbd3 #ffffff;
+}
+
+
+/* ── Flat: no rounding, shadows, glow or blur anywhere in the tool ── */
+
+.dcmp-app.dcmp-app,
+.dcmp-app.dcmp-app *,
+.dcmp-app.dcmp-app *::before,
+.dcmp-app.dcmp-app *::after {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+
+.dcmp-app.dcmp-app {
+  background: var(--az-canvas) !important;
+  font-family: var(--az-font-ui);
+  font-size: var(--az-text-ui);
+  color: var(--az-ink);
+}
+
+.dcmp-app.dcmp-app ::selection {
+  background: rgb(var(--az-accent-rgb) / 0.3);
+}
+
+
+/* ── Top bar: a plain bar, not glass ──────────────────────────────── */
+
+.dcmp-app.dcmp-app .az-topbar {
+  min-height: 2.2rem;
+  padding: 0.2rem 0.6rem;
+  background: var(--flat-topbar);
+  border-bottom: 1px solid var(--az-hairline);
+}
+
+
+/* ── Buttons: ghost, with one filled primary ──────────────────────── */
+
+.dcmp-app.dcmp-app .az-action-btn:not(.az-action-btn-primary) {
+  padding: 0.2rem 0.65rem;
+  border: 1px solid var(--az-hairline-strong);
+  background: var(--az-tint);
+  color: var(--az-subtle);
+  font-size: var(--az-text-ui);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.dcmp-app.dcmp-app .az-action-btn:not(.az-action-btn-primary):hover {
+  border-color: color-mix(in srgb, var(--az-accent-text) 35%, transparent);
+  background: var(--az-accent-soft);
+  color: var(--az-accent-text);
+}
+
+.dcmp-app.dcmp-app .az-action-btn:not(.az-action-btn-primary):disabled,
+.dcmp-app.dcmp-app .az-action-btn:not(.az-action-btn-primary):disabled:hover {
+  border-color: var(--az-hairline-strong);
+  background: var(--az-tint);
+  color: var(--az-subtle);
+  opacity: 0.45;
+}
+
+.dcmp-app.dcmp-app .az-action-btn-primary {
+  padding: 0.25rem 0.9rem;
+  border: 1px solid var(--az-accent-fill);
+  background: var(--az-accent-fill);
+  color: var(--az-on-accent);
+  font-size: var(--az-text-ui);
+  font-weight: 600;
+}
+
+.dcmp-app.dcmp-app .az-action-btn-primary:hover {
+  border-color: var(--az-accent-fill-hover);
+  background: var(--az-accent-fill-hover);
+  color: var(--az-on-accent);
+}
+
+
+/* ── Config drawer, theme choice and modal backdrops: flat surfaces ── */
+
+.dcmp-app.dcmp-app dialog::backdrop {
+  background: rgb(13 16 20 / 0.6);
+}
+
+:root.light-mode .dcmp-app.dcmp-app dialog::backdrop {
+  background: rgb(26 32 39 / 0.3);
+}
+
+/* ===== dicom-compare-flat.css ===== */
+/*
+ * DICOM Tag Compare, on top of tool-flat.css (the flat, dense Dicommunication style shared with the
+ * HL7 and FHIR analyzers): square corners, 1px lines, 13px text, a plain blue accent on neutral greys.
+ * Here: this tool's own layout, table, filters and dialogs.
+ *
+ * Loaded after dicom-compare-shell.css and scoped to <body class="dcmp-app">. The selectors are
+ * written out in full so these rules also win over the older light-mode block.
+ */
+
+
+.dcmp-app.dcmp-app {
+  --dcmp-chrome: var(--flat-chrome);
+  --dcmp-topbar: var(--flat-topbar);
+  --dcmp-panel: var(--flat-panel);
+  --dcmp-panel-head: var(--flat-panel-head);
+  --dcmp-field: var(--flat-field);
+  --dcmp-edge: var(--flat-edge);
+  --dcmp-sunken: var(--flat-sunken);
+  --dcmp-placeholder: var(--flat-placeholder);
+}
+
+
+/* ── Views: the selected one is filled, like the selected item in Dicommunication's sidebar ── */
+
+.dcmp-app.dcmp-app .dcmp-view-btn {
+  padding: 0.2rem 0.65rem;
+  border: 1px solid var(--az-hairline-strong);
+  background: var(--az-tint);
+  color: var(--az-subtle);
+  font-size: var(--az-text-ui);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.dcmp-app.dcmp-app .dcmp-view-btn:hover {
+  border-color: color-mix(in srgb, var(--az-accent-text) 35%, transparent);
+  background: var(--az-accent-soft);
+  color: var(--az-accent-text);
+}
+
+.dcmp-app.dcmp-app .dcmp-view-btn.is-active,
+.dcmp-app.dcmp-app .dcmp-view-btn[aria-pressed='true'],
+.dcmp-app.dcmp-app .dcmp-view-btn[aria-selected='true'] {
+  border-color: var(--az-accent-fill);
+  background: var(--az-accent-fill);
+  color: var(--az-on-accent);
+}
+
+
+
+/* ── Fields ───────────────────────────────────────────────────────── */
+
+.dcmp-app.dcmp-app .dcmp-textarea,
+.dcmp-app.dcmp-app .dcmp-select,
+.dcmp-app.dcmp-app .dcmp-search {
+  border: 1px solid var(--az-hairline-strong);
+  background: var(--dcmp-field);
+  color: var(--az-ink);
+  font-size: var(--az-text-ui);
+  line-height: 1.25;
+}
+
+.dcmp-app.dcmp-app .dcmp-select,
+.dcmp-app.dcmp-app .dcmp-search {
+  padding: 0.2rem 0.5rem;
+}
+
+.dcmp-app.dcmp-app .dcmp-textarea::placeholder,
+.dcmp-app.dcmp-app .dcmp-search::placeholder {
+  color: var(--dcmp-placeholder);
+}
+
+/* The dataset name reads as a heading until you hover or focus it. */
+
+.dcmp-app.dcmp-app .dcmp-panel-name-input {
+  padding: 0.1rem 0.3rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--az-ink);
+  font-size: var(--az-text-ui);
+  font-weight: 700;
+}
+
+.dcmp-app.dcmp-app .dcmp-panel-name-input:hover {
+  border-color: var(--az-hairline-strong);
+}
+
+.dcmp-app.dcmp-app .dcmp-textarea:focus,
+.dcmp-app.dcmp-app .dcmp-select:focus,
+.dcmp-app.dcmp-app .dcmp-search:focus,
+.dcmp-app.dcmp-app .dcmp-panel-name-input:focus {
+  outline: 2px solid var(--az-accent-text);
+  outline-offset: 0;
+  border-color: var(--az-accent-text);
+}
+
+
+/* ── Panels and the results surface: one flat surface, 1px lines ──── */
+
+.dcmp-app.dcmp-app .dcmp-panel,
+.dcmp-app.dcmp-app .dcmp-results-panel {
+  border: 1px solid var(--az-hairline);
+  background: var(--dcmp-panel);
+}
+
+.dcmp-app.dcmp-app .dcmp-panel-header,
+.dcmp-app.dcmp-app .dcmp-results-header {
+  border-bottom: 1px solid var(--az-hairline);
+  background: var(--dcmp-panel-head);
+}
+
+.dcmp-app.dcmp-app .dcmp-results-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--az-ink);
+}
+
+.dcmp-app.dcmp-app .dcmp-results-sub,
+.dcmp-app.dcmp-app .dcmp-status-text {
+  font-size: var(--az-text-label);
+  color: var(--az-muted);
+}
+
+.dcmp-app.dcmp-app .dcmp-results-body,
+.dcmp-app.dcmp-app .dcmp-sidebar {
+  border-color: var(--az-hairline);
+}
+
+.dcmp-app.dcmp-app .dcmp-sidebar {
+  background: var(--dcmp-chrome);
+}
+
+.dcmp-app.dcmp-app .dcmp-side-title {
+  font-size: var(--az-text-label);
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--az-muted);
+}
+
+.dcmp-app.dcmp-app .dcmp-panel-badge {
+  border: 1px solid var(--az-hairline-strong);
+  background: transparent;
+  font-size: var(--az-text-label);
+  font-weight: 700;
+}
+
+.dcmp-app.dcmp-app .dcmp-add-panel {
+  border: 1px dashed var(--az-hairline-strong);
+  background: transparent;
+  color: var(--az-subtle);
+}
+
+.dcmp-app.dcmp-app .dcmp-add-panel:hover {
+  border-color: var(--az-accent-text);
+  color: var(--az-accent-text);
+}
+
+.dcmp-app.dcmp-app .dcmp-panel-remove {
+  border: 1px solid var(--az-hairline-strong);
+  background: var(--az-tint);
+  color: var(--az-subtle);
+}
+
+.dcmp-app.dcmp-app .dcmp-panel-remove:hover {
+  border-color: var(--az-accent-text);
+  background: var(--az-accent-soft);
+  color: var(--az-accent-text);
+}
+
+
+/* ── Summary rows: plain lines; the word and the number carry the status ── */
+
+.dcmp-app.dcmp-app .dcmp-summary-card,
+.dcmp-app.dcmp-app .dcmp-sidebar .dcmp-summary-card {
+  border: 1px solid var(--az-hairline);
+  background: var(--az-tint);
+}
+
+.dcmp-app.dcmp-app .dcmp-summary-label {
+  font-size: var(--az-text-label);
+  font-weight: 600;
+}
+
+.dcmp-app.dcmp-app .dcmp-sidebar .dcmp-summary-value {
+  font-size: var(--az-text-ui);
+  font-weight: 700;
+}
+
+
+/* ── Filters and group buttons: the selected one is filled ────────── */
+
+.dcmp-app.dcmp-app .dcmp-chip {
+  padding: 0.15rem 0.55rem;
+  border: 1px solid var(--az-hairline-strong);
+  background: var(--az-tint);
+  color: var(--az-subtle);
+  font-size: var(--az-text-label);
+  font-weight: 600;
+}
+
+.dcmp-app.dcmp-app .dcmp-chip:hover {
+  border-color: color-mix(in srgb, var(--az-accent-text) 35%, transparent);
+  background: var(--az-accent-soft);
+  color: var(--az-accent-text);
+}
+
+.dcmp-app.dcmp-app .dcmp-chip[aria-pressed='true'] {
+  border-color: var(--az-accent-fill);
+  background: var(--az-accent-fill);
+  color: var(--az-on-accent);
+  font-weight: 600;
+}
+
+.dcmp-app.dcmp-app .dcmp-chip[aria-pressed='true'] .dcmp-chip-count {
+  color: inherit;
+}
+
+.dcmp-app.dcmp-app .dcmp-toggle {
+  font-size: var(--az-text-ui);
+  color: var(--az-subtle);
+}
+
+
+/* ── Results table: a grey header bar, 1px rows, no zebra ─────────── */
+
+.dcmp-app.dcmp-app .dcmp-table {
+  font-size: var(--az-text-ui);
+}
+
+.dcmp-app.dcmp-app .dcmp-table thead th {
+  padding: 0.28rem 0.5rem;
+  border-bottom: 1px solid var(--az-hairline-strong);
+  background: var(--dcmp-sunken);
+  font-family: var(--az-font-ui);
+  font-size: var(--az-text-label);
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--az-subtle);
+}
+
+.dcmp-app.dcmp-app .dcmp-table tbody td {
+  padding: 0.28rem 0.5rem;
+  border-bottom: 1px solid var(--az-hairline);
+}
+
+.dcmp-app.dcmp-app .dcmp-table tbody tr:nth-child(even) td {
+  background: transparent;
+}
+
+.dcmp-app.dcmp-app .dcmp-table tbody tr:hover td {
+  background: var(--az-accent-soft);
+}
+
+.dcmp-app.dcmp-app .dcmp-table tbody tr.is-group-active td {
+  background: var(--az-accent-soft);
+}
+
+.dcmp-app.dcmp-app .dcmp-table tbody tr.dcmp-category-row td {
+  background: var(--az-tint);
+}
+
+.dcmp-app.dcmp-app .dcmp-keyword-name {
+  font-weight: 600;
+  color: var(--az-ink);
+}
+
+.dcmp-app.dcmp-app .dcmp-keyword-code,
+.dcmp-app.dcmp-app .dcmp-tag-context {
+  color: var(--az-muted);
+  opacity: 1;
+}
+
+
+/* ── Status badges: outlined, coloured text, always a word ────────── */
+
+.dcmp-app.dcmp-app .dcmp-status-badge {
+  padding: 0.05rem 0.4rem;
+  background: transparent;
+  font-size: var(--az-text-label);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.dcmp-app.dcmp-app .dcmp-status-badge--match {
+  border-color: color-mix(in srgb, var(--dcmp-match) 55%, transparent);
+}
+
+.dcmp-app.dcmp-app .dcmp-status-badge--different {
+  border-color: color-mix(in srgb, var(--dcmp-diff) 55%, transparent);
+}
+
+.dcmp-app.dcmp-app .dcmp-status-badge--only-a {
+  border-color: color-mix(in srgb, var(--dcmp-only-a) 55%, transparent);
+}
+
+.dcmp-app.dcmp-app .dcmp-status-badge--only-b {
+  border-color: color-mix(in srgb, var(--dcmp-only-b) 55%, transparent);
+}
+
+.dcmp-app.dcmp-app .dcmp-status-badge--only-c {
+  border-color: color-mix(in srgb, var(--dcmp-only-c) 55%, transparent);
+}
+
+.dcmp-app.dcmp-app .dcmp-status-badge--partial {
+  border-color: color-mix(in srgb, var(--dcmp-partial) 55%, transparent);
+}
+
+.dcmp-app.dcmp-app .dcmp-phi-tag {
+  background: transparent;
+}
+
+
+/* ── Notes and banners: neutral, 1px ──────────────────────────────── */
+
+.dcmp-app.dcmp-app .dcmp-warning-banner,
+.dcmp-app.dcmp-app .dcmp-scrub-note {
+  border: 1px solid var(--az-hairline-strong);
+  background: var(--az-tint);
+  color: var(--az-subtle);
+}
+
+.dcmp-app.dcmp-app .dcmp-empty-state h3 {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--az-ink);
+}
+
+.dcmp-app.dcmp-app .dcmp-empty-state p,
+.dcmp-app.dcmp-app .dcmp-source-credit {
+  font-size: var(--az-text-label);
+  color: var(--az-muted);
+}
+
+
+/* ── Dialogs: flat raised surfaces ────────────────────────────────── */
+
+.dcmp-app.dcmp-app .dcmp-dialog {
+  border: 1px solid var(--az-hairline-strong);
+  background: var(--az-surface-raised);
+  color: var(--az-ink);
+}
+
+.dcmp-app.dcmp-app .dcmp-dialog-head {
+  border-bottom: 1px solid var(--az-hairline);
+}
+
+.dcmp-app.dcmp-app .dcmp-dialog h2 {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--az-ink);
+}
+
+.dcmp-app.dcmp-app .dcmp-dialog h3 {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.dcmp-app.dcmp-app .dcmp-dialog p,
+.dcmp-app.dcmp-app .dcmp-dialog li {
+  font-size: var(--az-text-ui);
+  color: var(--az-subtle);
+}
+
+.dcmp-app.dcmp-app .dcmp-dialog-backdrop {
+  background: rgb(13 16 20 / 0.6);
+}
+
+:root.light-mode .dcmp-app.dcmp-app .dcmp-dialog-backdrop {
+  background: rgb(26 32 39 / 0.3);
+}
+
+
+/* ── Density: working-console spacing, no unused air ──────────────── */
+
+.dcmp-app.dcmp-app .dcmp-main-stage {
+  padding: 0.5rem;
+  gap: 0.5rem;
+}
+
+.dcmp-app.dcmp-app .dcmp-input-section {
+  gap: 0.5rem;
+}
+
+.dcmp-app.dcmp-app .dcmp-input-row {
+  gap: 0.5rem;
+  min-height: 9rem;
+}
+
+@media (min-width: 901px) {
+
+  .dcmp-app.dcmp-app .dcmp-add-panel {
+    width: 2.25rem;
+    padding: 0.25rem;
+  }
+}
+
+@media (max-width: 900px) {
+
+  .dcmp-app.dcmp-app .dcmp-add-panel {
+    padding: 0.3rem 0.6rem;
+  }
+}
+
+.dcmp-app.dcmp-app .dcmp-panel-header {
+  padding: 0.2rem 0.6rem;
+  min-height: 2rem;
+}
+
+.dcmp-app.dcmp-app .dcmp-panel-body {
+  padding: 0.5rem 0.6rem;
+  gap: 0.4rem;
+}
+
+.dcmp-app.dcmp-app .dcmp-textarea {
+  min-height: 4.5rem;
+  padding: 0.4rem 0.5rem;
+  font-size: var(--az-text-label);
+  line-height: 1.35;
+}
+
+.dcmp-app.dcmp-app .dcmp-toolbar {
+  gap: 0.3rem;
+}
+
+.dcmp-app.dcmp-app .dcmp-compare-row {
+  gap: 0.5rem;
+}
+
+.dcmp-app.dcmp-app .az-action-btn.dcmp-compare-btn {
+  min-height: 1.75rem;
+  padding: 0.2rem 1.1rem;
+}
+
+
+/* Results: the title and its subtitle share one line. */
+
+.dcmp-app.dcmp-app .dcmp-results-header {
+  align-items: baseline;
+  padding: 0.35rem 0.6rem;
+  gap: 0.25rem 0.75rem;
+}
+
+.dcmp-app.dcmp-app .dcmp-results-header > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.75rem;
+}
+
+.dcmp-app.dcmp-app .dcmp-results-sub {
+  margin-top: 0;
+}
+
+.dcmp-app.dcmp-app .dcmp-summary {
+  gap: 0.35rem;
+  padding: 0.4rem 0.6rem;
+}
+
+.dcmp-app.dcmp-app .dcmp-summary-card,
+.dcmp-app.dcmp-app .dcmp-sidebar .dcmp-summary-card {
+  padding: 0.15rem 0.5rem;
+}
+
+.dcmp-app.dcmp-app .dcmp-summary-label {
+  margin-bottom: 0;
+}
+
+.dcmp-app.dcmp-app .dcmp-sidebar {
+  flex-basis: 12.5rem;
+  gap: 0.6rem;
+  padding: 0.5rem;
+}
+
+.dcmp-app.dcmp-app .dcmp-side-section {
+  gap: 0.25rem;
+}
+
+.dcmp-app.dcmp-app .dcmp-sidebar .dcmp-filter-chips,
+.dcmp-app.dcmp-app .dcmp-sidebar .dcmp-group-nav {
+  gap: 0.15rem;
+}
+
+.dcmp-app.dcmp-app .dcmp-sidebar .dcmp-chip {
+  padding: 0.1rem 0.5rem;
+}
+
+.dcmp-app.dcmp-app .dcmp-sidebar .dcmp-search,
+.dcmp-app.dcmp-app .dcmp-search {
+  padding: 0.12rem 0.5rem;
+}
+
+.dcmp-app.dcmp-app .dcmp-side-actions {
+  gap: 0.25rem;
+}
+
+
+/* Table: one line per row. The keyword sits beside the attribute name. */
+
+.dcmp-app.dcmp-app .dcmp-table-wrap {
+  padding: 0 0.5rem 0.4rem;
+}
+
+.dcmp-app.dcmp-app .dcmp-table thead th {
+  padding: 0.2rem 0.5rem;
+}
+
+.dcmp-app.dcmp-app .dcmp-table tbody td {
+  padding: 0.12rem 0.5rem;
+  vertical-align: baseline;
+}
+
+.dcmp-app.dcmp-app .dcmp-col-keyword {
+  min-width: 0;
+}
+
+.dcmp-app.dcmp-app .dcmp-keyword-code {
+  display: inline;
+  margin-left: 0.5rem;
+}
+
+.dcmp-app.dcmp-app .dcmp-table tbody tr.dcmp-category-row td {
+  padding: 0.3rem 0.5rem 0.15rem;
+}
+
+.dcmp-app.dcmp-app .dcmp-col-value {
+  max-width: none;
+  /* Wrap at spaces and at the break points after a UID's dots first; only split a word when it must. */
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The tag column fits the tag; the nested-path hint wraps instead of stealing width from the values. */
+
+.dcmp-app.dcmp-app .dcmp-col-tag {
+  width: 16rem;
+}
+
+.dcmp-app.dcmp-app .dcmp-tag-context {
+  display: block;
+  margin: 0;
+  white-space: normal;
+}
+
+.dcmp-app.dcmp-app .dcmp-source-credit {
+  margin: 0.3rem 0.5rem 0.4rem;
+}
+
+.dcmp-app.dcmp-app .dcmp-warning-banner {
+  margin: 0 0.5rem 0.4rem;
+  padding: 0.3rem 0.5rem;
+}
+
+.dcmp-app.dcmp-app .dcmp-empty-state {
+  padding: 1rem;
+}
+
+.dcmp-app.dcmp-app .dcmp-status-badge {
+  padding: 0 0.4rem;
+  line-height: 1.25;
+}
+
+/* ===== scrub-prompt.css ===== */
+/* Scrub-on-paste prompt shared by the HL7, FHIR and DICOM Tag Compare tools. */
+
+
+/* ── Scrub-on-paste prompt: a tool dialog over a frosted page ─────── */
+
+
+/* The page's own dialog reset (margin 0) and tool-shell's flat backdrop are both more
+   specific than a bare class, so this dialog names them to centre itself and frost. */
+
+.dcmp-app dialog.az-scrub-prompt {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(30rem, calc(100% - 2rem));
+  height: fit-content;
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 1.25rem 1.3rem 1.2rem;
+  border: 1px solid var(--az-hairline-strong);
+  border-radius: 1rem;
+  background: var(--az-surface-raised);
+  color: var(--az-ink);
+  font-family: var(--az-font-ui);
+}
+
+
+.dcmp-app dialog.az-scrub-prompt::backdrop {
+  background: rgb(2 6 23 / 0.45);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+
+.light-mode .dcmp-app dialog.az-scrub-prompt::backdrop {
+  background: rgb(15 23 42 / 0.2);
+}
+
+
+.az-scrub-prompt-title {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--az-ink);
+}
+
+
+.az-scrub-prompt-body {
+  margin: 0 0 0.9rem;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--az-muted);
+}
+
+
+.az-scrub-prompt-warning {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0 0 1.1rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  border-radius: 0.55rem;
+  background: rgba(251, 191, 36, 0.1);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #fde68a;
+}
+
+
+.az-scrub-prompt-warning strong {
+  font-size: var(--az-text-label);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #fbbf24;
+}
+
+
+.light-mode .az-scrub-prompt-warning {
+  border-color: #fcd34d;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+
+.light-mode .az-scrub-prompt-warning strong {
+  color: #b45309;
+}
+
+
+.az-scrub-prompt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+
+@media (prefers-reduced-transparency: reduce) {
+
+  .dcmp-app dialog.az-scrub-prompt::backdrop {
+    background: rgb(2 6 23 / 0.8);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+
+.az-scrub-prompt-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0 0 0.9rem;
+  padding: 0;
+  list-style: none;
+}
+
+
+.az-scrub-prompt-fields li {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--az-hairline-strong);
+  border-radius: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--az-ink);
+}
+
+
+.az-scrub-prompt-note {
+  margin: -0.4rem 0 0.9rem;
+  font-size: 0.72rem;
+  color: var(--az-muted);
+}

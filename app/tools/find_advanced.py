@@ -13,7 +13,6 @@ from typing import Any, Mapping
 from pydicom.dataset import Dataset
 from pynetdicom.sop_class import (
     StudyRootQueryRetrieveInformationModelFind,
-    StudyRootQueryRetrieveInformationModelMove,
 )
 
 from app.dicom_client import (
@@ -26,6 +25,7 @@ from app.dicom_client import (
 )
 from app.models import LocalAE, RemoteNode, ToolResult, ToolStep
 from app.mwl_scp import STORAGE_INBOX
+from app.retrieve import METHOD_LABELS, Retriever, retrieve_gate
 from app.sr import (
     FINDINGS_CODES,
     FINDINGS_NAMES,
@@ -42,6 +42,7 @@ from app.tools.find_keys import (
     LEVEL_LABELS,
     MAX_RECORDS,
     build_identifier,
+    display_record,
     keys_for_level,
     options_from_payload,
     record_from_dataset,
@@ -115,11 +116,6 @@ SR_CONTENT_COLUMNS = [
     "SOPClass",
     "sr_text",
 ]
-MOVE_HINTS = {
-    0xA801: "Move Destination unknown — Vue does not have this AE as a C-MOVE destination.",
-    0xA702: "Unable to perform sub-operations (C-STORE to this AE failed).",
-    0xC002: "Unable to process the C-MOVE identifier.",
-}
 
 
 def retrieve_storage_gate_message(
@@ -211,7 +207,7 @@ def _collect_c_find(assoc, identifier: Dataset, columns: list[str], cap: int = M
             if len(records) >= cap:
                 truncated = True
                 continue
-            records.append(record_from_dataset(identifier_ds, columns))
+            records.append(display_record(record_from_dataset(identifier_ds, columns)))
         elif code == 0x0000:
             continue
         else:
@@ -264,29 +260,6 @@ def _c_move_identifier(row: Mapping[str, Any]) -> Dataset:
     else:
         identifier.QueryRetrieveLevel = "STUDY"
     return identifier
-
-
-def _send_c_move(assoc, identifier: Dataset, dest_ae: str) -> tuple[str | None, bool]:
-    """Run one C-MOVE. Returns (error, abort_remaining). Unknown destination aborts the batch."""
-    for status, _remaining in assoc.send_c_move(
-        identifier, dest_ae, StudyRootQueryRetrieveInformationModelMove
-    ):
-        if not status:
-            return "No C-MOVE response (timeout, abort, or invalid PDU).", False
-        code = int(status.Status)
-        if code in PENDING:
-            continue
-        if code == 0x0000:
-            return None, False
-        message = _move_status_message(code)
-        if code == 0xA801:
-            message += (
-                f" Destination AE Title is {dest_ae}. Vue must list it "
-                "as a C-MOVE destination at this workstation’s host:port."
-            )
-            return message, True
-        return message, False
-    return "No C-MOVE response (timeout, abort, or invalid PDU).", False
 
 
 def _merge_sr_series(study: Mapping[str, Any], series: Mapping[str, Any]) -> dict[str, str]:
@@ -408,13 +381,6 @@ def _records_from_stored(
         record["sr_items"] = items
         records.append(record)
     return records, skipped
-
-
-def _move_status_message(code: int) -> str:
-    hint = MOVE_HINTS.get(code)
-    if hint:
-        return f"C-MOVE status 0x{code:04X}. {hint}"
-    return f"C-MOVE status 0x{code:04X}"
 
 
 class CFindAdvancedTool(BaseTool):
@@ -924,6 +890,7 @@ class CFindAdvancedTool(BaseTool):
             running=storage_running,
             storage_error=storage_error,
         )
+        blocked, move_ready = retrieve_gate(remote, blocked)
         if blocked:
             return ToolResult(
                 tool_id=self.id,
@@ -976,88 +943,53 @@ class CFindAdvancedTool(BaseTool):
             try:
                 requested = _expand_image_uids(local, remote, series_rows)
                 assoc_started = time.perf_counter()
-                assoc, contexts = _open_assoc(
-                    move_local, remote, StudyRootQueryRetrieveInformationModelMove
-                )
-                rejected = rejected_sop_message(
-                    contexts,
-                    "Study Root Query/Retrieve MOVE",
-                    "Vue must accept C-MOVE (not C-GET) and know this AE as a destination.",
-                )
-                if not _assoc_up(assoc):
+                # One request per association: Vue often allows only one C-MOVE per association.
+                retriever = Retriever(move_local, remote, dest_ae, move_ready=move_ready, reuse_association=False)
+                move_started = time.perf_counter()
+                failed_status = None
+                moved = 0
+                failed_moves = 0
+                connected = False
+                for row in requested:
+                    result = retriever.fetch(_c_move_identifier(row))
+                    if not result.open_failed:
+                        connected = True
+                    if result.error and not result.got:
+                        failed_moves += 1
+                        failed_status = result.error
+                        if result.fatal:
+                            break
+                        continue
+                    moved += 1
+                contexts = retriever.contexts or contexts
+                if not connected:
                     steps.append(
                         ToolStep(
                             name="Association",
                             ok=False,
-                            message=rejected or reject_reason(assoc),
+                            message=failed_status or "Could not connect to the PACS.",
                             duration_ms=elapsed_ms(assoc_started),
                         )
                     )
-                elif not assoc.accepted_contexts:
-                    steps.append(
-                        ToolStep(
-                            name="Association",
-                            ok=False,
-                            message=rejected
-                            or "Study Root Query/Retrieve MOVE was not accepted.",
-                            duration_ms=elapsed_ms(assoc_started),
-                        )
-                    )
-                    _release_assoc(assoc)
-                    assoc = None
                 else:
+                    method_text = " and ".join(METHOD_LABELS[m] for m in dict.fromkeys(retriever.used)) or "C-MOVE"
                     steps.append(
                         ToolStep(
                             name="Association",
                             ok=True,
                             message=(
-                                f"Study Root MOVE SOP Class accepted · destination {dest_ae} · "
-                                f"{len(requested)} reports, one C-MOVE per association"
+                                f"Retrieving with {method_text} · destination {dest_ae} · "
+                                f"{len(requested)} reports, one request per association"
                             ),
                             duration_ms=elapsed_ms(assoc_started),
                         )
                     )
-                    _release_assoc(assoc)
-                    assoc = None
-                    move_started = time.perf_counter()
-                    failed_status = None
-                    abort_remaining = False
-                    moved = 0
-                    failed_moves = 0
-                    for row in requested:
-                        _release_assoc(assoc)
-                        assoc, new_contexts = _open_assoc(
-                            move_local, remote, StudyRootQueryRetrieveInformationModelMove
-                        )
-                        if new_contexts:
-                            contexts = new_contexts
-                        if not _assoc_up(assoc) or not assoc.accepted_contexts:
-                            failed_moves += 1
-                            failed_status = rejected or (
-                                reject_reason(assoc)
-                                if assoc is not None
-                                else "Study Root Query/Retrieve MOVE was not accepted."
-                            )
-                            assoc = None
-                            continue
-                        series_error, abort_remaining = _send_c_move(
-                            assoc, _c_move_identifier(row), dest_ae
-                        )
-                        _release_assoc(assoc)
-                        assoc = None
-                        if series_error:
-                            failed_moves += 1
-                            failed_status = series_error
-                            if abort_remaining:
-                                break
-                            continue
-                        moved += 1
                     time.sleep(0.05)
                     datasets = STORAGE_INBOX.finish()
                     if failed_status and not datasets:
                         steps.append(
                             ToolStep(
-                                name="C-MOVE",
+                                name="Retrieve",
                                 ok=False,
                                 message=failed_status,
                                 duration_ms=elapsed_ms(move_started),
@@ -1085,7 +1017,7 @@ class CFindAdvancedTool(BaseTool):
                         if parsed_count:
                             message = (
                                 f"Retrieved {parsed_count} of {len(requested)} Structured Reports "
-                                f"from {moved} C-MOVE operations to {dest_ae}{note}"
+                                f"from {moved} retrieve operations{note}"
                             )
                             if failed_status:
                                 message += f". Last error: {failed_status}"
@@ -1093,7 +1025,7 @@ class CFindAdvancedTool(BaseTool):
                             message = failed_status or "No Structured Reports were stored on this AE."
                         steps.append(
                             ToolStep(
-                                name="C-MOVE",
+                                name="Retrieve",
                                 ok=move_ok,
                                 message=message,
                                 duration_ms=elapsed_ms(move_started),
@@ -1112,7 +1044,7 @@ class CFindAdvancedTool(BaseTool):
             except Exception as exc:  # noqa: BLE001
                 steps.append(
                     ToolStep(
-                        name="C-MOVE",
+                        name="Retrieve",
                         ok=False,
                         message=f"{type(exc).__name__}: {exc}",
                         duration_ms=elapsed_ms(started),

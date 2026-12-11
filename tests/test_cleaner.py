@@ -744,10 +744,10 @@ def test_retrieve_many_survives_association_dropped_before_first_move(monkeypatc
     def fake_associate(local, remote, abstract_syntaxes, transfer_syntaxes=None):
         return object(), _FakeAssoc()
 
-    monkeypatch.setattr(anonymize_module, "associate", fake_associate)
+    monkeypatch.setattr("app.retrieve.associate", fake_associate)
 
     local = LocalAE(ae_title="DICOMM")
-    remote = RemoteNode(name="pacs", ae_title="QR_SCP", host="127.0.0.1", port=104)
+    remote = RemoteNode(name="pacs", ae_title="QR_SCP", host="127.0.0.1", port=104, retrieve_method="c-move")
     datasets, error, _contexts = cleaner_module._retrieve_many(local, remote, [{"study_uid": "1.2.3"}], "DICOMM")
     assert datasets == []
     assert error is not None and "RuntimeError" in error

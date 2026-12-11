@@ -1,12 +1,13 @@
-"""Health check, dashboard, about, and help pages."""
+"""Health check, dashboard, about pages, and the PDF manual (Help)."""
 
 from __future__ import annotations
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
 from app import __version__
 from app.echo_board import snapshot as echo_board_snapshot
+from app.paths import package_dir
 from app.routes._shared import page, templates
 
 router = APIRouter()
@@ -35,10 +36,26 @@ def about_page(request: Request) -> HTMLResponse:
     )
 
 
-@router.get("/help", response_class=HTMLResponse)
-def help_page(request: Request) -> HTMLResponse:
-    return templates.TemplateResponse(
-        request,
-        "help.html",
-        page(request, nav="help", data_dir=str(request.app.state.store.data_dir)),
-    )
+MANUAL_FILENAME = "Dicommunication-manual.pdf"
+# Used when this build does not carry the PDF itself. The hosted copy can be updated without a release.
+MANUAL_ONLINE_URL = "https://pacsadministration.com/downloads/Dicommunication-User-Manual.pdf"
+
+
+def manual_path():
+    """Where the PDF manual ships: app/static/manual/ (carried by the installers and the Docker image)."""
+    return package_dir() / "static" / "manual" / MANUAL_FILENAME
+
+
+@router.get("/help")
+def help_page() -> RedirectResponse:
+    """Help is the PDF manual. Kept so old bookmarks and links still work."""
+    return RedirectResponse("/manual.pdf", status_code=307)
+
+
+@router.get("/manual.pdf")
+def manual_pdf():
+    """The PDF manual, shown in the browser's PDF viewer: the copy this build ships, else the hosted one."""
+    path = manual_path()
+    if not path.is_file():
+        return RedirectResponse(MANUAL_ONLINE_URL, status_code=307)
+    return FileResponse(path, media_type="application/pdf", filename=MANUAL_FILENAME, content_disposition_type="inline")

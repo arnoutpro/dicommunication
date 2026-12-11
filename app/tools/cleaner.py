@@ -25,16 +25,15 @@ from pydicom.dataset import Dataset
 from pydicom.uid import generate_uid
 from pynetdicom.sop_class import (
     StudyRootQueryRetrieveInformationModelFind,
-    StudyRootQueryRetrieveInformationModelMove,
 )
 
 from app.dicom_client import associate, capture_pynetdicom_log, context_rows, reject_reason, rejected_sop_message
 from app.models import LocalAE, RemoteNode, ToolResult, ToolStep
-from app.mwl_scp import STORAGE_INBOX
-from app.tools.anonymize import _retrieve_selections
+from app.tools.anonymize import _method_suffix, _retrieve_selections, retrieve_summary
 from app.tools.base import BaseTool, elapsed_ms
+from app.retrieve import retrieve_gate
 from app.tools.find_advanced import retrieve_storage_gate_message
-from app.tools.find_keys import build_identifier, normalize_da, record_from_dataset
+from app.tools.find_keys import build_identifier, normalize_da, record_from_dataset, study_filter_values
 from app.tools.redact_engine import RedactionError, parse_region, redact_pixels, verify_redaction
 from app.tools.registry import register
 
@@ -71,8 +70,9 @@ LEVELS = ("STUDY", "SERIES", "IMAGE")
 UID_MODES = ("new", "same")
 
 
-def _study_query(local: LocalAE, remote: RemoteNode, values: dict[str, str]):
-    identifier = build_identifier("STUDY", values, QUERY_COLUMNS)
+def _study_query(local: LocalAE, remote: RemoteNode, values: dict[str, str], columns: list[str] | None = None):
+    columns = columns or QUERY_COLUMNS
+    identifier = build_identifier("STUDY", values, columns)
     contexts: list[dict[str, Any]] = []
     assoc = None
     try:
@@ -95,7 +95,7 @@ def _study_query(local: LocalAE, remote: RemoteNode, values: dict[str, str]):
             code = int(status.Status)
             if code in PENDING and identifier_ds is not None:
                 if len(records) < MAX_QUERY_RESULTS:
-                    records.append(record_from_dataset(identifier_ds, QUERY_COLUMNS))
+                    records.append(record_from_dataset(identifier_ds, columns))
             elif code == 0x0000:
                 continue
             else:
@@ -199,9 +199,11 @@ def _move_identifier(entity: dict[str, Any]) -> Dataset:
     return identifier
 
 
-def _retrieve_many(local: LocalAE, remote: RemoteNode, entities: list[dict[str, Any]], dest_ae: str):
-    """C-MOVE each selected entity, reconnecting when the PACS drops the association."""
-    datasets, error, contexts, _outcomes = _retrieve_selections(local, remote, entities, dest_ae)
+def _retrieve_many(
+    local: LocalAE, remote: RemoteNode, entities: list[dict[str, Any]], dest_ae: str, move_ready: bool = True
+):
+    """Retrieve each selected entity (C-GET or C-MOVE), reconnecting when the PACS drops the association."""
+    datasets, error, contexts, _outcomes = _retrieve_selections(local, remote, entities, dest_ae, move_ready)
     return datasets, error, contexts
 
 
@@ -210,27 +212,52 @@ def browse_study_images(local: LocalAE, remote: RemoteNode, study_uid: str):
     return _browse(local, remote, [study_uid], "IMAGE")
 
 
+def browse_study_series(local: LocalAE, remote: RemoteNode, study_uid: str):
+    """List the series of one study, for the quick viewer."""
+    return _browse(local, remote, [study_uid], "SERIES")
+
+
+def retrieve_series(
+    local: LocalAE, remote: RemoteNode, study_uid: str, series_uid: str, dest_ae: str, move_ready: bool = True
+) -> tuple[list[Dataset], str | None, list[dict[str, Any]], list[dict[str, Any]]]:
+    """Retrieve every instance of one series, for the quick viewer. Returns the datasets, the
+    error, the association contexts and the C-MOVE outcome (status, sub-operation counts)."""
+    entity = {"study_uid": study_uid, "series_uid": series_uid}
+    return _retrieve_selections(local, remote, [entity], dest_ae, move_ready)
+
+
 def retrieve_preview_instance(
-    local: LocalAE, remote: RemoteNode, study_uid: str, series_uid: str, sop_uid: str, dest_ae: str
+    local: LocalAE, remote: RemoteNode, study_uid: str, series_uid: str, sop_uid: str, dest_ae: str,
+    move_ready: bool = True,
 ) -> tuple[Dataset | None, str | None]:
     """Retrieve exactly one instance, for rendering a region-picker preview."""
     entity = {"study_uid": study_uid, "series_uid": series_uid, "sop_instance_uid": sop_uid}
-    datasets, error, _contexts = _retrieve_many(local, remote, [entity], dest_ae)
+    datasets, error, _contexts = _retrieve_many(local, remote, [entity], dest_ae, move_ready)
     if not datasets:
         return None, error or "Nothing was retrieved."
     return datasets[0], error
 
 
-def storage_gate_message(local: LocalAE, options: dict[str, Any]) -> str | None:
-    """Same Accept-C-STORE / listener gate the run step checks, reused before a preview retrieve."""
+def storage_gate_message(local: LocalAE, options: dict[str, Any], remote: RemoteNode | None = None) -> str | None:
+    """Same Accept-C-STORE / listener gate the run step checks, reused before a preview retrieve.
+
+    With ``remote`` the gate only blocks when that remote must use C-MOVE (see app/retrieve.py)."""
+    return storage_gate(local, options, remote)[0]
+
+
+def storage_gate(
+    local: LocalAE, options: dict[str, Any], remote: RemoteNode | None = None
+) -> tuple[str | None, bool]:
+    """(blocked message, whether C-MOVE can be used) for a retrieve from ``remote``."""
     dest_ae = str(options.get("_listen_ae") or local.ae_title).strip() or local.ae_title
     storage_enabled = bool(options.get("_storage_enabled", getattr(local, "storage_scp_enabled", False)))
     storage_running = bool(options.get("_storage_running", False))
     storage_error = str(options.get("_storage_error") or "").strip()
-    return retrieve_storage_gate_message(
+    message = retrieve_storage_gate_message(
         dest_ae=dest_ae, port=int(local.port), calling_ae=local.ae_title,
         enabled=storage_enabled, running=storage_running, storage_error=storage_error,
     )
+    return retrieve_gate(remote, message) if remote is not None else (message, message is None)
 
 
 def _renumber_for_new_uid(ds: Dataset) -> None:
@@ -341,6 +368,10 @@ class CleanerTool(BaseTool):
             values["AccessionNumber"] = accession_number
         if modality:
             values["ModalitiesInStudy"] = modality
+        try:
+            values.update(study_filter_values(options))
+        except ValueError as exc:
+            return ToolResult(tool_id=self.id, tool_name=self.name, ok=False, summary=str(exc), remote_id=remote.id, remote_name=remote.name)
 
         started = time.perf_counter()
         with capture_pynetdicom_log() as log_stream:
@@ -357,10 +388,13 @@ class CleanerTool(BaseTool):
             duration_ms=elapsed_ms(started), steps=steps, log=log, contexts=contexts, records=records,
         )
 
-    def _run(self, local: LocalAE, remote: RemoteNode, options: dict[str, Any]) -> ToolResult:
-        level = str(options.get("level") or "STUDY").strip().upper()
-        if level not in LEVELS:
-            level = "STUDY"
+    def _resolve_entities(
+        self, local: LocalAE, remote: RemoteNode, options: dict[str, Any], level: str
+    ) -> ToolResult | tuple[list[dict[str, Any]], ToolStep | None]:
+        """The studies, series or images to retrieve for the checked studies, or a failed ToolResult.
+
+        Shared with Dicom Send, which retrieves the same way and only differs in what it does next.
+        """
         entities = [{"study_uid": uid} for uid in (options.get("study_uids") or []) if uid]
         if not entities:
             return ToolResult(
@@ -389,7 +423,16 @@ class CleanerTool(BaseTool):
                 + (f" (last error: {browse_error})" if browse_error else "") + " across the selected studies.",
                 duration_ms=elapsed_ms(browse_started),
             )
-        entities = entities[:MAX_ENTITIES_PER_RUN]
+        return entities[:MAX_ENTITIES_PER_RUN], browse_step
+
+    def _run(self, local: LocalAE, remote: RemoteNode, options: dict[str, Any]) -> ToolResult:
+        level = str(options.get("level") or "STUDY").strip().upper()
+        if level not in LEVELS:
+            level = "STUDY"
+        resolved = self._resolve_entities(local, remote, options, level)
+        if isinstance(resolved, ToolResult):
+            return resolved
+        entities, browse_step = resolved
 
         region = parse_region(
             options.get("region_x"), options.get("region_y"), options.get("region_width"), options.get("region_height")
@@ -412,6 +455,7 @@ class CleanerTool(BaseTool):
             dest_ae=dest_ae, port=int(local.port), calling_ae=local.ae_title,
             enabled=storage_enabled, running=storage_running, storage_error=storage_error,
         )
+        blocked, move_ready = retrieve_gate(remote, blocked)
         if blocked:
             return ToolResult(tool_id=self.id, tool_name=self.name, ok=False, summary=blocked, remote_id=remote.id, remote_name=remote.name)
 
@@ -420,10 +464,10 @@ class CleanerTool(BaseTool):
         records: list[dict[str, Any]] = []
         with capture_pynetdicom_log() as log_stream:
             move_started = time.perf_counter()
-            datasets, move_error, contexts, outcomes = _retrieve_selections(local, remote, entities, dest_ae)
+            datasets, move_error, contexts, outcomes = _retrieve_selections(local, remote, entities, dest_ae, move_ready)
             if not datasets:
                 steps.append(ToolStep(
-                    name="C-MOVE", ok=False, message=move_error or "No instances were stored on this AE.",
+                    name="Retrieve", ok=False, message=move_error or "No instances were stored on this AE.",
                     duration_ms=elapsed_ms(move_started),
                 ))
                 log = log_stream.getvalue().strip()
@@ -435,12 +479,16 @@ class CleanerTool(BaseTool):
                 )
             empty = [item for item in outcomes if not item["count"]]
             table = "\n".join(
-                f"{item['label']}: {item['count']} instance(s)" + (f" ({item['error']})" if item["error"] else "")
+                f"{item['label']}: {item['count']} instance(s)"
+                + (f" via {item['method']}" if item.get("method") and item["count"] else "")
+                + (f" ({item['error']})" if item["error"] else "")
+                + "".join(f"\n    note: {note}" for note in item.get("notes") or [])
                 for item in outcomes
             )
             steps.append(ToolStep(
-                name="C-MOVE", ok=not empty,
+                name="Retrieve", ok=not empty,
                 message=f"Retrieved {len(datasets)} instance(s) from {len(entities) - len(empty)} of {len(entities)} selection(s)"
+                + _method_suffix(outcomes)
                 + (f". Nothing came back for: {'; '.join(item['label'] + (' (' + item['error'] + ')' if item['error'] else '') for item in empty)}" if empty else "")
                 + (f". Last error: {move_error}" if move_error and not empty else ""),
                 duration_ms=elapsed_ms(move_started),
@@ -536,10 +584,10 @@ class CleanerTool(BaseTool):
                 "copies were stored next to them. Remove the originals there if they must not remain.",
             ))
         if ok:
-            summary = f"Redacted and sent {stored} instance(s) to {destination.name}"
+            summary = f"Redacted and sent {stored} instance(s) to {destination.name}." + retrieve_summary(outcomes)
         elif stored:
             problems = [step.message for step in steps if not step.ok]
-            summary = f"Redacted and sent {stored} instance(s) to {destination.name}, but not everything: " + " | ".join(problems)
+            summary = f"Redacted and sent {stored} instance(s) to {destination.name}, but not everything: " + " | ".join(problems) + retrieve_summary(outcomes)
         else:
             summary = next((s.message for s in steps if not s.ok), "Cleaner run failed")
         return ToolResult(

@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import threading
 import time
 from datetime import date, datetime, time as dt_time, timedelta, timezone
@@ -30,17 +31,20 @@ from pydicom.dataset import Dataset
 from pydicom.multival import MultiValue
 from pynetdicom.sop_class import (
     StudyRootQueryRetrieveInformationModelFind,
-    StudyRootQueryRetrieveInformationModelMove,
 )
 
 from app.applog import log
 from app.dicom_client import associate
+from app.retrieve import C_MOVE, Retriever, remote_method
 from app.models import LocalAE, RemoteNode, ROUTE_RUN_MAX_MATCHES, RouteMatch, RouteRule, RouteRun, utc_now
 from app.mwl_scp import STORAGE_INBOX, WorklistSCP
+from app.dicom_watch import run_watch as run_dicom_watch
+from app.pdf_watch import WatchError, run_watch
 from app.store import ConfigStore
 from app.tools.find_keys import _read_key, apply_key
 
 TICK_SECONDS = 20
+MAX_EXPORT_RECORDS = 5000
 PENDING = {0xFF00, 0xFF01}
 
 
@@ -49,37 +53,82 @@ def _export_slug(name: str) -> str:
     return slug or "rule"
 
 
+def _export_records(run: RouteRun) -> list[dict[str, Any]]:
+    return [
+        {
+            "study_instance_uid": match.study_instance_uid,
+            "series_instance_uid": match.series_instance_uid,
+            "study_date": match.study_date,
+            "accession_number": match.accession_number,
+            "modality": match.modality,
+            "study_description": match.study_description,
+            "status": match.status,
+        }
+        for match in run.matches
+    ]
+
+
+def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
+    tmp_path = path.with_suffix(".json.tmp")
+    tmp_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    os.replace(tmp_path, path)
+
+
+def _merge_export(existing: list[Any], records: list[dict[str, Any]], now: datetime) -> list[dict[str, Any]]:
+    """Add new records to the cumulative list, update the ones already there.
+
+    A record is identified by study UID plus series UID (empty for study-level
+    rules). A record keeps its ``first_seen`` time; everything else is taken
+    from the latest run. Oldest records drop out beyond MAX_EXPORT_RECORDS.
+    """
+    def key(rec: dict[str, Any]) -> tuple[str, str]:
+        return (str(rec.get("study_instance_uid") or ""), str(rec.get("series_instance_uid") or ""))
+
+    merged: dict[tuple[str, str], dict[str, Any]] = {}
+    for rec in existing:
+        if isinstance(rec, dict) and key(rec)[0]:
+            merged[key(rec)] = rec
+    stamp = now.isoformat()
+    for rec in records:
+        old = merged.pop(key(rec), None)  # re-inserted last: newest at the end
+        merged[key(rec)] = {**rec, "first_seen": (old or {}).get("first_seen") or stamp, "last_seen": stamp}
+    return list(merged.values())[-MAX_EXPORT_RECORDS:]
+
+
 def export_run_matches(rule: RouteRule, run: RouteRun, now: datetime) -> None:
-    """Write this run's matches to a dated JSON file for an external
+    """Write this run's matches to a JSON file for an external
     reporting/graphing tool to read — deliberately just a file drop, not a
-    feature of its own: no patient-identifying fields, no aggregation, no
-    UI to view it. One file per rule per calendar day; a second run on the
-    same day overwrites it rather than appending.
+    feature of its own: no patient-identifying fields, no UI to view it.
+
+    ``export_mode == "daily"``: one file per rule per calendar day; a second
+    run on the same day overwrites it. ``"single"``: one ``<rule>.json`` that
+    accumulates every study the rule has matched, each listed once.
     """
     try:
         out_dir = Path(rule.export_dir).expanduser()
         out_dir.mkdir(parents=True, exist_ok=True)
-        records = [
-            {
-                "study_instance_uid": match.study_instance_uid,
-                "series_instance_uid": match.series_instance_uid,
-                "study_date": match.study_date,
-                "accession_number": match.accession_number,
-                "modality": match.modality,
-                "study_description": match.study_description,
-                "status": match.status,
-            }
-            for match in run.matches
-        ]
+        records = _export_records(run)
+        if rule.export_mode == "single":
+            out_path = out_dir / f"{_export_slug(rule.name)}.json"
+            existing: list[Any] = []
+            if out_path.exists():
+                try:
+                    loaded = json.loads(out_path.read_text(encoding="utf-8"))
+                    existing = loaded.get("studies", []) if isinstance(loaded, dict) else []
+                except (ValueError, OSError):
+                    log.warning("Route rule %r: export file is unreadable; starting it again", rule.name)
+            studies = _merge_export(existing if isinstance(existing, list) else [], records, now)
+        else:
+            out_path = out_dir / f"{_export_slug(rule.name)}-{now.date().isoformat()}.json"
+            studies = records
         payload = {
             "rule_id": rule.id,
             "rule_name": rule.name,
             "exported_at": now.isoformat(),
-            "count": len(records),
-            "studies": records,
+            "count": len(studies),
+            "studies": studies,
         }
-        out_path = out_dir / f"{_export_slug(rule.name)}-{now.date().isoformat()}.json"
-        out_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        _write_json_atomic(out_path, payload)
     except OSError as exc:
         log.warning("Route rule %r: could not write export file: %s", rule.name, exc)
 
@@ -300,39 +349,25 @@ def _retrieve(
     dest_ae: str,
     study_instance_uid: str,
     series_instance_uid: str = "",
+    move_ready: bool = True,
 ) -> tuple[list[Dataset], str]:
-    """C-MOVE one study or series to dest_ae; return what landed on the local Storage SCP.
+    """Retrieve one study or series (C-GET or C-MOVE, see app/retrieve.py); return what arrived.
 
-    An error is only reported when nothing arrived — a C-MOVE that fails after
+    An error is only reported when nothing arrived — a retrieve that fails after
     partially storing objects still hands back what was received, same as the
     Structured Report retrieve in app/tools/find_advanced.py.
     """
-    assoc = None
     error = ""
     STORAGE_INBOX.begin()
+    retriever = Retriever(local, remote, dest_ae, move_ready=move_ready)
     try:
-        _ae, assoc = associate(local, remote, [StudyRootQueryRetrieveInformationModelMove])
-        if not _assoc_up(assoc) or not assoc.accepted_contexts:
-            error = "Study Root Query/Retrieve MOVE was not accepted."
-        else:
-            identifier = _move_identifier(study_instance_uid, series_instance_uid)
-            for status, _remaining in assoc.send_c_move(
-                identifier, dest_ae, StudyRootQueryRetrieveInformationModelMove
-            ):
-                if not status:
-                    error = "No C-MOVE response (timeout, abort, or invalid PDU)."
-                    break
-                code = int(status.Status)
-                if code in PENDING:
-                    continue
-                if code == 0x0000:
-                    break
-                error = f"C-MOVE status 0x{code:04X}"
-                break
+        result = retriever.fetch(_move_identifier(study_instance_uid, series_instance_uid))
+        error = result.error
+        retriever.close()
     except Exception as exc:  # noqa: BLE001
         error = f"{type(exc).__name__}: {exc}"
+        retriever.abort()
     finally:
-        _release(assoc)
         time.sleep(0.05)
         datasets = STORAGE_INBOX.finish()
     return datasets, ("" if datasets else error)
@@ -400,6 +435,7 @@ class RouterScheduler:
         if self._thread is not None:
             return
         self._stop_event.clear()
+        shutil.rmtree(self.store.data_dir / "router_tmp", ignore_errors=True)  # anything a crashed run left unpacked
         self._thread = threading.Thread(target=self._loop, name="router-scheduler", daemon=True)
         self._thread.start()
 
@@ -535,6 +571,8 @@ class RouterScheduler:
         """
         now = now or utc_now()
         started = time.perf_counter()
+        if rule.is_folder_watch:
+            return self._run_folder_watch(rule, now, started, interrupt)
         config = self.store.load()
         local = config.local
         remote = config.get_remote(rule.source_remote_id)
@@ -581,17 +619,34 @@ class RouterScheduler:
                     if day:
                         per_status = day_counts.setdefault(day, {})
                         per_status[study["status"]] = per_status.get(study["status"], 0) + 1
-                new_studies = [s for s in studies if not rule.has_seen(s["study_instance_uid"])]
-
                 destinations = [
                     node
                     for node in (config.get_remote(rid) for rid in rule.destination_remote_ids)
                     if node is not None
                 ]
+                # Which of the studies were already in the results of an earlier check (handled then), and which are
+                # new. A study level rule remembers study UIDs; a series level rule remembers series UIDs, so a study
+                # counts as seen when every one of its series was handled before.
                 targets: list[dict[str, str]] = []
-                for study in new_studies:
-                    targets.extend(self._expand_targets(local, remote, rule, study))
+                new_status_counts: dict[str, int] = {}
+                seen_studies = 0
+                for study in studies:
+                    if rule.level == "SERIES":
+                        fresh = [
+                            target
+                            for target in self._expand_targets(local, remote, rule, study)
+                            if target.get("_error") or not rule.has_seen(target["series_instance_uid"])
+                        ]
+                    else:
+                        fresh = [] if rule.has_seen(study["study_instance_uid"]) else [{**study, "series_instance_uid": ""}]
+                    if not fresh:
+                        seen_studies += 1
+                        continue
+                    targets.extend(fresh)
+                    new_status_counts[study["status"]] = new_status_counts.get(study["status"], 0) + 1
                 run.new_count = len(targets)
+                run.seen_count = seen_studies
+                run.new_status_counts = dict(sorted(new_status_counts.items())) if rule.status_key else {}
 
                 for target in targets[:ROUTE_RUN_MAX_MATCHES]:
                     if interrupt is not None and interrupt.is_set():
@@ -633,6 +688,10 @@ class RouterScheduler:
         run.modality_counts = {label: dict(sorted(kinds.items())) for label, kinds in sorted(modality_counts.items())}
         if rule.export_dir and rule.status_key and run.status != "interrupted":
             write_status_snapshot(rule, run, now, status_counts)
+        return self._finish_run(rule, run, now)
+
+    def _finish_run(self, rule: RouteRule, run: RouteRun, now: datetime) -> RouteRun:
+        """Record the run on the rule (last run, next run) and in the history."""
         rule.last_run_at = now
         rule.last_run_ok = run.ok
         rule.last_error = run.error
@@ -651,6 +710,71 @@ class RouterScheduler:
                 pass  # rule was deleted while this run was in flight
         self.store.add_route_run(run)
         return run
+
+    def _run_folder_watch(
+        self, rule: RouteRule, now: datetime, started: float, interrupt: threading.Event | None
+    ) -> RouteRun:
+        """A "watch a folder" rule (PDFs or DICOM): send what is in the folder, move what was stored."""
+        config = self.store.load()
+        run = RouteRun(rule_id=rule.id, rule_name=rule.name, started_at=now)
+        remote = config.get_remote(rule.pdf_destination_id)
+        try:
+            local = config.calling_ae(rule.pdf_identity_id or None)
+        except KeyError:
+            local = None
+        if remote is None:
+            run.ok, run.error = False, "The PACS this rule sends to is no longer configured."
+        elif local is None:
+            run.ok, run.error = False, "The virtual AE this rule presents as no longer exists."
+        elif interrupt is not None and interrupt.is_set():
+            run.status = "interrupted"
+        else:
+            try:
+                if rule.kind == "dicom_folder":
+                    outcome, sent_keys = run_dicom_watch(
+                        rule, local, remote, now, interrupt, workdir=self.store.data_dir / "router_tmp" / rule.id
+                    )
+                else:
+                    outcome, sent_keys = run_watch(rule, local, remote, now, interrupt)
+            except WatchError as exc:
+                run.ok, run.error = False, str(exc)
+            else:
+                run.matches = outcome.matches
+                run.matched_count = run.new_count = outcome.sent + outcome.failed
+                run.status_counts = {
+                    label: number
+                    for label, number in (("Sent", outcome.sent), ("Failed", outcome.failed), ("Waiting", outcome.waiting))
+                    if number
+                }
+                if outcome.sent or outcome.failed:
+                    run.day_counts = {
+                        now.astimezone().date().isoformat(): {
+                            label: number for label, number in (("Sent", outcome.sent), ("Failed", outcome.failed)) if number
+                        }
+                    }
+                    run.day_counts_mode = "add"
+                rule.mark_pdf_sent(sent_keys)
+                if outcome.failed:
+                    run.ok = False
+                    unit = "PDF" if rule.kind == "pdf_folder" else "item"
+                    run.error = (
+                        f"{outcome.failed} {unit}{'s' if outcome.failed != 1 else ''} could not be sent; they are tried again next run"
+                        + (" unless they were not valid PDFs." if rule.kind == "pdf_folder" else ".")
+                    )
+                if outcome.stuck:
+                    run.ok = False
+                    run.error = (run.error + " " if run.error else "") + (
+                        f"{outcome.stuck} {'file' if rule.kind == 'pdf_folder' else 'item'}{'s' if outcome.stuck != 1 else ''} could not be moved into the Sent folder; "
+                        "check that the app's account may write to the watch folder."
+                    )
+                log.info(
+                    "%s watch %s: %d sent, %d failed, %d waiting%s",
+                    "PDF" if rule.kind == "pdf_folder" else "DICOM",
+                    rule.name, outcome.sent, outcome.failed, outcome.waiting,
+                    f", {outcome.more} more next run" if outcome.more else "",
+                )
+        run.duration_ms = (time.perf_counter() - started) * 1000
+        return self._finish_run(rule, run, now)
 
     def _expand_targets(
         self, local: LocalAE, remote: RemoteNode, rule: RouteRule, study: dict[str, str]
@@ -685,7 +809,8 @@ class RouterScheduler:
         destinations: list[RemoteNode],
         match: RouteMatch,
     ) -> bool:
-        if not local.storage_scp_enabled or not self.storage_scp.running:
+        move_ready = bool(local.storage_scp_enabled and self.storage_scp.running)
+        if not move_ready and remote_method(remote) == C_MOVE:
             match.status = "failed"
             match.error = "Local Storage SCP is not enabled/listening; cannot C-MOVE here."
             return False
@@ -696,11 +821,11 @@ class RouterScheduler:
 
         dest_ae = local.ae_title
         datasets, error = _retrieve(
-            local, remote, dest_ae, match.study_instance_uid, match.series_instance_uid
+            local, remote, dest_ae, match.study_instance_uid, match.series_instance_uid, move_ready
         )
         if not datasets:
             match.status = "failed"
-            match.error = error or "C-MOVE returned no objects."
+            match.error = error or "The retrieve returned no objects."
             return False
         match.status = "retrieved"
 

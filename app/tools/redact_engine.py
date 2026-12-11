@@ -6,8 +6,7 @@ a single-frame color image and a multi-frame grayscale image can both come
 back from pydicom as a 3-D array, so shape alone can't tell them apart.
 
 Compressed Transfer Syntaxes (JPEG Baseline/Lossless, RLE, ...) are
-decompressed first via ``Dataset.decompress()``. That needs pylibjpeg or
-gdcm installed, same as pydicom's own ``pixel_array`` always has for those
+decompressed first via ``Dataset.decompress()``. That needs the image decoders that ship with the program (GDCM, Pillow, OpenJPEG), same as pydicom's own ``pixel_array`` always has for those
 syntaxes — this module doesn't do anything pydicom couldn't already do, it
 just surfaces the failure as a readable RedactionError instead of letting
 whatever pydicom/pillow exception bubble up.
@@ -20,6 +19,7 @@ from dataclasses import dataclass
 import numpy as np
 from pydicom.dataset import Dataset
 
+from app.tools.label_text import draw_label
 from app.tools.stroke_font import draw_text
 
 
@@ -59,11 +59,17 @@ def parse_region(x: object, y: object, width: object, height: object) -> RedactR
     )
 
 
+def _stamp_label(frame: np.ndarray, label: str, x0: int, y0: int, x1: int, y1: int, color, is_color: bool) -> None:
+    # Smooth text first; the plain stroke font only if Pillow's font cannot be used.
+    if not draw_label(frame, label, x0, y0, x1, y1, color, is_color=is_color):
+        draw_text(frame, label, x0, y0, x1, y1, color, is_color=is_color)
+
+
 def redact_pixels(ds: Dataset, region: RedactRegion, label: str = "") -> Dataset:
     """Black out ``region`` in ds's pixel data, in place, and return ds.
 
     If ``label`` is non-empty, it is also burned into the same region — a
-    short monospace stamp (e.g. "REDACTED") at the brightest value the
+    short anti-aliased stamp (e.g. "Redacted") at the brightest value the
     pixel data's dtype supports, so it reads clearly against the black
     fill regardless of bit depth. Dropped silently (not an error) if the
     region is too small to fit even one legible character.
@@ -83,7 +89,7 @@ def redact_pixels(ds: Dataset, region: RedactRegion, label: str = "") -> Dataset
         except Exception as exc:  # noqa: BLE001
             raise RedactionError(
                 f"Could not decode compressed pixel data ({exc}). "
-                "Install pylibjpeg or gdcm so pydicom can decode this Transfer Syntax."
+                "This program cannot decode this Transfer Syntax (12-bit JPEG Extended is not supported)."
             ) from exc
 
     try:
@@ -122,11 +128,9 @@ def redact_pixels(ds: Dataset, region: RedactRegion, label: str = "") -> Dataset
                 if np.issubdtype(pixel_array.dtype, np.integer)
                 else float(pixel_array.max())
             )
-            if is_multiframe:
-                for frame_index in range(pixel_array.shape[0]):
-                    draw_text(pixel_array[frame_index], label, x0, y0, x1, y1, color, is_color=is_color)
-            else:
-                draw_text(pixel_array, label, x0, y0, x1, y1, color, is_color=is_color)
+            frames_to_label = list(pixel_array) if is_multiframe else [pixel_array]
+            for frame in frames_to_label:
+                _stamp_label(frame, label, x0, y0, x1, y1, color, is_color)
 
     ds.PixelData = pixel_array.tobytes()
     if "PlanarConfiguration" in ds:
@@ -145,8 +149,7 @@ def verify_redaction(ds: Dataset, region: RedactRegion, label: str = "") -> str:
     array redact_pixels held, so it catches a write that did not take.
 
     Without a label every pixel in the region must be 0. With a label the
-    region may also hold the stamp's colour (the dtype maximum, or for floats
-    the array maximum), and nothing else.
+    region must equal black plus the label as redact_pixels draws it, nothing else.
     """
     if getattr(ds, "BurnedInAnnotation", "") != "NO":
         return "Burned-In Annotation is not NO."
@@ -165,13 +168,20 @@ def verify_redaction(ds: Dataset, region: RedactRegion, label: str = "") -> str:
         area = area[:, y0:y1, x0:x1]
     else:
         area = area[y0:y1, x0:x1]
-    if label.strip():
-        stamp = (
+    label = label.strip()
+    if label:
+        # Expected region: black with the label drawn by the same code that wrote it.
+        # Anything else in the region (anti-aliased stamp pixels included) is a mismatch.
+        frame = pixel_array[0] if frames > 1 else pixel_array
+        blank = np.zeros_like(frame)
+        color = (
             int(np.iinfo(pixel_array.dtype).max)
             if np.issubdtype(pixel_array.dtype, np.integer)
             else float(pixel_array.max())
         )
-        leftover = int(np.count_nonzero((area != 0) & (area != stamp)))
+        _stamp_label(blank, label, x0, y0, x1, y1, color, int(getattr(ds, "SamplesPerPixel", 1) or 1) > 1)
+        expected = blank[y0:y1, x0:x1]
+        leftover = int(np.count_nonzero(area != expected))
     else:
         leftover = int(np.count_nonzero(area))
     if leftover:

@@ -1,3 +1,15 @@
 # Shell scripts run on a Mac or Linux: they must keep Unix line endings even in a Windows checkout.
 *.sh text eol=lf
 packaging/macos/scripts/* text eol=lf
+
+# The analyzer sources and their build are compared byte for byte by tests/test_analyzers.py: keep Unix line endings in a Windows checkout.
+analyzers/** text eol=lf
+app/static/js/analyzers/* text eol=lf
+app/static/css/analyzer*.css text eol=lf
+app/templates/partials/*_analyzer_body.html text eol=lf
+
+# The same for DICOM Tag Compare (tests/test_tagcompare.py).
+tagcompare/** text eol=lf
+app/static/js/tagcompare/* text eol=lf
+app/static/css/dicom-compare*.css text eol=lf
+app/templates/partials/dicom_compare_body.html text eol=lf

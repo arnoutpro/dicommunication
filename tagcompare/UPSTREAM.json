@@ -1,0 +1,11 @@
+{
+  "source": "arnoutpro/dicomtagcompare",
+  "version": "0.1.0",
+  "commit": "8631a3f9abaa84ac2ece7403a063c82b85472300",
+  "files": {
+    "app/static/css/dicom-compare-page.css": "db3ae8b65ba87ce330ad61947df9abea53661f5ff9591293f408f6dcfa20b813",
+    "app/static/css/dicom-compare.css": "344e6ba8303d5e887f5b59e4bd42220ef516e792dc05f3a87d0c7f9da8553740",
+    "app/static/js/tagcompare/dicom-compare.js": "a791782cc9119c9063dd83d734dd38d5ebda2e7aa1f19be379a3f4e3db921d95",
+    "app/templates/partials/dicom_compare_body.html": "ae13fbf13f97ea889fdf8b8d3d94fea43d03cc56e481391548f49781fa5a76be"
+  }
+}

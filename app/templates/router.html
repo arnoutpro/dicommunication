@@ -9,7 +9,7 @@
     {% include "partials/page_icon.html" %}
     <div>
     <h1>Route rules</h1>
-    <p class="lede">Each rule runs a C-FIND against a PACS on a timer or daily schedule. Add destination nodes to also C-MOVE new matches here and C-STORE them onward; leave destinations empty to just track new studies.</p>
+    <p class="lede">Each rule runs on a timer or daily schedule. A query rule runs a C-FIND against a PACS; add destination nodes to also retrieve new matches here (C-GET or C-MOVE, per the node's Retrieve images with setting) and C-STORE them onward, or leave them empty to just track new studies. A PDF rule watches a folder and sends each new PDF to a PACS. A DICOM rule watches a folder and sends the DICOM files, study folders and .zip / .7z files in it.</p>
     </div>
   </div>
   <div class="actions">
@@ -70,12 +70,25 @@
     {% endif %}
     <input type="hidden" name="extra_query_json" value='{{ extra_query_json or "{}" }}'>
     {% set level = values.level if values else 'STUDY' %}
+    {% set kind = values.kind if values and values.kind else 'query' %}
+    {% if editing %}
+    <input type="hidden" name="kind" value="{{ kind }}">
+    {% else %}
+    {% call field("Kind", "rule-kind", "A query rule asks a PACS for new studies on a schedule and can forward them. A PDF watch rule sends the PDFs in a folder to a PACS on a schedule. A DICOM watch rule sends the DICOM files, study folders and .zip / .7z archives in a folder to a PACS on a schedule.") %}
+    <select id="rule-kind" class="w-lg" name="kind">
+      <option value="query" {% if kind == 'query' %}selected{% endif %}>Query a PACS for new studies</option>
+      <option value="pdf_folder" {% if kind == 'pdf_folder' %}selected{% endif %}>Watch a folder for PDFs</option>
+      <option value="dicom_folder" {% if kind == 'dicom_folder' %}selected{% endif %}>Watch a folder for DICOM files</option>
+    </select>
+    {% endcall %}
+    {% endif %}
     {% call field("Name", "rule-name", required=True) %}
-    <input id="rule-name" class="w-lg" name="name"{{ invalid("name") }} required placeholder="Nightly CT from PACS" value="{{ values.name if values else '' }}">
+    <input id="rule-name" class="w-lg" name="name"{{ invalid("name") }} required placeholder="{% if kind == 'pdf_folder' %}Reports from the RIS{% elif kind == 'dicom_folder' %}Exports from the workstation{% else %}Nightly CT from PACS{% endif %}" value="{{ values.name if values else '' }}">
     {{ field_error("name") }}
     {% endcall %}
+    <div data-reveal-when="kind=query"{% if kind != 'query' %} hidden{% endif %}>
     {% call field("Source PACS", "rule-source", required=True) %}
-    <select id="rule-source" class="w-lg" name="source_remote_id"{{ invalid("source_remote_id") }} required>
+    <select id="rule-source" class="w-lg" name="source_remote_id"{{ invalid("source_remote_id") }} data-required-when="kind=query"{% if kind == 'query' %} required{% endif %}>
       <option value="">Select a remote node…</option>
       {% for node in config.remotes %}
       <option value="{{ node.id }}" {% if values and values.source_remote_id == node.id %}selected{% endif %}>{{ node.name }} ({{ node.ae_title }})</option>
@@ -116,6 +129,77 @@
     {% call field("Station Name filter", "rule-station", "Optional. Matches each series' Station Name.") %}
     <input id="rule-station" class="w-sm" name="station_ae_title"{{ invalid("station_ae_title") }} maxlength="16" placeholder="CT-ROOM1" value="{{ values.station_ae_title if values else '' }}">
     {{ field_error("station_ae_title") }}
+    {% endcall %}
+    </div>
+
+    </div>
+
+    <div data-reveal-when="kind=pdf_folder|dicom_folder"{% if kind not in ('pdf_folder', 'dicom_folder') %} hidden{% endif %}>
+    {% call field("Watch folder", "rule-pdf-folder", ("A folder on the computer the app runs on. Each run sends the PDFs directly in it (not in sub-folders) and moves the sent ones into a Sent sub-folder. The app's own account must be allowed to read and write there. A file that is still being written is left for the next run; one the PACS does not take stays and is tried again; one that is not a PDF goes to a Failed sub-folder." if kind == 'pdf_folder' else "A folder on the computer the app runs on. Each item directly in it is sent as a unit: a loose DICOM file, a sub-folder (a study, with any sub-folders in it), or a .zip or .7z file. When every image of an item has been stored, the whole item moves into a Sent sub-folder. An item the PACS does not fully take stays and is tried again. An item with no DICOM in it is left alone. An item still being copied in (changed in the last 30 seconds) waits for the next run. The app's own account must be allowed to read and write there. A 7z is unpacked to a temporary folder for the run."), required=True) %}
+    <input id="rule-pdf-folder" class="w-lg" name="pdf_folder"{{ invalid("pdf_folder") }} data-required-when="kind=pdf_folder|dicom_folder"{% if kind in ('pdf_folder', 'dicom_folder') %} required{% endif %} placeholder="{% if kind == 'dicom_folder' %}D:\Exports\ToPACS{% else %}D:\Reports\ToPACS{% endif %}" spellcheck="false" value="{{ values.pdf_folder if values else '' }}">
+    {{ field_error("pdf_folder") }}
+    {% endcall %}
+    {% call field("Send to", "rule-pdf-dest", ("The PACS that stores the PDFs as Encapsulated PDF Storage." if kind == 'pdf_folder' else "The PACS that stores the DICOM images (a C-STORE of each file's own SOP Class)."), required=True) %}
+    <select id="rule-pdf-dest" class="w-lg" name="pdf_destination_id"{{ invalid("pdf_destination_id") }} data-required-when="kind=pdf_folder|dicom_folder"{% if kind in ('pdf_folder', 'dicom_folder') %} required{% endif %}>
+      <option value="">Select a remote node…</option>
+      {% for node in config.remotes %}
+      <option value="{{ node.id }}" {% if values and values.pdf_destination_id == node.id %}selected{% endif %}>{{ node.name }} ({{ node.ae_title }})</option>
+      {% endfor %}
+    </select>
+    {{ field_error("pdf_destination_id") }}
+    {% endcall %}
+    {% call field("Present as", "rule-pdf-ae", "The calling AE Title on the association: this workstation's, a saved virtual AE, or Type an AE Title to use any title without saving it first. The PACS must allow it.") %}
+    <span class="identity-pick" data-identity-pick>
+    <select id="rule-pdf-ae" class="w-lg" name="pdf_identity_id">
+      <option value="">{{ config.local.ae_title }} (workstation)</option>
+      {% for identity in config.identities %}
+      <option value="{{ identity.id }}" {% if values and values.pdf_identity_id == identity.id %}selected{% endif %}>{{ identity.name }} — {{ identity.ae_title }}</option>
+      {% endfor %}
+      {% with ident_value=(values.pdf_identity_id if values else ''), kind='option' %}{% include "partials/identity_typed.html" %}{% endwith %}
+    </select>
+    {% with ident_value=(values.pdf_identity_id if values else ''), kind='box' %}{% include "partials/identity_typed.html" %}{% endwith %}
+    </span>
+    {{ field_error("pdf_identity_id") }}
+    {% endcall %}
+    </div>
+    <div data-reveal-when="kind=pdf_folder"{% if kind != 'pdf_folder' %} hidden{% endif %}>
+    {% call field("Stored as (Modality)", "rule-pdf-mod", "The Modality tag of the stored document: DOC (the default), SR or OT, or another code of up to 16 capital letters, digits, spaces or underscores. It is still an Encapsulated PDF.") %}
+    <input id="rule-pdf-mod" class="w-sm" name="pdf_modality"{{ invalid("pdf_modality") }} placeholder="DOC" value="{{ values.pdf_modality if values and values.pdf_modality else 'DOC' }}">
+    {{ field_error("pdf_modality") }}
+    {% endcall %}
+    {% call field("File name pattern", "rule-pdf-pattern", "Optional. Reads values out of each PDF's file name. Put {Tokens} where the values sit, with a separator such as _ or - between them: {PatientID}, {PatientName}, {Accession}, {Description}, {Title}, and {*} for a part to ignore. Example: {PatientID}_{PatientName}_{Accession} reads 1001_DOE^JANE_ACC7.pdf. Whatever the name gives replaces the Patient, Accession, Description and Title settings below for that file; anything it does not give falls back to those settings. A file whose name does not fit is moved to Failed and not sent.") %}
+    <input id="rule-pdf-pattern" class="w-lg" name="pdf_name_pattern"{{ invalid("pdf_name_pattern") }} placeholder="{PatientID}_{PatientName}_{Accession}" spellcheck="false" value="{{ values.pdf_name_pattern if values else '' }}">
+    {{ field_error("pdf_name_pattern") }}
+    {% endcall %}
+    {% set pmode = values.pdf_patient_mode if values and values.pdf_patient_mode else 'per_file' %}
+    {% call field("Patient", "rule-pdf-patient", "A PDF has no patient details of its own. 'Named after the file' gives each PDF its own patient and study, named from its file name, so a folder of reports does not land as one person. 'Typed' puts the same name and ID on every PDF, in one study per run. 'Generated' makes one made-up patient.") %}
+    <select id="rule-pdf-patient" class="w-lg" name="pdf_patient_mode">
+      <option value="per_file" {% if pmode == 'per_file' %}selected{% endif %}>Named after each PDF's file</option>
+      <option value="typed" {% if pmode == 'typed' %}selected{% endif %}>The name and ID typed below</option>
+      <option value="generated" {% if pmode == 'generated' %}selected{% endif %}>A generated name and ID</option>
+    </select>
+    {% endcall %}
+    <div data-reveal-when="pdf_patient_mode=typed"{% if pmode != 'typed' %} hidden{% endif %}>
+    {% call field("Patient Name", "rule-pdf-pname", required=True) %}
+    <input id="rule-pdf-pname" class="w-md" name="pdf_patient_name"{{ invalid("pdf_patient_name") }} placeholder="DOE^JANE" value="{{ values.pdf_patient_name if values else '' }}">
+    {{ field_error("pdf_patient_name") }}
+    {% endcall %}
+    {% call field("Patient ID", "rule-pdf-pid", required=True) %}
+    <input id="rule-pdf-pid" class="w-md" name="pdf_patient_id"{{ invalid("pdf_patient_id") }} placeholder="123456" value="{{ values.pdf_patient_id if values else '' }}">
+    {{ field_error("pdf_patient_id") }}
+    {% endcall %}
+    </div>
+    {% call field("Accession Number", "rule-pdf-acc", "A value you type goes on every PDF as it is. Generate makes a new one for every study.") %}
+    <input id="rule-pdf-acc" class="w-md" name="pdf_accession_number" value="{{ values.pdf_accession_number if values else '' }}">
+    <label class="checkline"><input type="checkbox" name="pdf_generate_accession" value="on"{% if values and values.pdf_generate_accession %} checked{% endif %}> Generate</label>
+    {% endcall %}
+    {% call field("Study Description", "rule-pdf-desc", "A value you type goes on every PDF as it is. Generate makes one for every study (the file's name for a PDF of its own, or 'PDF import' and the date).") %}
+    <input id="rule-pdf-desc" class="w-lg" name="pdf_study_description" value="{{ values.pdf_study_description if values else '' }}">
+    <label class="checkline"><input type="checkbox" name="pdf_generate_study_description" value="on"{% if values and values.pdf_generate_study_description %} checked{% endif %}> Generate</label>
+    {% endcall %}
+    {% call field("Document Title", "rule-pdf-title", "A value you type goes on every PDF as it is. Generate uses each PDF's file name.") %}
+    <input id="rule-pdf-title" class="w-lg" name="pdf_document_title" value="{{ values.pdf_document_title if values else '' }}">
+    <label class="checkline"><input type="checkbox" name="pdf_generate_document_title" value="on"{% if not values or values.pdf_generate_document_title %} checked{% endif %}> Generate</label>
     {% endcall %}
     </div>
 
@@ -161,11 +245,12 @@
       </div>
     </details>
 
+    <div data-reveal-when="kind=query"{% if kind != 'query' %} hidden{% endif %}>
     <details class="advanced" {% if values and values.destination_remote_ids %}open{% endif %}>
       <summary>Forwarding (optional)</summary>
       <div class="fields">
         <div class="fld">
-          <span class="fld-label">Destination node(s){{ tip("Leave all unchecked to only track new studies (no C-MOVE/C-STORE). Retrieving requires the local Storage SCP (Configured nodes → Local DICOM AE → Accept C-STORE).") }}</span>
+          <span class="fld-label">Destination node(s){{ tip("Leave all unchecked to only track new studies (no retrieve or C-STORE). Retrieving with C-MOVE requires the local Storage SCP (Configured nodes → Local DICOM AE → Accept C-STORE); C-GET does not, see the source node's Retrieve images with setting.") }}</span>
           <div class="fld-control">
             {% set selected_destinations = values.destination_remote_ids if values else [] %}
             <div class="find-modality-chips">
@@ -184,14 +269,22 @@
     <details class="advanced" {% if values and (values.export_dir or values.status_key) %}open{% endif %}>
       <summary>Export matches to a file (optional)</summary>
       <div class="fields">
-        {% call field("Export folder", "rule-export", "Each run writes (or overwrites) <rule-name>-YYYY-MM-DD.json here, with that run's matched studies: Study Instance UID, Study Date, Accession Number, Modality, Study Description, status. No Patient Name or Patient ID. Meant as a plain data drop for a separate reporting or graphing tool.") %}
+        {% call field("Export folder", "rule-export", "Where the file is written. With 'One file per day' each run writes (or overwrites) <rule-name>-YYYY-MM-DD.json with that run's matched studies; with 'One file per rule' a single <rule-name>.json keeps every study the rule has matched, each listed once. The fields are: Study Instance UID, Study Date, Accession Number, Modality, Study Description, status. No Patient Name or Patient ID. Meant as a plain data drop for a separate reporting or graphing tool.") %}
         <input id="rule-export" class="w-lg" name="export_dir" placeholder="/path/to/folder" value="{{ values.export_dir if values else '' }}">
+        {% endcall %}
+        {% call field("File layout", "rule-export-mode", "One file per rule is updated on every run: new studies are added, studies already in it get their latest status, and it keeps at most 5000 studies (the oldest drop out).") %}
+        <select id="rule-export-mode" class="w-md" name="export_mode">
+          <option value="daily"{% if not values or values.export_mode != 'single' %} selected{% endif %}>One file per day</option>
+          <option value="single"{% if values and values.export_mode == 'single' %} selected{% endif %}>One file per rule (cumulative)</option>
+        </select>
         {% endcall %}
         {% call field("Status check key", "rule-status-key", "Find key to ask the PACS for and count per value, e.g. TamarStudyStatus. The status dashboard shows these counts for the rule's latest run. With an export folder set, every run also rewrites <rule-name>.status.json there for other tools. Counts only, no patient data.") %}
         <input id="rule-status-key" class="w-md" name="status_key" placeholder="TamarStudyStatus" value="{{ values.status_key if values else '' }}">
         {% endcall %}
       </div>
     </details>
+
+    </div>
 
     <div class="form-actions">
       <button class="button primary" type="submit">{% if editing %}Save route rule{% else %}Add route rule{% endif %}</button>
@@ -227,6 +320,10 @@
           <td>
             <a class="route-rule-name" href="{{ href('/router/' ~ r.id ~ '/runs') }}">{{ r.name }}</a>
             <div class="muted small">
+              {% if r.is_folder_watch %}
+              {% set dest = config.get_remote(r.pdf_destination_id) %}
+              Watches <code>{{ r.pdf_folder }}</code> &rarr; {{ dest.name if dest else 'missing node' }} · {{ 'PDF' if r.kind == 'pdf_folder' else 'DICOM' }}
+              {% else %}
               {{ source.name if source else 'Source node missing' }}
               {% if r.destination_remote_ids %}
               &rarr; {% for dest_id in r.destination_remote_ids %}{% set dest = config.get_remote(dest_id) %}{{ dest.name if dest else 'missing node' }}{% if not loop.last %}, {% endif %}{% endfor %}
@@ -238,6 +335,7 @@
               {% endif %}
               {% if r.extra_query %}
               <div>Filters: {% for keyword, value in r.extra_query.items() %}<code>{{ keyword }}</code>={{ value }}{% if not loop.last %}, {% endif %}{% endfor %}</div>
+              {% endif %}
               {% endif %}
             </div>
           </td>

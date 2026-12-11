@@ -84,6 +84,40 @@ def associate(
     return ae, assoc
 
 
+# A C-GET association carries the images itself, so it must offer the storage SOP Classes it is willing
+# to receive. DICOM allows 128 presentation contexts in one association; one is the C-GET itself.
+MAX_GET_STORAGE_CONTEXTS = 127
+
+
+def associate_get(local: LocalAE, remote: RemoteNode, on_store: Any):
+    """Open an association for C-GET: Study Root GET plus the storage classes this side can receive.
+
+    The remote sends each image back as a C-STORE sub-operation on this same association (this side
+    plays the Storage SCP role for it), so no listener and no destination registration is needed.
+    ``on_store`` is the C-STORE handler that receives each image.
+    """
+    from pynetdicom import evt
+    from pynetdicom.presentation import build_role
+    from pynetdicom.sop_class import StudyRootQueryRetrieveInformationModelGet
+
+    from app.storage_sop_classes import ALL_STORAGE_SOP_CLASSES
+
+    ae = make_ae(local)
+    ae.add_requested_context(StudyRootQueryRetrieveInformationModelGet, PREFERRED_TS)
+    roles = []
+    for sop in ALL_STORAGE_SOP_CLASSES[:MAX_GET_STORAGE_CONTEXTS]:
+        ae.add_requested_context(sop)
+        roles.append(build_role(sop, scp_role=True))
+    assoc = ae.associate(
+        remote.connect_host,
+        remote.port,
+        ae_title=remote.ae_title,
+        ext_neg=roles,
+        evt_handlers=[(evt.EVT_C_STORE, on_store)],
+    )
+    return ae, assoc
+
+
 @contextmanager
 def capture_pynetdicom_log() -> Iterator[io.StringIO]:
     log_stream = io.StringIO()

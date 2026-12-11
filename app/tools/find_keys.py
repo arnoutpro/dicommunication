@@ -39,7 +39,7 @@ GROUPS: tuple[dict[str, Any], ...] = (
         "hint": (
             "Tamar / ELSCINT1 private study tags. Vue’s C-FIND DCS does not list them. "
             "Assign To Doctor is a confirmed matching key on Vue 12.2.8 (with Modalities in Study); "
-            "other tags may still be omitted. Grid Token sequences are not sent. Off by default."
+            "other tags may still be omitted. Sequences (such as the Grid Token ones) are not sent. Off by default."
         ),
     },
     {"id": "series", "label": "Series", "experimental": False, "hint": ""},
@@ -1021,6 +1021,150 @@ KEYS: tuple[FindKey, ...] = (
         requires=SERIES_CHILD,
     ),
     _vue(
+        "TamarImageOrientation",
+        "(07a1,1047)",
+        "Tamar Image Orientation",
+        "CS",
+        "vue-study",
+        "STUDY",
+    ),
+    _vue(
+        "TamarReportPendingFromStatus",
+        "(07a1,1065)",
+        "Tamar Report Pending From Status",
+        "CS",
+        "vue-study",
+        "STUDY",
+    ),
+    _vue(
+        "TamarReportPendingToStatus",
+        "(07a1,1066)",
+        "Tamar Report Pending To Status",
+        "CS",
+        "vue-study",
+        "STUDY",
+    ),
+    _vue(
+        "TamarReportToBeSigned",
+        "(07a1,106a)",
+        "Tamar Report To Be Signed",
+        "UI",
+        "vue-study",
+        "STUDY",
+    ),
+    _vue(
+        "TamarTranslateFlags",
+        "(07a1,1085)",
+        "Tamar Translate Flags",
+        "UL",
+        "vue-study",
+        "STUDY",
+    ),
+    _vue(
+        "TamarBulkId",
+        "(07a1,10d0)",
+        "Tamar Bulk Id",
+        "LO",
+        "vue-study",
+        "STUDY",
+    ),
+    _vue(
+        "TamarExeSoftwareVersion",
+        "(07a3,1001)",
+        "Tamar Exe Software Version",
+        "LO",
+        "vue-study",
+        "STUDY",
+    ),
+    _vue(
+        "TamarHasContrast",
+        "(07a3,1065)",
+        "Tamar Has Contrast",
+        "CS",
+        "vue-study",
+        "STUDY",
+    ),
+    _vue(
+        "TamarReportPendingSignPeriod",
+        "(07a3,108d)",
+        "Tamar Report Pending Sign Period",
+        "IS",
+        "vue-study",
+        "STUDY",
+    ),
+    _vue(
+        "TamarStudyReportCreationSystem",
+        "(07a3,10f2)",
+        "Tamar Study Report Creation System",
+        "CS",
+        "vue-study",
+        "STUDY",
+    ),
+    _vue(
+        "TamarReportFinalSignTimestamp",
+        "(07a3,10fb)",
+        "Tamar Report Final Sign Timestamp",
+        "DT",
+        "vue-study",
+        "STUDY",
+    ),
+    _vue(
+        "TamarAssignmentRulePersistency",
+        "(07a5,1010)",
+        "Tamar Assignment Rule Persistency",
+        "UL",
+        "vue-study",
+        "STUDY",
+    ),
+    _vue(
+        "TamarStudyCreationType",
+        "(07a5,101c)",
+        "Tamar Study Creation Type",
+        "LO",
+        "vue-study",
+        "STUDY",
+    ),
+    _vue(
+        "TamarReportStudyLastComposedBy",
+        "(07a5,1040)",
+        "Tamar Report Study Last Composed By",
+        "LO",
+        "vue-study",
+        "STUDY",
+    ),
+    _vue(
+        "TamarReportStudyLastComposedByTimestamp",
+        "(07a5,1041)",
+        "Tamar Report Study Last Composed By Timestamp",
+        "DT",
+        "vue-study",
+        "STUDY",
+    ),
+    _vue(
+        "TamarPerfusionTimestampSource",
+        "(07a5,1042)",
+        "Tamar Perfusion Timestamp Source",
+        "CS",
+        "vue-study",
+        "STUDY",
+    ),
+    _vue(
+        "TamarReportsUpdateDate",
+        "(07a5,1054)",
+        "Tamar Reports Update Date",
+        "DT",
+        "vue-study",
+        "STUDY",
+    ),
+    _vue(
+        "TamarImageType",
+        "(07a5,1063)",
+        "Tamar Image Type",
+        "CS",
+        "vue-study",
+        "STUDY",
+    ),
+    _vue(
         "TamarSeriesArrivalOrder",
         "(07a5,1059)",
         "Tamar Series Arrival Order",
@@ -1325,6 +1469,71 @@ def normalize_value(keyword: str, value: str) -> str:
     return text
 
 
+# Extra Study-level filters of Dicom Anonymizer, Dicom Cleaner and Dicom Send: form field -> (keyword, label).
+# None of them is a column of the result table. The body part, patient class and reason are Vue private tags.
+STUDY_FILTERS: dict[str, tuple[str, str]] = {
+    "study_description": ("StudyDescription", "Study Description"),
+    "referring_physician": ("ReferringPhysicianName", "Referring Physician"),
+    "body_part": ("TamarStudyBodyPart", "Study Body Part"),
+    "patient_class": ("TamarPatientClass", "Patient Class"),
+    "study_reason": ("TamarStudyReason", "Study Reason"),
+}
+_MAX_MATCH_LENGTH = {"SH": 16, "CS": 16, "LO": 64, "PN": 320, "ST": 1024}
+
+
+def validate_match_text(keyword: str, value: str) -> str:
+    """A text match value as it will be sent, or ValueError saying what is wrong with it.
+
+    The value goes into a C-FIND identifier as a single DICOM value, so a backslash (which splits a value
+    into several), a control character, a value longer than the field's VR allows, or a character that
+    cannot be written in the Latin-1 character set the query declares would make the query invalid.
+    """
+    key = lookup_key(keyword)
+    label = key.label if key else keyword
+    text = normalize_value(keyword, value)
+    if not text:
+        return ""
+    if any(ord(char) < 32 or ord(char) == 127 for char in text):
+        raise ValueError(f"{label}: remove the line breaks and other control characters.")
+    if "\\" in text:
+        raise ValueError(f"{label}: remove the backslash. In DICOM it separates several values.")
+    limit = _MAX_MATCH_LENGTH.get(key.vr if key else "", 64)
+    if len(text) > limit:
+        raise ValueError(f"{label}: at most {limit} characters, this has {len(text)}.")
+    try:
+        text.encode("latin-1")
+    except UnicodeEncodeError:
+        raise ValueError(f"{label}: only Latin-1 letters can be searched for (no characters outside Western European text).") from None
+    return text
+
+
+def validate_study_values(values: Mapping[str, str]) -> dict[str, str]:
+    """Every match value of a Study-level query, normalised, or ValueError for the first one that is not valid.
+
+    Text values are checked as validate_match_text does; dates, times and numbers are only normalised, as before.
+    """
+    checked: dict[str, str] = {}
+    for keyword, raw in values.items():
+        key = lookup_key(keyword)
+        if key is not None and key.vr in WILDCARD_TEXT_VRS:
+            text = validate_match_text(keyword, str(raw))
+        else:
+            text = normalize_value(keyword, str(raw))
+        if text:
+            checked[keyword] = text
+    return checked
+
+
+def study_filter_values(options: Mapping[str, Any]) -> dict[str, str]:
+    """The extra Study-level filters in ``options``, as {keyword: validated value}. ValueError if one is invalid."""
+    values: dict[str, str] = {}
+    for field, (keyword, _label) in STUDY_FILTERS.items():
+        text = validate_match_text(keyword, str(options.get(field) or ""))
+        if text:
+            values[keyword] = text
+    return values
+
+
 def _form_list(form: Mapping[str, Any], name: str) -> list[str]:
     getter = getattr(form, "getlist", None)
     if callable(getter):
@@ -1547,6 +1756,8 @@ def build_identifier(level: str, values: Mapping[str, str], return_keys: Iterabl
     identifier.QueryRetrieveLevel = level
     for keyword in selected_keywords(level, values, return_keys):
         apply_key(identifier, keyword, str(values.get(keyword) or ""))
+    if any(not str(value).isascii() for value in values.values()):
+        identifier.SpecificCharacterSet = "ISO_IR 100"  # the match values hold characters outside plain ASCII
     return identifier
 
 
@@ -1562,19 +1773,90 @@ def _stringify(value: Any) -> str:
     return str(value).strip()
 
 
+_DT_VALUE = re.compile(r"^(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?(\d{2})?(?:\.(\d{1,6}))?([+-]\d{4})?$")
+
+
+def format_dt(value: str) -> str:
+    """A DICOM date time (``20260617150738.000000``) as ``2026-06-17 15:07:38``, which Excel reads as a date.
+
+    Only what the value holds is shown (``2026-06``, ``2026-06-17 15``); a fraction is kept only when it is not zero;
+    a UTC offset is appended (``+02:00``). Anything that is not a date time is returned as it came."""
+    match = _DT_VALUE.match(value.strip())
+    if not match:
+        return value
+    year, month, day, hour, minute, second, fraction, offset = match.groups()
+    text = year
+    if month:
+        text += f"-{month}"
+    if day:
+        text += f"-{day}"
+    if hour:
+        text += f" {hour}"
+        if minute:
+            text += f":{minute}"
+            if second:
+                text += f":{second}"
+                if fraction and fraction.strip("0"):
+                    text += "." + fraction.rstrip("0")
+    if offset:
+        text += f" {offset[:3]}:{offset[3:]}"
+    return text
+
+
+_DA_VALUE = re.compile(r"^(\d{4})(\d{2})(\d{2})$")
+_TM_VALUE = re.compile(r"^(\d{2})(\d{2})?(\d{2})?(?:\.(\d{1,6}))?$")
+
+
+def format_da(value: str) -> str:
+    """A DICOM date (``20260617``) as ``2026-06-17``, which Excel reads as a date; anything else as it came."""
+    match = _DA_VALUE.match(value.strip())
+    return "-".join(match.groups()) if match else value
+
+
+def format_tm(value: str) -> str:
+    """A DICOM time (``081122``) as ``08:11:22``; a fraction is kept only when it is not zero."""
+    match = _TM_VALUE.match(value.strip())
+    if not match:
+        return value
+    hour, minute, second, fraction = match.groups()
+    text = hour
+    if minute:
+        text += f":{minute}"
+        if second:
+            text += f":{second}"
+            if fraction and fraction.strip("0"):
+                text += "." + fraction.rstrip("0")
+    return text
+
+
+def display_record(record: dict[str, str]) -> dict[str, str]:
+    """A result row with its dates and times in a readable form (for the table, Copy and the exports).
+
+    Only for showing: a search value still goes out as YYYYMMDD and HHMMSS."""
+    shown = dict(record)
+    for keyword, value in record.items():
+        key = lookup_key(keyword)
+        if key and value:
+            if key.vr == "DA":
+                shown[keyword] = format_da(value)
+            elif key.vr == "TM":
+                shown[keyword] = format_tm(value)
+    return shown
+
+
 def _read_key(dataset: Dataset, keyword: str) -> str:
     key = lookup_key(keyword)
     if key and key.private_creator:
         group, element = _parse_tag(key.tag)
         try:
             block = dataset.private_block(group, key.private_creator)
-            return _stringify(block[element & 0xFF].value)
+            value = _stringify(block[element & 0xFF].value)
         except (KeyError, ValueError, IndexError):
             tag = Tag(group, element)
-            if tag in dataset:
-                return _stringify(dataset[tag].value)
-            return ""
-    return _stringify(getattr(dataset, keyword, None))
+            value = _stringify(dataset[tag].value) if tag in dataset else ""
+        return format_dt(value) if key.vr == "DT" else value
+    value = _stringify(getattr(dataset, keyword, None))
+    return format_dt(value) if key and key.vr == "DT" else value
 
 
 def record_from_dataset(dataset: Dataset, columns: list[str]) -> dict[str, str]:

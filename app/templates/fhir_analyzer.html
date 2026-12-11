@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ tool.name }} · Dicommunication{% endblock %}
+{% block body_class %}page-analyzer{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ static_url('css/analyzer.css') }}">
+  <link rel="stylesheet" href="{{ static_url('css/analyzer-page.css') }}">
+{% endblock %}
+{% block content %}
+{# The analyzer script finds where the other pages are in these attributes (analyzers/README.md). #}
+<div class="az-app az-page" data-az-host
+     data-az-send-url="{{ href('/tools/hl7-send') }}"
+     data-az-fhir-url="{{ href('/tools/fhir-analyzer') }}"
+     data-az-hl7-url="{{ href('/tools/hl7-analyzer') }}">
+  {% include "partials/fhir_analyzer_body.html" %}
+</div>
+<script src="{{ static_url('js/analyzers/fhir-analyzer.js') }}"></script>
+{% endblock %}

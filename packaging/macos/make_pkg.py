@@ -27,6 +27,7 @@ LINK = "usr/local/bin/dicommunication"
 RESOURCES = ("welcome.html", "conclusion.html")
 LICENSE = HERE.parent / "windows" / "License.rtf"
 SCRIPTS = ("preinstall", "postinstall")
+LEGAL_FILES = ("LICENSE", "THIRD-PARTY-NOTICES.txt")  # the licence and the notices of the components, next to the program
 
 
 def normalize_arch(raw: str | None = None) -> str:
@@ -74,6 +75,8 @@ def stage(onedir: Path, staging: Path, version: str, arch: str) -> dict[str, Pat
         shutil.rmtree(staging)
     payload, scripts, resources = staging / "payload", staging / "scripts", staging / "resources"
     shutil.copytree(onedir, payload / PROGRAM_DIR, symlinks=True)
+    for name in LEGAL_FILES:
+        shutil.copyfile(HERE.parent.parent / name, payload / PROGRAM_DIR / name)
     link = payload / LINK
     link.parent.mkdir(parents=True, exist_ok=True)
     link.symlink_to("../lib/dicommunication/dicommunication")

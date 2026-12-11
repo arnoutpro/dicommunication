@@ -172,3 +172,36 @@ def test_folder_dialog_title_is_chosen_from_a_fixed_list(client: TestClient, mon
     assert fs_dialog.pick_directory("dicom") == r"C:\dicom"
     assert fs_dialog.pick_directory("x'; Remove-Item *; '") == r"C:\dicom"  # not trusted: falls back to a known title
     assert seen == [fs_dialog.TITLES["dicom"], fs_dialog.TITLES["pdf"]]
+
+
+def test_the_zip_file_dialog_has_its_own_button_and_endpoint(client, monkeypatch) -> None:
+    from app import fs_dialog
+    from app.routes import tools
+
+    page = client.get("/tools/dicom-import").text
+    assert 'data-import-browse="zip"' in page and "Archive…" in page and "is-path" in page
+    monkeypatch.setattr(tools, "dialogs_available", lambda: True)
+    monkeypatch.setattr(tools, "pick_zip_file", lambda: "/data/export.zip")
+    assert client.post("/api/fs/pick-zip").json() == {"path": "/data/export.zip"}
+    monkeypatch.setattr(tools, "pick_zip_file", lambda: None)
+    assert client.post("/api/fs/pick-zip").status_code == 400
+    monkeypatch.setattr(tools, "dialogs_available", lambda: False)
+    assert client.post("/api/fs/pick-zip").status_code == 503
+    # The fixed title is the only text that reaches the dialog script.
+    seen: list[str] = []
+    monkeypatch.setattr(fs_dialog, "dialogs_available", lambda: True)
+    monkeypatch.setattr(fs_dialog, "runtime_os_name", lambda: "nt")
+    monkeypatch.setattr(fs_dialog, "_windows_zip", lambda title: seen.append(title) or r"C:\x.zip")
+    assert fs_dialog.pick_zip_file() == r"C:\x.zip" and seen == [fs_dialog.ZIP_TITLE]
+
+
+def test_the_result_names_the_failed_and_the_unsent_images(client: TestClient, folder: Path, store: ConfigStore) -> None:
+    dead = RemoteNode(name="dead", ae_title="DEAD", host="127.0.0.1", port=1)  # nothing listens here
+    store.add_remote(dead)
+    sid = _start(client, folder)
+    fields = _form(_wait(client, sid, "What was found"))
+    studies = re.findall(r'name="send_study" value="([^"]+)"', client.get(f"/tools/dicom-import/{sid}/body", headers=HX).text)
+    client.post(f"/tools/dicom-import/{sid}/send", data={**fields, "remote_id": dead.id, "decompress": "on", "send_study": studies}, headers=HX)
+    done = _wait(client, sid, "Not sent (3)")
+    assert "IM1" in done and "IM3" in done and "P2" in done and "CT CHEST" in done
+    assert "<th>Image</th>" in done
