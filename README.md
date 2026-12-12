@@ -11,11 +11,13 @@ A low-code DICOM communication validator and PACS admin toolkit.
 
 Dicommunication is a web application for PACS administrators, imaging IT and biomedical engineering. Configure this computer as a DICOM Application Entity, register remote nodes (PACS, Orthanc, RIS/MWL, modalities), impersonate extra calling AE Titles, and run the checks a connectivity ticket actually needs: network PING, C-ECHO, simulated C-STORE, PDF to Encapsulated PDF Storage, Study Root C-FIND (Study, Series and Image level), Modality Worklist C-FIND, and HL7 v2 send over MLLP. On top of that it works on studies: query, retrieve and **anonymize** them, **redact** burned-in pixel data, **route** new studies on a schedule, **send** individual studies from one archive to another, **watch folders** for PDFs and DICOM files and forward what lands there, and **import** a folder, ZIP or 7z of DICOM files into a PACS. Images are retrieved with C-GET or C-MOVE, chosen per remote node: with C-GET (tried first) nothing has to be registered on the PACS and no connection back to this computer is needed, and **Test connection** on a node shows what that PACS supports.
 
-It is **one application with seven products**, picked with the tool switcher at the top of the left sidebar. Each product has its own pages in the sidebar below it:
+It is **one application with nine tabs**, picked with the tool switcher at the top of the left sidebar. Each tab has its own pages in the sidebar below it. The **Dashboard** (with the C-ECHO board and Node health) opens from the logo in the top left and selects no tab:
 
 | Product | What it is for |
 | --- | --- |
-| **Dicommunication** | The network, DIMSE, DICOMweb and HL7 workstation tools: Dashboard, Testbench, C-ECHO board, Worklist, Network PING, C-ECHO, C-STORE, PDF to DICOM, C-FIND, MWL C-FIND, Send Image to PACS, Tag Editor, DICOM Tag Compare, DICOMweb checks (QIDO-RS, WADO-RS, optional STOW-RS), HL7 send, HL7 Analyzer and FHIR Analyzer |
+| **DIMSE** | The DICOM network tools: Testbench, Network PING, C-ECHO, DICOMweb checks (QIDO-RS, WADO-RS, optional STOW-RS), C-FIND, MWL C-FIND, Worklist, C-STORE, Send Image to PACS, PDF to DICOM, Tag Editor and DICOM Tag Compare |
+| **HL7** | HL7 send and the HL7 Analyzer |
+| **FHIR** | The FHIR Analyzer |
 | **Dicomtag Analytics** | Study Root C-FIND at Study, Series or Image level with any DICOM tag (including Vue ELSCINT1 keys), saved queries, and listing and retrieving DICOM Structured Reports |
 | **Dicom Anonymizer** | Query a PACS, pick studies and series, retrieve them, anonymize them (four modes) and export them to a folder or a ZIP |
 | **Dicom Router** | Scheduled C-FIND rules with optional retrieve-and-forward, rules that watch a folder and send new PDFs or DICOM files (loose files, study folders, `.zip` and `.7z`) to a PACS, and a status dashboard with a chart per rule |
@@ -33,7 +35,7 @@ Three ways to run it:
 
 Sign-in with roles, HTTPS and an audit log are built in and turn on when the app can be reached from another computer, or always in the two installers ([Security](#security)).
 
-The web UI is FastAPI + HTMX. DICOM uses pynetdicom/pydicom. New test tools are Python plugins: drop a file in `app/tools/` and it appears in the Dicommunication sidebar. The look is deliberately flat and dense (square corners, thin lines, small type, tooltips instead of long help text); see [DESIGN.md](DESIGN.md).
+The web UI is FastAPI + HTMX. DICOM uses pynetdicom/pydicom. New test tools are Python plugins: drop a file in `app/tools/` and it appears in the DIMSE sidebar. The look is deliberately flat and dense (square corners, thin lines, small type, tooltips instead of long help text); see [DESIGN.md](DESIGN.md).
 
 Open [http://127.0.0.1:8080](http://127.0.0.1:8080).
 
