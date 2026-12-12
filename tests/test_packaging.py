@@ -829,3 +829,10 @@ def test_the_macos_preinstall_clears_the_old_program_files_but_not_the_data() ->
     script = (ROOT / "packaging" / "macos" / "scripts" / "preinstall").read_text(encoding="utf-8")
     assert 'rm -rf "/usr/local/lib/dicommunication/_internal"' in script
     assert "Application Support" not in script.replace("# /Library/Application Support/Dicommunication and are not touched.", "")
+
+
+def test_the_macos_smoke_test_upgrades_over_leftovers_of_an_older_build() -> None:
+    """The stale-files crash was missed because the smoke test only upgraded over a clean install."""
+    script = (ROOT / "packaging" / "macos" / "smoke_test.sh").read_text(encoding="utf-8")
+    assert "pylibjpeg_libjpeg-2.5.0.dist-info" in script and "left_over_from_an_old_build.txt" in script
+    assert script.index("left_over_from_an_old_build.txt") < script.index('step "uninstall"')
