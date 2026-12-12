@@ -109,6 +109,11 @@ def save_local(
     station_ae_title: str = Form(""),
     mwl_scp_enabled: str | None = Form(None),
     storage_scp_enabled: str | None = Form(None),
+    tls: str | None = Form(None),
+    tls_cert_file: str = Form(""),
+    tls_key_file: str = Form(""),
+    tls_ca_file: str = Form(""),
+    tls_require_client_cert: str | None = Form(None),
 ):
     try:
         local = LocalAE(
@@ -122,6 +127,11 @@ def save_local(
             station_ae_title=station_ae_title,
             mwl_scp_enabled=_as_bool(mwl_scp_enabled),
             storage_scp_enabled=_as_bool(storage_scp_enabled),
+            tls=_as_bool(tls),
+            tls_cert_file=tls_cert_file,
+            tls_key_file=tls_key_file,
+            tls_ca_file=tls_ca_file,
+            tls_require_client_cert=_as_bool(tls_require_client_cert),
             listener_paused=request.app.state.store.load().local.listener_paused,  # not a form field: keep it as it is
         )
     except ValidationError as exc:

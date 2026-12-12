@@ -56,6 +56,30 @@ class LocalAE(BaseModel):
     # Set by the Stop listening / Start listening button: the SCP is switched on above but not running, so the
     # port is free for another program (such as a viewer) until it is started again. Not part of exported settings.
     listener_paused: bool = False
+    # DICOM TLS for the listener (MWL and C-STORE share one port, so it is all or nothing), optional and off by default.
+    # Without a certificate file the app's own self-signed certificate (the one the web pages use) is served. The
+    # files are paths on this computer; they are not exported with the settings. See app/dicom_tls.py.
+    tls: bool = False
+    tls_cert_file: str = ""
+    tls_key_file: str = ""  # empty when the key is in the certificate file
+    tls_ca_file: str = ""  # authorities whose client certificates are accepted
+    tls_require_client_cert: bool = False  # mutual TLS: refuse a peer that shows no certificate from that authority
+
+    @field_validator("tls_cert_file", "tls_key_file", "tls_ca_file")
+    @classmethod
+    def _tls_file(cls, value: str) -> str:
+        value = (value or "").strip()
+        if "\n" in value or "\r" in value or "\x00" in value:
+            raise ValueError("A file path must be one line")
+        return value
+
+    @model_validator(mode="after")
+    def _tls_complete(self) -> LocalAE:
+        if self.tls_key_file and not self.tls_cert_file:
+            raise ValueError("A TLS key needs the certificate file too")
+        if self.tls_require_client_cert and not self.tls_ca_file:
+            raise ValueError("To require a client certificate, set the CA certificate file that signs them")
+        return self
 
     @field_validator("ae_title")
     @classmethod

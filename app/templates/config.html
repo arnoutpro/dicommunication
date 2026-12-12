@@ -13,7 +13,7 @@
 {% include "partials/config_nav.html" %}
 
 <p class="summary-line">
-  <span><strong>{{ config.local.ae_title }}</strong> {{ config.local.host }}:{{ config.local.port }}{% if config.local.mwl_scp_enabled %} · MWL SCP{% endif %}{% if config.local.storage_scp_enabled %} · SR C-STORE{% endif %}</span>
+  <span><strong>{{ config.local.ae_title }}</strong> {{ config.local.host }}:{{ config.local.port }}{% if config.local.mwl_scp_enabled %} · MWL SCP{% endif %}{% if config.local.storage_scp_enabled %} · SR C-STORE{% endif %}{% if config.local.tls %} · TLS{% endif %}</span>
   <span><strong>{{ config.identities | length }}</strong> virtual AE{{ '' if config.identities | length == 1 else 's' }}</span>
   <span><strong>{{ config.remotes | length }}</strong> remote node{{ '' if config.remotes | length == 1 else 's' }}</span>
 </p>

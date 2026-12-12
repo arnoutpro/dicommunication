@@ -7,6 +7,7 @@ import threading
 from pynetdicom import AE, evt
 from pynetdicom.sop_class import ModalityWorklistInformationFind, Verification
 
+from app import dicom_tls
 from app.applog import log
 from app.mwl import entry_to_dataset, matches_entry, query_from_identifier
 from app.storage_sop_classes import ALL_STORAGE_SOP_CLASSES, is_philips_private, register_philips_storage_class, sop_class_label
@@ -94,20 +95,27 @@ class WorklistSCP:
                 handlers.append((evt.EVT_C_STORE, self._on_store))
                 handlers.append((evt.EVT_REQUESTED, self._on_requested))
                 handlers.append((evt.EVT_ESTABLISHED, self._on_association))
+            context = dicom_tls.server_context(config.local, self.store.data_dir) if config.local.tls else None
             self.server = ae.start_server(
                 (bind_host, config.local.port),
                 block=False,
+                ssl_context=context,
                 evt_handlers=handlers,
             )
             self.last_error = None
             log.info(
-                "Local DICOM SCP listening on %s:%s as %s (MWL %s, C-STORE %s)",
+                "Local DICOM SCP listening on %s:%s as %s (MWL %s, C-STORE %s, TLS %s)",
                 bind_host,
                 config.local.port,
                 config.local.ae_title,
                 "on" if mwl else "off",
                 "on" if storage_enabled else "off",
+                "on" if config.local.tls else "off",
             )
+        except dicom_tls.TlsConfigError as exc:
+            self.server = None
+            self.last_error = f"Could not start the local DICOM SCP with TLS: {exc}"
+            log.warning("%s", self.last_error)
         except OSError as exc:
             self.server = None
             self.last_error = f"Could not start local DICOM SCP on {bind_host}:{config.local.port}: {exc}"

@@ -11,7 +11,7 @@ import socket
 import ssl
 from pathlib import Path
 
-from app.models import RemoteNode
+from app.models import LocalAE, RemoteNode
 
 
 class TlsConfigError(ValueError):
@@ -119,3 +119,30 @@ def probe(remote: RemoteNode, timeout: float = 5.0) -> str | None:
                 return None
     except Exception as exc:  # noqa: BLE001
         return explain(exc, remote)
+
+
+def server_context(local: LocalAE, data_dir: Path | str) -> ssl.SSLContext:
+    """The SSL context for this workstation's DICOM listener. Without a certificate file of its own it serves the
+    app's self-signed certificate (``app.tls``), which a PACS has to be told to trust. Raises TlsConfigError."""
+    if local.tls_cert_file:
+        cert = _readable(local.tls_cert_file, "certificate")
+        key = _readable(local.tls_key_file, "key") if local.tls_key_file else None
+    else:
+        from app.tls import ensure_certificate
+
+        files = ensure_certificate(data_dir)
+        cert, key = str(files.cert), str(files.key)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    try:
+        context.load_cert_chain(cert, key)
+    except (ssl.SSLError, OSError) as exc:
+        raise TlsConfigError(f"The certificate and key could not be used (do they belong together, and is the key unencrypted?): {exc}") from exc
+    if local.tls_ca_file:
+        try:
+            context.load_verify_locations(_readable(local.tls_ca_file, "CA certificate"))
+        except (ssl.SSLError, OSError) as exc:
+            raise TlsConfigError(f"The CA certificate file could not be read: {exc}") from exc
+        context.verify_mode = ssl.CERT_REQUIRED if local.tls_require_client_cert else ssl.CERT_OPTIONAL
+    context.verify_flags &= ~ssl.VERIFY_X509_STRICT
+    return context
