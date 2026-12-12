@@ -174,6 +174,10 @@ The screenshots follow your GitHub theme (light or dark). They come from a demo 
   <img alt="Worklist: query a DMWL or serve a local worklist" src="docs/screenshots/0.14/light/worklist.png">
 </picture>
 
+## What's new in 0.21.1
+
+- **A clearer reason when a TLS node closes the connection.** Some systems drop the alert that says why a certificate was refused and just close the connection after the handshake. *Test connection* now says the node closed the connection during the TLS handshake and may have refused this side's certificate, instead of only "Association aborted".
+
 ## What's new in 0.21
 
 The full list is in [CHANGELOG.md](CHANGELOG.md).
@@ -334,6 +338,7 @@ Earlier highlights, each with its details in the changelog:
 ## Contents
 
 - [Screenshots](#screenshots)
+- [What's new in 0.21.1](#whats-new-in-0211)
 - [What's new in 0.21](#whats-new-in-021)
 - [What's new in 0.20.1](#whats-new-in-0201)
 - [What's new in 0.20](#whats-new-in-020)
@@ -513,7 +518,7 @@ DICOMM_HTTP_BIND=0.0.0.0 DICOMM_ALLOWED_HOSTS=dicomm.example.org docker compose 
 Startup names the address the UI was published on, so `docker compose logs` answers "why can I not reach this from my laptop":
 
 ```
-Dicommunication 0.21.0 started (data dir /app/data, log level INFO)
+Dicommunication 0.21.1 started (data dir /app/data, log level INFO)
 Web UI published on 127.0.0.1:8080 — reachable from the Docker host only. This is the
 default. To reach it from another machine, restart with DICOMM_HTTP_BIND=0.0.0.0
 (that turns on sign-in and HTTPS).
