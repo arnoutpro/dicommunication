@@ -154,6 +154,14 @@ class RemoteNode(BaseModel):
     dicomweb_verify_tls: bool = True
     query_method: Literal["c-find", "qido-rs"] = "c-find"
     store_method: Literal["c-store", "stow-rs"] = "c-store"
+    # DICOM TLS (the DICOM connection itself, not DICOMweb), optional and off by default. The files are paths on this
+    # computer; they are not exported with the settings. See app/dicom_tls.py.
+    tls: bool = False
+    tls_verify: bool = True  # check the node's certificate; off only for a lab node with a self-signed one
+    tls_check_hostname: bool = True  # also check that the certificate is for the address used
+    tls_ca_file: str = ""  # PEM file with the certificate (authority) to trust; empty uses this computer's trusted authorities
+    tls_client_cert: str = ""  # PEM file, for a node that wants this side to identify itself (mutual TLS)
+    tls_client_key: str = ""  # PEM file with its private key; empty when the key is in the certificate file
     created_at: datetime = Field(default_factory=utc_now)
 
     @field_validator("dicomweb_url")
@@ -169,6 +177,14 @@ class RemoteNode(BaseModel):
             raise ValueError("Do not put a user name or password in the DICOMweb URL; use the Authorization field")
         if parts.query or parts.fragment:
             raise ValueError("DICOMweb URL has no query string (for example https://pacs.example.org/dicom-web)")
+        return value
+
+    @field_validator("tls_ca_file", "tls_client_cert", "tls_client_key")
+    @classmethod
+    def _tls_file(cls, value: str) -> str:
+        value = (value or "").strip()
+        if "\n" in value or "\r" in value or "\x00" in value:
+            raise ValueError("A file path must be one line")
         return value
 
     @field_validator("dicomweb_authorization")
@@ -208,6 +224,8 @@ class RemoteNode(BaseModel):
         for value in (self.host, self.hostname):
             if value.startswith("-"):
                 raise ValueError("Host cannot start with '-'")
+        if self.tls_client_key and not self.tls_client_cert:
+            raise ValueError("A TLS client key needs the client certificate too")
         if self.kind == "mwl":
             self.provides_mwl = True
         wants_web = [

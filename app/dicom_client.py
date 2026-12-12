@@ -70,6 +70,20 @@ def rejected_sop_message(
     return message
 
 
+def connect(ae: AE, remote: RemoteNode, **kwargs: Any):
+    """``ae.associate`` to the node, over TLS when the node is set up for it. When a TLS association cannot be made,
+    the reason (certificate, protocol, client certificate) is kept on the association for ``reject_reason``."""
+    from app import dicom_tls
+
+    tls = dicom_tls.tls_args(remote)
+    if tls is not None:
+        kwargs["tls_args"] = tls
+    assoc = ae.associate(remote.connect_host, remote.port, ae_title=remote.ae_title, **kwargs)
+    if tls is not None and not getattr(assoc, "is_established", False):
+        assoc.tls_error = dicom_tls.probe(remote, float(ae.acse_timeout or 5))  # type: ignore[attr-defined]
+    return assoc
+
+
 def associate(
     local: LocalAE,
     remote: RemoteNode,
@@ -80,8 +94,7 @@ def associate(
     syntaxes = list(transfer_syntaxes) if transfer_syntaxes else PREFERRED_TS
     for syntax in abstract_syntaxes:
         ae.add_requested_context(syntax, syntaxes)
-    assoc = ae.associate(remote.connect_host, remote.port, ae_title=remote.ae_title)
-    return ae, assoc
+    return ae, connect(ae, remote)
 
 
 # A C-GET association carries the images itself, so it must offer the storage SOP Classes it is willing
@@ -108,13 +121,7 @@ def associate_get(local: LocalAE, remote: RemoteNode, on_store: Any):
     for sop in ALL_STORAGE_SOP_CLASSES[:MAX_GET_STORAGE_CONTEXTS]:
         ae.add_requested_context(sop)
         roles.append(build_role(sop, scp_role=True))
-    assoc = ae.associate(
-        remote.connect_host,
-        remote.port,
-        ae_title=remote.ae_title,
-        ext_neg=roles,
-        evt_handlers=[(evt.EVT_C_STORE, on_store)],
-    )
+    assoc = connect(ae, remote, ext_neg=roles, evt_handlers=[(evt.EVT_C_STORE, on_store)])
     return ae, assoc
 
 
@@ -135,6 +142,9 @@ def capture_pynetdicom_log() -> Iterator[io.StringIO]:
 
 
 def reject_reason(assoc: Any) -> str:
+    tls_error = getattr(assoc, "tls_error", None)
+    if tls_error:
+        return tls_error
     try:
         if getattr(assoc, "is_rejected", False):
             primitive = getattr(getattr(assoc, "acceptor", None), "primitive", None)

@@ -177,6 +177,12 @@ def add_or_update_remote(
     dicomweb_verify_tls: str | None = Form(None),
     query_method: str = Form("c-find"),
     store_method: str = Form("c-store"),
+    tls: str | None = Form(None),
+    tls_verify: str | None = Form(None),
+    tls_check_hostname: str | None = Form(None),
+    tls_ca_file: str = Form(""),
+    tls_client_cert: str = Form(""),
+    tls_client_key: str = Form(""),
 ):
     stored_authorization = ""
     if remote_id and not clear_dicomweb_authorization:
@@ -199,6 +205,12 @@ def add_or_update_remote(
             dicomweb_verify_tls=_as_bool(dicomweb_verify_tls),
             query_method=query_method,  # type: ignore[arg-type]
             store_method=store_method,  # type: ignore[arg-type]
+            tls=_as_bool(tls),
+            tls_verify=_as_bool(tls_verify) if tls else True,
+            tls_check_hostname=_as_bool(tls_check_hostname) if tls else True,
+            tls_ca_file=tls_ca_file,
+            tls_client_cert=tls_client_cert,
+            tls_client_key=tls_client_key,
         )
     except ValidationError as exc:
         config = request.app.state.store.load()
@@ -236,6 +248,12 @@ def test_remote_node(
     dicomweb_url: str = Form(""),
     dicomweb_authorization: str = Form(""),
     dicomweb_verify_tls: str | None = Form(None),
+    tls: str | None = Form(None),
+    tls_verify: str | None = Form(None),
+    tls_check_hostname: str | None = Form(None),
+    tls_ca_file: str = Form(""),
+    tls_client_cert: str = Form(""),
+    tls_client_key: str = Form(""),
 ):
     """Test a node from the form (before saving) or a saved node (its id only). Nothing is stored."""
     config = request.app.state.store.load()
@@ -256,6 +274,12 @@ def test_remote_node(
                     (config.get_remote(remote_id).dicomweb_authorization if remote_id and config.get_remote(remote_id) else "")
                 ),
                 dicomweb_verify_tls=_as_bool(dicomweb_verify_tls) if dicomweb_url.strip() else True,
+                tls=_as_bool(tls),
+                tls_verify=_as_bool(tls_verify) if tls else True,
+                tls_check_hostname=_as_bool(tls_check_hostname) if tls else True,
+                tls_ca_file=tls_ca_file,
+                tls_client_cert=tls_client_cert,
+                tls_client_key=tls_client_key,
             )
         except (ValidationError, ValueError) as exc:
             problem = _first_error(exc) if isinstance(exc, ValidationError) else str(exc)

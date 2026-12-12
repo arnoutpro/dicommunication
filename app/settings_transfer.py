@@ -65,13 +65,17 @@ class SettingsError(Exception):
 # --- export --------------------------------------------------------------------
 
 
+# Paths of TLS files on this computer: meaningless on another one, and a key path says where the key is kept.
+_LOCAL_FILE_FIELDS = ("tls_ca_file", "tls_client_cert", "tls_client_key")
+
+
 def export_settings(store: ConfigStore, sections: list[str] | tuple[str, ...]) -> dict[str, Any]:
     """The settings file's content for the chosen sections."""
     chosen = [section for section in SECTIONS if section in sections]
     config = store.load()
     body: dict[str, Any] = {}
     if SECTION_REMOTES in chosen:
-        body[SECTION_REMOTES] = [item.model_dump(mode="json", exclude={"created_at", "dicomweb_authorization"}) for item in config.remotes]  # a stored Authorization value never leaves
+        body[SECTION_REMOTES] = [item.model_dump(mode="json", exclude={"created_at", "dicomweb_authorization", *_LOCAL_FILE_FIELDS}) for item in config.remotes]  # a stored Authorization value never leaves, nor do paths of files on this computer
     if SECTION_IDENTITIES in chosen:
         body[SECTION_IDENTITIES] = [item.model_dump(mode="json") for item in config.identities]
     if SECTION_LOCAL in chosen:
@@ -282,7 +286,9 @@ def plan_import(store: ConfigStore, parsed: ParsedSettings, sections: list[str] 
             target = current.id if current else remote.id
             remote_ids[remote.id] = target
             # The file never carries an Authorization value, so importing keeps the one this node already has.
-            incoming = remote.model_copy(update={"id": target, "dicomweb_authorization": current.dicomweb_authorization if current else ""})
+            kept = {"dicomweb_authorization": current.dicomweb_authorization if current else ""}
+            kept.update({name: getattr(current, name) if current else "" for name in _LOCAL_FILE_FIELDS})  # the file never carries these either
+            incoming = remote.model_copy(update={"id": target, **kept})
             action = ADD if current is None else SAME if _same_payload(incoming, current, {"created_at"}) else UPDATE
             plan.items.append(PlanItem(SECTION_REMOTES, remote.name, action, f"{remote.ae_title} @ {remote.connect_host}:{remote.port}"))
             if action != SAME:
