@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from pydantic import ValidationError
 
 from app.applog import log
 from app.models import LocalAE, RemoteNode, VirtualAE
+from app.node_report import build_report, report_filename
 from app.node_test import test_remote
 from app.retrieve import forget_detected
-from app.routes._shared import _as_bool, _first_error, page, templates
+from app.routes._shared import _as_bool, _first_error, _href, page, templates
 
 router = APIRouter()
 
@@ -312,8 +313,22 @@ def test_remote_node(
         node.name, node.ae_title, node.endpoint,
         "; ".join(f"{check.name} {check.status}" for check in outcome.checks),
     )
+    report_id = request.app.state.node_reports.add(report_filename(node), build_report(node, config.local, outcome))
     return templates.TemplateResponse(
-        request, "partials/node_test.html", {"request": request, "node": node, "outcome": outcome}
+        request, "partials/node_test.html", {"request": request, "node": node, "outcome": outcome, "report_id": report_id, "href": _href}
+    )
+
+
+@router.get("/config/remotes/test/report/{report_id}")
+def node_test_report(request: Request, report_id: str):
+    """The text report of a node test that was just run (kept in memory for a short while)."""
+    found = request.app.state.node_reports.get(report_id)
+    if found is None:
+        return PlainTextResponse("That report is no longer available. Run the test again.", status_code=404)
+    filename, text = found
+    return PlainTextResponse(
+        text,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"', "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"},
     )
 
 

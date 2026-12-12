@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A downloadable report of a node test.** Under the result of *Test connection* a *Download a report (.txt)* link saves the node's connection settings and every check with its reason as one text file, for a ticket or a vendor. It holds no patient data, no DICOMweb Authorization header and no TLS file paths.
+
 ## 0.20.0
 
 This release adds scheduled health checks of the remote nodes with alerts, and brings DICOMweb to the C-FIND tool and Send Image.

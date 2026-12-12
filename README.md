@@ -393,7 +393,7 @@ What is not built yet, or not proven yet, in rough order of how much it matters 
 **Day-to-day use**
 
 - **Monitoring is basic.** [Node health](#node-health) runs a C-ECHO against every node on a schedule and sends a webhook message (and an audit entry) when one stops answering, but there is no email, no dashboard of past outages beyond the last day of checks, and it only checks that the node answers, not that C-FIND or C-STORE still work.
-- **No test report.** A result can be read on screen but not exported as one PDF or text file to attach to a ticket or send to a vendor.
+- **Only the node test has a report.** *Test connection* can be downloaded as a text file, but the results of the other tools (Dicomtag Analytics, Dicom Send, the Router runs) can only be read on screen, or copied from their own export where one exists.
 - **The manual is a PDF**, so there is no in-app search and no link from a screen to its chapter. Some manual screenshots (Remote nodes form, Anonymizer result) still show 0.16.
 
 If one of these blocks you, [open an issue](https://github.com/arnoutpro/dicommunication/issues) and say which; that decides the order.
@@ -646,7 +646,7 @@ A remote is any peer you want to test: PACS, Orthanc, RIS/MWL, modality, VNA, or
 
 From Docker, a PACS on the same Mac or Linux host is usually `host.docker.internal`. On Linux Compose this mapping is already added.
 
-**Test connection** (on the form, also before you save, and a *Test* link per saved node) checks the association, C-ECHO, C-FIND and C-GET (negotiated like a real retrieve), whether the node knows this workstation as a C-MOVE destination (it asks for a study that cannot exist, so no patient data is involved), and whether Accept C-STORE is ready here. It ends with what the *Retrieve images with* setting will do for that node. Nothing is stored or retrieved.
+**Test connection** (on the form, also before you save, and a *Test* link per saved node) checks the association, C-ECHO, C-FIND and C-GET (negotiated like a real retrieve), whether the node knows this workstation as a C-MOVE destination (it asks for a study that cannot exist, so no patient data is involved), and whether Accept C-STORE is ready here. It ends with what the *Retrieve images with* setting will do for that node. Nothing is stored or retrieved. **Download a report (.txt)** under the result saves what it found as one text file to attach to a ticket or send to a vendor: the node's connection settings (AE title, address, TLS and DICOMweb use), each check with its plain-language reason, the time and the app version. It holds no patient data, no DICOMweb Authorization header and no TLS file paths.
 
 ### DICOM TLS (optional)
 
