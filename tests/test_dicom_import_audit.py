@@ -39,7 +39,7 @@ def test_a_send_writes_one_entry_with_counts_and_no_patient_data(client: TestCli
     assert entry["action"] == "Run Dicom Import" and entry["status"] == "ok"
     assert entry["path"] == f"/tools/dicom-import/{sid}/send" and entry["method"] == "POST"
     detail = entry["detail"]
-    assert f"node={pacs.remote.name}" in detail and f"studies={len(studies)}" in detail
+    assert f"node={pacs.remote.name}" in detail and "via=dimse" in detail and f"studies={len(studies)}" in detail
     assert "files=3 stored=3 failed=0 not_sent=0" in detail and "edits=" in detail and "result=pass" in detail
     for secret in ("NEW1", "NEW^NAME", "ROE", "P2", "IM1", str(folder), *studies):
         assert secret not in detail

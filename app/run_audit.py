@@ -74,6 +74,35 @@ def actor_from_request(request: Request, trigger: str = "manual") -> dict[str, s
     }
 
 
+# tool id -> the DICOMweb methods that tool can use ("query" QIDO-RS, "retrieve" WADO-RS, "store" STOW-RS). A tool
+# not listed here (Send Image, PDF to DICOM) is DIMSE only.
+_WEB_STEPS: dict[str, tuple[str, ...]] = {
+    "anonymize": ("query", "retrieve"),
+    "dicom-cleaner": ("query", "retrieve", "store"),
+    "tag-editor": ("query", "retrieve", "store"),
+    "dicom-send": ("store",),
+    "dicomweb": ("store",),
+}
+
+
+def transport(tool_id: str, remote: RemoteNode | None, destination: RemoteNode | None) -> str:
+    """``dimse`` or the DICOMweb methods (``qido-rs,wado-rs,stow-rs``) this run used, from how the nodes are set up.
+    Empty for a tool that only speaks DIMSE. Only the method names are recorded, never a URL or the Authorization."""
+    steps = _WEB_STEPS.get(tool_id)
+    if steps is None:
+        return ""
+    used: list[str] = []
+    if remote is not None and remote.dicomweb_url:
+        if "query" in steps and remote.query_method == "qido-rs":
+            used.append("qido-rs")
+        if "retrieve" in steps and remote.retrieve_method == "wado-rs":
+            used.append("wado-rs")
+    target = destination if destination is not None else remote
+    if "store" in steps and target is not None and target.dicomweb_url and target.store_method == "stow-rs":
+        used.append("stow-rs")
+    return ",".join(used) or "dimse"
+
+
 def describe_run(tool_id: str, options: dict[str, Any] | None, result: ToolResult, remote: RemoteNode | None) -> tuple[str, str]:
     """(action, detail) for the audit entry. Detail is limited to what the module docstring allows."""
     options = options or {}
@@ -82,10 +111,16 @@ def describe_run(tool_id: str, options: dict[str, Any] | None, result: ToolResul
         value = str(options.get(key) or "").strip()
         if value:
             parts.append(f"{key}={value[:20]}")
+    destination = None
     if options.get("destination_remote_id") and options.get("_remotes"):
         destination = options["_remotes"].get(str(options["destination_remote_id"]))
         if destination is not None and (remote is None or destination.id != remote.id):
             parts.append(f"to={destination.name}")
+        else:
+            destination = None
+    via = transport(tool_id, remote, destination)
+    if via:
+        parts.append(f"via={via}")
     if options.get("output_dir"):
         parts.append(f"folder={str(options['output_dir']).strip()[:80]}")
     uids = _study_uids(options)

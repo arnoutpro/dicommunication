@@ -185,7 +185,7 @@ class ImportSessions:
             return
         try:
             progress = session.send_progress
-            parts = [f"node={remote.name}"]
+            parts = [f"node={remote.name}", f"via={'stow-rs' if remote.dicomweb_url and remote.store_method == 'stow-rs' else 'dimse'}"]
             if options.study_uids is not None:
                 parts.append(f"studies={len(options.study_uids)} id={studies_fingerprint(options.study_uids)}")
             parts.append(f"files={progress.total} stored={progress.stored} failed={progress.failed} not_sent={progress.not_attempted}")
