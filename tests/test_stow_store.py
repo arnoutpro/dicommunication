@@ -148,3 +148,16 @@ def test_dicom_import_sends_each_file_over_stow(stow, tmp_path) -> None:
     scan = scan_folder(str(tmp_path)) if callable(scan_folder) else None
     progress = send_import(scan, ImportEdits(), LOCAL, _node(server.url), SendOptions(), SendProgress())
     assert progress.stored == 2 and progress.failed == 0 and len(server.batches) == 2
+
+
+def test_send_image_stores_its_black_image_over_stow(stow) -> None:
+    from app.tools.send_image import SendImageTool
+
+    server = stow()
+    node = RemoteNode(name="web", ae_title="WEB", host="127.0.0.1", port=1, dicomweb_url=server.url, store_method="stow-rs")
+    options = {"action": "run", "modality": "CT", "order": {"PatientName": "DOE^JANE", "PatientID": "P1"}}
+    result = SendImageTool().run(LOCAL, node, options)
+    assert result.ok and [step.name for step in result.steps] == ["STOW-RS"], result.summary
+    assert result.records[0]["status"] == "stored" and server.batches[0][0].endswith("/studies")
+    refused = SendImageTool().run(LOCAL, node.model_copy(update={"dicomweb_url": stow("down").url}), options)
+    assert not refused.ok and refused.records[0]["status"] == "failed"

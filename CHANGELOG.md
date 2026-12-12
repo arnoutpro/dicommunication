@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### DICOMweb
+
+- **The C-FIND tool and Send Image follow a node's DICOMweb settings.** On a node set to *Find studies with QIDO-RS* the C-FIND tool and Send Image's study and patient search query over QIDO-RS (the patient list is the distinct patients of the matching studies), and on a node set to *Store images with STOW-RS* Send Image stores its image over STOW-RS. The C-STORE tool and PDF to DICOM remain DIMSE.
+- **Dicomtag Analytics names what it did.** Its steps and summary say QIDO-RS, not C-FIND, when the node is queried over DICOMweb.
+- The audit entry of a Send Image run says `via=stow-rs` when it stored over DICOMweb.
+
 ## 0.19.0
 
 This release adds optional DICOM TLS, QIDO-RS paging, and a note in each audit entry of whether a run used DICOMweb or DIMSE.
