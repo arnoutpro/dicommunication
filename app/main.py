@@ -21,6 +21,7 @@ from app.retention import RetentionSweeper
 from app.security_settings import SecuritySettingsStore
 from app.paths import package_dir
 from app.health_monitor import HealthMonitor
+from app.node_report import ReportStore
 from app.router_scheduler import RouterScheduler
 from app.routes import anonymize, api, auth_pages, cleaner, config, dicom_import, dicom_send, dicomweb, echo_board, health, lite, logs, misc, route_rules, security_admin, send_image, settings_transfer, testbench, tools, viewer, worklist
 from app.security import SecurityMiddleware
@@ -111,6 +112,7 @@ def create_app(store: ConfigStore | None = None) -> FastAPI:
     app.state.mwl_scp = scp
     app.state.router_scheduler = router_scheduler
     app.state.health_monitor = health_monitor
+    app.state.node_reports = ReportStore()
     app.state.import_sessions = ImportSessions(workdir=store.data_dir / "import_tmp")
     static_dir = BASE_DIR / "static"
     if static_dir.exists():

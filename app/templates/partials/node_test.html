@@ -22,6 +22,7 @@
     </li>
     {% endfor %}
   </ol>
+  {% if report_id %}<p><a href="{{ href('/config/remotes/test/report/' ~ report_id) }}" download>Download a report (.txt)</a> <span class="muted small">to attach to a ticket or send to a vendor</span></p>{% endif %}
   <p class="hint">Nothing was stored or retrieved. The C-MOVE destination line asks for a study that does not exist, so no patient data is involved.</p>
 </article>
 {% endif %}
