@@ -506,7 +506,7 @@ POLICY: tuple[Rule, ...] = (
     _rule(r"^/router$", OPERATOR, "View router rules", GET),
     _rule(r"^/router/[^/]+/runs$", OPERATOR, "View router run history", GET),
     _rule(r"^/router/[^/]+/(start|pause|stop|run-now)$", OPERATOR, "Start or stop a router rule", POST),
-    _rule(r"^/(testbench|echo-board|worklist)(/.*)?$", OPERATOR, "Use a test tool", "GET POST"),
+    _rule(r"^/(testbench|echo-board|node-health|worklist)(/.*)?$", OPERATOR, "Use a test tool", "GET POST"),
     _rule(r"^/tools/(dicom-import)(/.*)?$", OPERATOR, "Dicom Import", "GET POST"),
     _rule(r"^/tools/c-find-advanced/run$", OPERATOR, "Run an Analytics query", POST),
     _rule(r"^/tools/(anonymize|dicom-cleaner|dicom-send|send-image|pdf-store|tag-editor|hl7-send|dicomweb)(/.*)?$", OPERATOR, "Use a PACS tool", "GET POST"),

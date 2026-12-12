@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Node health
+
+- **Scheduled health checks of the remote nodes.** Switch it on under Configuration > Node health: a C-ECHO against every node on a schedule, a status page (Node health) with the last check, answer time, the share of the last day's checks that passed, since when and why, and an alert when a node stops answering or answers again: in the app log, in the audit log (as "Node health") and, with a webhook URL, as a JSON message that Slack, Mattermost and Teams show. A node counts as down only after several failed checks in a row. A node can be left out in its settings. Off by default.
+
 ### DICOMweb
 
 - **The C-FIND tool and Send Image follow a node's DICOMweb settings.** On a node set to *Find studies with QIDO-RS* the C-FIND tool and Send Image's study and patient search query over QIDO-RS (the patient list is the distinct patients of the matching studies), and on a node set to *Store images with STOW-RS* Send Image stores its image over STOW-RS. The C-STORE tool and PDF to DICOM remain DIMSE.

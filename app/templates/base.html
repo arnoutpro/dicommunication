@@ -142,6 +142,7 @@
 
         <a href="{{ href('/testbench') }}" class="{% if nav == 'testbench' %}active{% endif %}">Testbench</a>
         <a href="{{ href('/echo-board') }}" class="{% if nav == 'echo-board' %}active{% endif %}">C-ECHO board</a>
+        <a href="{{ href('/node-health') }}" class="{% if nav == 'health' %}active{% endif %}">Node health</a>
         <a href="{{ href('/worklist') }}" class="{% if nav == 'worklist' %}active{% endif %}">Worklist</a>
         {% for category, items in tool_groups %}
         {% set cat_id = category | lower | replace(' ', '-') %}
@@ -200,6 +201,7 @@
         <a href="{{ href('/config/remotes') }}" class="{% if nav == 'config-remotes' %}active{% endif %}">Remote nodes</a>
         <a href="{{ href('/config/transfer') }}" class="{% if nav == 'config-transfer' %}active{% endif %}">Import / export</a>
         <a href="{{ href('/config/users') }}" class="{% if nav == 'config-users' %}active{% endif %}">Users</a>
+        <a href="{{ href('/config/node-health') }}" class="{% if nav == 'config-health' %}active{% endif %}">Node health</a>
         <a href="{{ href('/config/security') }}" class="{% if nav == 'config-security' %}active{% endif %}">Security</a>
         <a href="{{ href('/config/audit') }}" class="{% if nav == 'config-audit' %}active{% endif %}">Audit log</a>
         <a href="{{ href('/logs') }}" class="{% if nav == 'logs' %}active{% endif %}">Logs</a>

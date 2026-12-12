@@ -302,6 +302,7 @@ Earlier highlights, each with its details in the changelog:
 - [Logs](#logs)
 - [Virtual local AE titles](#virtual-local-ae-titles)
 - [Test tools](#test-tools)
+- [Node health](#node-health)
 - [Worklist](#worklist)
 - [HL7 send](#hl7-send)
 - [DICOM Tag Compare](#dicom-tag-compare)
@@ -369,7 +370,7 @@ What is not built yet, or not proven yet, in rough order of how much it matters 
 
 **Day-to-day use**
 
-- **No monitoring or alerts.** The C-ECHO board is run by hand. There is no scheduled health check that sends an email, Teams message or webhook when a node stops answering.
+- **Monitoring is basic.** [Node health](#node-health) runs a C-ECHO against every node on a schedule and sends a webhook message (and an audit entry) when one stops answering, but there is no email, no dashboard of past outages beyond the last day of checks, and it only checks that the node answers, not that C-FIND or C-STORE still work.
 - **No test report.** A result can be read on screen but not exported as one PDF or text file to attach to a ticket or send to a vendor.
 - **The manual is a PDF**, so there is no in-app search and no link from a screen to its chapter. Some manual screenshots (Remote nodes form, Anonymizer result) still show 0.16.
 
@@ -861,6 +862,16 @@ A simple page for a screen on the wall, opened with the **Status dashboard** but
 - Under the counts is a **history chart**: exams per day for the last **7, 14 or 30 days** (buttons in the header, remembered in the browser). A rule with a status key gets one chart per status value, so a rule that counts `PENDING FINAL` shows that status on its own. The day is the exam's study date; a dashed mark means the rule had no successful check that day, which is not the same as zero. Hover a bar for the exact number.
 
 The charts come from counts the Router keeps per study date (`route_daily.json`): counts only, no patient data, deleted after 30 days by default like the run history. There is no way to rebuild days from before this was added, so a rule that looks back several days fills its chart at its first check, and a "today" rule builds one bar per day from then on.
+
+## Node health
+
+Off by default. *Configuration > Node health* switches on a C-ECHO against every remote node on a schedule (every 5 minutes by default), and **Node health** in the sidebar shows each node as Up, Down or Failing, when it was last checked, its answer time, the share of the last day's checks that passed, since when it has been in this state and why a check failed. *Check now* runs one round on request.
+
+- **A node counts as down only after several failed checks in a row** (2 by default), so one lost packet does not raise an alarm.
+- **Alerts.** Every change (down, and answering again) is written to the app log and to the [audit log](#security) as "Node health". With a **webhook URL** the app also POSTs a JSON message with a `text` field, which Slack, Mattermost and a Teams incoming webhook show as a message. The URL is kept in the data folder, never shown again and never exported. There is no email.
+- **Leave a node out** with *Leave out of health checks* in its settings (Advanced), for a modality that is often switched off.
+- The check is the same C-ECHO as the C-ECHO board, over TLS when the node uses it, so a certificate problem shows up as the plain-language reason. It proves the node answers, not that C-FIND or C-STORE work; for that use Test connection.
+- Nothing runs while the app is not running. The state and the last 288 checks per node are kept in `health.json` and the settings in `health_settings.json` in the data folder.
 
 ## Worklist
 

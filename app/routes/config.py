@@ -180,6 +180,7 @@ def add_or_update_remote(
     remote_id: str = Form(""),
     kind: str = Form("other"),
     provides_mwl: str | None = Form(None),
+    skip_health_check: str | None = Form(None),
     retrieve_method: str = Form("auto"),
     dicomweb_url: str = Form(""),
     dicomweb_authorization: str = Form(""),
@@ -208,6 +209,7 @@ def add_or_update_remote(
             notes=notes,
             kind=kind,  # type: ignore[arg-type]
             provides_mwl=_as_bool(provides_mwl),
+            health_check=not _as_bool(skip_health_check),
             retrieve_method=retrieve_method,  # type: ignore[arg-type]
             dicomweb_url=dicomweb_url,
             # Never shown again, so an empty field keeps what is stored.

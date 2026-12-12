@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "partials/fields.html" import field, check %}
+{% block title %}Node health settings · {{ product_name }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="page-head-hero">
+    {% include "partials/page_icon.html" %}
+    <div>
+    <h1>Node health</h1>
+    <p class="lede">Check every remote node with a C-ECHO on a schedule, and tell somebody when one stops answering or comes back. Off by default.</p>
+    </div>
+  </div>
+</header>
+{% if flash %}<div class="flash {{ 'ok' if flash_ok else 'fail' }}">{{ flash }}</div>{% endif %}
+
+<section class="panel step">
+  <header class="panel-head"><h2 class="step-title">Schedule</h2><a href="{{ href('/node-health') }}">Status</a></header>
+  <form method="post" action="{{ href('/config/node-health') }}" autocomplete="off">
+    <div class="fields">
+      {{ check("Check the nodes on a schedule", "enabled", "enabled", settings.enabled, "While this is on, the app runs a C-ECHO against every node that is not left out of the health checks (see the node's settings), as long as the app is running.", wide=True) }}
+      {% call field("Every", "interval_minutes", "How often the checks run. A check opens one short association per node.", unit="minutes") %}
+      <input id="interval_minutes" name="interval_minutes" class="w-xs" type="number" min="1" max="1440" required value="{{ settings.interval_minutes }}">
+      {% endcall %}
+      {% call field("Down after", "failures_before_alert", "A node is called down, and an alert is sent, only after this many failed checks in a row, so one lost packet does not raise an alarm.", unit="failed checks in a row") %}
+      <input id="failures_before_alert" name="failures_before_alert" class="w-xs" type="number" min="1" max="20" required value="{{ settings.failures_before_alert }}">
+      {% endcall %}
+      {{ check("Tell when a node answers again", "notify_recovery", "notify_recovery", settings.notify_recovery, "Send a second message when a node that was down answers a check.", wide=True) }}
+    </div>
+    <h3>Alerts</h3>
+    <p class="hint">Every change is written to the app log and to the <a href="{{ href('/config/audit') }}">audit log</a> (as "Node health"). A webhook URL adds a message to a chat channel or an alerting tool.</p>
+    <div class="fields">
+      {% call field("Webhook URL", "webhook_url", "The app POSTs JSON with a text field, which Slack, Mattermost and a Teams incoming webhook show as a message. It is kept in this app's data folder (not encrypted, like the rest of it), never shown again and never exported. Leave empty to keep what is stored.", wide=True) %}
+      <input id="webhook_url" name="webhook_url" class="w-lg" type="password" autocomplete="off" placeholder="{% if has_webhook %}(stored; leave empty to keep){% else %}https://hooks.example.org/…{% endif %}">
+      {% endcall %}
+      {% if has_webhook %}
+      {{ check("Remove the stored webhook URL", "clear_webhook_url", "clear_webhook_url", False, "Tick and save to delete it.") }}
+      {% endif %}
+      {{ check("Verify certificate", "webhook_verify_tls", "webhook_verify_tls", settings.webhook_verify_tls, "Untick for a webhook server with a self-signed or private certificate.") }}
+    </div>
+    <div class="form-actions">
+      <button class="button primary" type="submit">Save</button>
+    </div>
+  </form>
+  {% if has_webhook %}
+  <form method="post" action="{{ href('/config/node-health/test-webhook') }}">
+    <button class="button" type="submit" title="Sends one test message to the stored webhook URL.">Send a test message</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}
