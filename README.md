@@ -104,6 +104,20 @@ The screenshots follow your GitHub theme (light or dark). They come from a demo 
   <img alt="Remote nodes: the DICOMweb URL and the WADO-RS, QIDO-RS and STOW-RS choices on a node" src="docs/screenshots/0.18/light/config-remotes-dicomweb.png">
 </picture>
 
+**Remote nodes: DICOM TLS on a node, and Test connection explaining why a certificate is not trusted**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/0.19/dark/config-remotes-tls.png">
+  <img alt="Remote nodes: DICOM TLS on a node, and Test connection explaining why a certificate is not trusted" src="docs/screenshots/0.19/light/config-remotes-tls.png">
+</picture>
+
+**Local DICOM AE: securing this workstation's listener with TLS**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/0.19/dark/config-local-tls.png">
+  <img alt="Local DICOM AE: securing this workstation's listener with TLS" src="docs/screenshots/0.19/light/config-local-tls.png">
+</picture>
+
 **Dicom Router: a rule that watches a folder for DICOM files**
 
 <picture>
