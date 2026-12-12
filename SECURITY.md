@@ -19,6 +19,8 @@ hardened for hostile traffic.
 When it is reachable from more than the computer it runs on, sign-in is **always
 on** and cannot be turned off.
 
+**Outbound connections.** The app contacts the nodes you configure, and nothing else, with two optional exceptions that are off by default: the [Node health](README.md#node-health) webhook you enter, and the [update check](README.md#update-check), which asks `api.github.com` once a day for the latest release and sends nothing about the installation. It never downloads or installs a release.
+
 ## Sign-in, roles, HTTPS and the audit log
 
 Added in 0.11.0, for running the app on a network with patient data. None of it

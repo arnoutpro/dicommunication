@@ -437,6 +437,12 @@ h1, h2, h3, h4 {
   font-size: var(--text-sm);
   margin-top: 1rem;
 }
+.update-note {
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+}
+.update-note:hover { text-decoration: underline; }
 .ae-chip {
   display: inline-block;
   padding: 0.18rem 0.45rem;

@@ -21,9 +21,10 @@ from app.retention import RetentionSweeper
 from app.security_settings import SecuritySettingsStore
 from app.paths import package_dir
 from app.health_monitor import HealthMonitor
+from app.update_check import UpdateChecker
 from app.node_report import ReportStore
 from app.router_scheduler import RouterScheduler
-from app.routes import anonymize, api, auth_pages, cleaner, config, dicom_import, dicom_send, dicomweb, echo_board, health, lite, logs, misc, route_rules, security_admin, send_image, settings_transfer, testbench, tools, viewer, worklist
+from app.routes import anonymize, api, auth_pages, cleaner, config, dicom_import, dicom_send, dicomweb, echo_board, health, lite, logs, misc, route_rules, security_admin, send_image, settings_transfer, testbench, tools, updates, viewer, worklist
 from app.security import SecurityMiddleware
 from app.store import ConfigStore
 
@@ -64,6 +65,7 @@ def create_app(store: ConfigStore | None = None) -> FastAPI:
     scp = WorklistSCP(store)
     router_scheduler = RouterScheduler(store, scp)
     health_monitor = HealthMonitor(store)
+    update_checker = UpdateChecker(store.data_dir, __version__)
     security_settings = SecuritySettingsStore(store.data_dir)
     retention = RetentionSweeper(store, security_settings)
     configure_logging(store.data_dir, store.load().logging)
@@ -89,10 +91,12 @@ def create_app(store: ConfigStore | None = None) -> FastAPI:
         router_scheduler.start()
         log.info("Dicom Router scheduler started")
         health_monitor.start()
+        update_checker.start()
         retention.start()
         yield
         log.info("Dicommunication stopping")
         retention.stop()
+        update_checker.stop()
         health_monitor.stop()
         router_scheduler.stop()
         scp.stop()
@@ -112,6 +116,7 @@ def create_app(store: ConfigStore | None = None) -> FastAPI:
     app.state.mwl_scp = scp
     app.state.router_scheduler = router_scheduler
     app.state.health_monitor = health_monitor
+    app.state.update_checker = update_checker
     app.state.node_reports = ReportStore()
     app.state.import_sessions = ImportSessions(workdir=store.data_dir / "import_tmp")
     static_dir = BASE_DIR / "static"
@@ -163,6 +168,7 @@ def create_app(store: ConfigStore | None = None) -> FastAPI:
     app.include_router(logs.router)
     app.include_router(echo_board.router)
     app.include_router(health.router)
+    app.include_router(updates.router)
     app.include_router(config.router)
     app.include_router(settings_transfer.router)
     app.include_router(security_admin.router)
