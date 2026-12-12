@@ -68,6 +68,7 @@ datas = [
 ]
 datas += collect_data_files("pydicom")
 datas += collect_data_files("pynetdicom")
+datas += collect_data_files("certifi")  # root certificates for the update check, DICOMweb and webhooks
 
 a = Analysis(
     [str(ROOT / "app" / "launcher.py")],

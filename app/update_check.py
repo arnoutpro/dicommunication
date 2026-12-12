@@ -72,6 +72,11 @@ def fetch_latest(url: str = RELEASES_URL) -> tuple[UpdateState | None, str]:
         timeout=TIMEOUT_SECONDS, verify_tls=True, cap=512 * 1024,
     )
     if reply.error:
+        if "not trusted" in reply.error:
+            return None, (
+                "This computer does not trust GitHub's certificate. A network proxy that inspects traffic needs its "
+                f"authority installed on this computer. ({reply.error.split(';')[0]})"
+            )
         return None, reply.error
     if reply.status == 404:
         return None, "GitHub has no release to compare with."

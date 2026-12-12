@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **The macOS installer can now check HTTPS certificates of public servers.** The bundled Python has no root certificate store, so the update check failed with "the certificate is not trusted (unable to get local issuer certificate)", and a DICOMweb node or webhook with a public certificate would have failed the same way. The app now carries the public root certificates (the `certifi` package) and uses them next to the system store, for the update check, DICOMweb nodes, webhooks and DICOM TLS nodes without a CA file of their own. DICOMweb and webhook connections also no longer demand the strict certificate details that older hospital authority certificates lack, like the DICOM TLS ones already did. A private hospital authority still needs the system store or the node's CA certificate file.
+- When the update check cannot trust GitHub's certificate (for example behind a proxy that inspects traffic) it now says so, instead of suggesting a setting that does not exist for it.
+
 ## 0.21.2
 
 A small release: a button to check for a newer release from the About page.

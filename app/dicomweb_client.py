@@ -17,6 +17,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Any, Iterator
 
+from app.ca_roots import web_context
 from app.models import RemoteNode
 
 DICOM_JSON = "application/dicom+json"
@@ -54,7 +55,7 @@ def request(
     data: bytes | None = None, cap: int = MAX_BODY,
 ) -> Reply:
     started = time.perf_counter()
-    context = ssl.create_default_context()
+    context = web_context()
     if not verify_tls:
         context.check_hostname = False
         context.verify_mode = ssl.CERT_NONE
@@ -111,7 +112,7 @@ def node_headers(remote: RemoteNode) -> dict[str, str]:
 
 
 def _opener(verify_tls: bool):
-    context = ssl.create_default_context()
+    context = web_context()
     if not verify_tls:
         context.check_hostname = False
         context.verify_mode = ssl.CERT_NONE
