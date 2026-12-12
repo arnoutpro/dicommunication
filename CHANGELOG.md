@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.19.0
+
+This release adds optional DICOM TLS, QIDO-RS paging, and a note in each audit entry of whether a run used DICOMweb or DIMSE.
+
+### DICOM TLS (optional)
+
+- **A remote node can be reached over TLS.** Configuration, Remote nodes, *DICOM TLS (optional)*: *Use TLS* (off by default), *Verify certificate*, *Check host name*, a CA certificate file, and a client certificate and key for a node that wants mutual TLS. Every tool that opens an association to the node follows it, C-GET and Dicom Import included. A node without it is contacted as before.
+- **This workstation's listener can use TLS.** Configuration, Local DICOM AE, *DICOM TLS (optional)*. The Worklist and C-STORE share one port, so TLS covers both, and a PACS that does a C-MOVE to this workstation then has to use TLS too. Without a certificate file the app serves its own self-signed certificate (the one for the web pages, downloadable on the Security page). A CA file and *Require a client certificate* turn on mutual TLS. A missing or unusable file stops the listener and says why, instead of falling back to plain DICOM.
+- **Failures are explained in plain words**, in Test connection and in the tools: a self-signed or untrusted certificate, an expired one, a certificate for another name, a node that does not speak TLS on that port, a client certificate that is refused or required, a missing file.
+- **Certificates made years ago still work.** Python 3.13 and newer refuse a certificate without an Authority Key Identifier, which many PACS and hospital authority certificates lack. That one strict check is relaxed; the chain and the dates are still verified.
+- **The file paths stay on the computer.** The settings export leaves out the certificate, key and CA file paths, and an import keeps the ones already there. HL7 is still sent in the clear. Tried against test servers only, not yet against a real PACS.
+
+### DICOMweb
+
+- **QIDO-RS queries fetch every page.** A server answers with at most its own page size, whatever `limit` says, so a long result list used to be cut off without a warning. The query now repeats with `offset` until a page is empty or the tool's own cap is reached. A server that ignores `offset` does not make it loop, and a failing later page reports that the list is incomplete.
+
+### Audit log
+
+- **Each run entry says how the data moved:** `via=dimse`, or the DICOMweb methods the nodes are set up for (`qido-rs`, `wado-rs`, `stow-rs`), limited to the methods that tool can use. It covers the tools, the Router and Dicom Import. Only method names are written, never a URL or the Authorization value.
+
 ## 0.18.0
 
 This release adds verification to the Cleaner and the Anonymizer, one audit entry for each run, and DICOMweb: a checks tool, and a DICOMweb URL on saved nodes for WADO-RS retrieve, QIDO-RS queries and STOW-RS stores.

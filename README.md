@@ -125,6 +125,14 @@ The screenshots follow your GitHub theme (light or dark). They come from a demo 
   <img alt="Worklist: query a DMWL or serve a local worklist" src="docs/screenshots/0.14/light/worklist.png">
 </picture>
 
+## What's new in 0.19
+
+The full list is in [CHANGELOG.md](CHANGELOG.md).
+
+- **Optional DICOM TLS.** A remote node can be set to use [TLS](#dicom-tls-optional) (off by default), with certificate checks and an optional client certificate, and this workstation's listener can be secured the same way. When a TLS connection fails, Test connection says why in plain words.
+- **QIDO-RS queries fetch every page** with `offset`, so a long result list is no longer cut off at the server's page size.
+- **The audit entry of a run says `via=dimse` or the DICOMweb methods used.**
+
 ## What's new in 0.18
 
 The full list is in [CHANGELOG.md](CHANGELOG.md).
@@ -260,6 +268,7 @@ Earlier highlights, each with its details in the changelog:
 ## Contents
 
 - [Screenshots](#screenshots)
+- [What's new in 0.19](#whats-new-in-019)
 - [What's new in 0.18](#whats-new-in-018)
 - [What's new in 0.17](#whats-new-in-017)
 - [What's new in 0.16](#whats-new-in-016)
@@ -274,6 +283,7 @@ Earlier highlights, each with its details in the changelog:
 - [macOS DMG](#macos-dmg)
 - [Where data is stored](#where-data-is-stored)
 - [Configuration](#configuration)
+- [DICOM TLS (optional)](#dicom-tls-optional)
 - [Retrieve with C-GET or C-MOVE](#retrieve-with-c-get-or-c-move)
 - [Logs](#logs)
 - [Virtual local AE titles](#virtual-local-ae-titles)
@@ -315,7 +325,7 @@ It **does**:
 It **does not**:
 
 - Keep an archive of clinical images. Retrieved images are held in memory while a run is going; what the Anonymizer exports is written where you tell it, and Dicom Import only reads
-- Speak DICOM TLS (DICOM and HL7 traffic to the PACS is not encrypted)
+- Encrypt HL7 (DICOM can optionally use [TLS](#dicom-tls-optional); HL7 over MLLP is sent in the clear)
 - Encrypt its own data folder (use an encrypted volume; see [Security](#security))
 - Run HL7 messages through an interface engine: the HL7 Analyzer is a reading and checking aid in the browser, not a conformance validator or a router
 
@@ -327,7 +337,7 @@ What is not built yet, or not proven yet, in rough order of how much it matters 
 
 **Blockers for some hospitals**
 
-- **No DICOM TLS.** DICOM and HL7 traffic to the PACS is sent in the clear, so the tool belongs on the PACS VLAN, a lab or a jumphost. Many clinical networks now require encrypted DICOM.
+- **DICOM TLS is new and untested against real systems.** It is optional ([see below](#dicom-tls-optional)) and has only been tried against test servers. HL7 over MLLP is still sent in the clear.
 - **Unsigned installers.** The Windows MSI and the macOS DMG are not code-signed, so SmartScreen and Gatekeeper warn the first time.
 - **Not proven against many real systems.** C-GET is tested against a pynetdicom test server and against one PACS that has no C-GET (the fallback to C-MOVE worked), but **not yet against a PACS that offers C-GET**. The HL7 options for Philips IS Link are on the [To verify](#to-verify) list. A table of what has been tried on which vendor is still to be written.
 
@@ -576,6 +586,7 @@ This is the real Application Entity of this software: listen address, listen por
 | Implementation version | `DICOMM_1` | DICOM implementation version name (≤16 characters). |
 | Station AE Title | empty | Default Scheduled Station AE Title for worklist queries when no virtual identity is selected. |
 | Serve the web worklist over DICOM | off | Start an MWL SCP on the listen port, backed by the local web worklist. |
+| DICOM TLS | off | Serve the listen port over TLS (see [DICOM TLS](#dicom-tls-optional)). |
 | Stop listening / Start listening | listening | A button (Dashboard and this page, shown only when MWL SCP or C-STORE is on) that pauses the listener so the port is free for another program, and starts it again. The settings above stay; a pause survives a restart. |
 
 The listen port is **one** workstation AE. Virtual titles do not add extra SCP ports.
@@ -593,11 +604,32 @@ A remote is any peer you want to test: PACS, Orthanc, RIS/MWL, modality, VNA, or
 | Node type | PACS, DMWL, modality, VNA, other |
 | Provides Modality Worklist | Marks the node as an MWL SCP. Choosing type **DMWL** also sets this. |
 | Retrieve images with | **Auto** (default), **C-GET only** or **C-MOVE only**: how this node sends images to this workstation when a tool retrieves them. See [Retrieve with C-GET or C-MOVE](#retrieve-with-c-get-or-c-move). |
+| DICOM TLS | Off by default. Connect to this node over TLS (see [DICOM TLS](#dicom-tls-optional)). |
 | Notes | VLAN, TLS front-end, vendor, contact — not sent on the wire |
 
 From Docker, a PACS on the same Mac or Linux host is usually `host.docker.internal`. On Linux Compose this mapping is already added.
 
 **Test connection** (on the form, also before you save, and a *Test* link per saved node) checks the association, C-ECHO, C-FIND and C-GET (negotiated like a real retrieve), whether the node knows this workstation as a C-MOVE destination (it asks for a study that cannot exist, so no patient data is involved), and whether Accept C-STORE is ready here. It ends with what the *Retrieve images with* setting will do for that node. Nothing is stored or retrieved.
+
+### DICOM TLS (optional)
+
+Off by default; nothing changes for a node or a listener that does not use it.
+
+**To a node.** On Configuration, Remote nodes, *DICOM TLS (optional)* takes:
+
+| Field | Meaning |
+| --- | --- |
+| Use TLS | Connect to the node's DICOM port over TLS. |
+| Verify certificate | Check the node's certificate. Untick only for a lab node with a self-signed one. |
+| Check host name | Also check that the certificate is made out for the address used. Untick when the PACS certificate carries another name. |
+| CA certificate file | A PEM file with the authority that issued the node's certificate (or the certificate itself, if it is self-signed). Empty uses the authorities this computer trusts. |
+| Client certificate / key file | For a node that wants this side to identify itself (mutual TLS). The key must be unencrypted and can be in the certificate file. |
+
+All tools follow it, C-GET included. **Test connection** explains a failure in plain words: self-signed or untrusted certificate, expired, a certificate for another name, a node that does not speak TLS on that port, a client certificate that is refused or required, a missing file.
+
+**To this workstation.** On Local DICOM AE, *DICOM TLS (optional)* serves the listen port over TLS, for the Worklist and C-STORE together. Every node that connects (a PACS doing a C-MOVE, a modality) must then use TLS and trust this workstation's certificate. With no certificate file, the app's own self-signed certificate is served: download it on Configuration > Security and give it to the PACS administrator. A CA file plus *Require a client certificate* turns on mutual TLS. If a file is missing or unusable the listener does not start and says why.
+
+The file paths are only stored on this computer: they are not part of an exported settings file, and an import keeps the ones already there. TLS 1.2 or newer is used. Only DICOM is covered; HL7 is still sent in the clear. It has been tried against test servers, not yet against a real PACS.
 
 ### Retrieve with C-GET or C-MOVE
 
@@ -1033,7 +1065,7 @@ Full threat model, what has no protection by design, and how patient data is sto
 This is a trusted-network admin tool, not something to publish on the internet. In short:
 
 - **Sign-in.** On one computer with no account the app opens without a login. It asks for a sign-in as soon as an account exists or the app can be reached from another computer (`--host 0.0.0.0`, `DICOMM_HTTP_BIND`, the installers' network option), and **always** in the Windows and macOS service editions. Accounts have a role: **viewer** (the status dashboard and the C-ECHO board), **operator** (runs the tools, limited to saved nodes and the folders an administrator lists) and **administrator** (everything, including configuration, users and the audit log). Passwords are at least 12 characters, stored only as Argon2id hashes; five wrong attempts lock a name or address for five minutes; a session ends after 30 minutes idle. The first administrator is created at `/setup` on the computer itself, or with `--create-admin` (see [SECURITY.md](SECURITY.md)).
-- **HTTPS** is served automatically when the app listens beyond its own computer, with a certificate the app makes for itself; Configuration > Security shows its fingerprint and offers it for download. DICOM and HL7 to the PACS are still sent in the clear.
+- **HTTPS** is served automatically when the app listens beyond its own computer, with a certificate the app makes for itself; Configuration > Security shows its fingerprint and offers it for download. DICOM can optionally use [TLS](#dicom-tls-optional); HL7 to the PACS is still sent in the clear.
 - **Audit log.** Who signed in, changed or ran what, never patient data, in a chain that shows when a line was edited or removed. Besides the request that started a run, each run of the Anonymizer, Cleaner, Tag Editor, Dicom Send, Send Image, PDF to DICOM, DICOMweb (the test instance only), Dicom Router and Dicom Import writes its own entry: node, mode and counts, the result with the failing steps, who started it (`(scheduler)` for a scheduled Router run) and a short hash of the studies so entries about the same studies can be matched. No patient name, ID, study UID, file name or error text.
 - **Patient data kept on disk is limited.** The Router history holds counts only; rows a tool fetched are emptied after 30 minutes and old history is deleted after 30 days (both adjustable under Configuration > Security). Nothing is encrypted at rest: put the data folder on an encrypted volume. The data directory can still hold patient identifiers (for example in `results.json` and in what the Anonymizer exports), see [SECURITY.md](SECURITY.md#patient-data-on-disk).
 - **Other websites cannot use it.** A page open in another tab of your browser can neither drive the app (cross-site request forgery) nor read it (DNS rebinding), every page carries a strict Content-Security-Policy, and the app only answers to `localhost` and IP addresses unless you add a host name to `DICOMM_ALLOWED_HOSTS`. What the 0.5.1 security review found and fixed: [`SECURITY.md`](SECURITY.md#security-review-051-september-2026).

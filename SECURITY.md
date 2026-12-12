@@ -208,7 +208,7 @@ vulnerabilities — but do factor them into where you deploy it.
 | Property | Why | What to do about it |
 | --- | --- | --- |
 | On one computer with **no accounts** the UI and JSON API need no login | It is a diagnostic console for one operator, like a serial terminal | Sign-in is always on when the app is reachable from the network ([above](#sign-in-roles-https-and-the-audit-log)). Other websites in the same browser are refused ([below](#protection-against-other-websites)); software already running on the machine is not. |
-| DICOM and HL7 are sent **in the clear** | The protocols are used as the peers speak them; this tool is for reproducing what a modality does | Terminate TLS elsewhere, or stay on the clinical VLAN |
+| HL7 is sent **in the clear**, and DICOM too unless TLS is switched on for the node | The protocols are used as the peers speak them; this tool is for reproducing what a modality does | Switch on DICOM TLS per node and for the listener (README, DICOM TLS); terminate TLS elsewhere for HL7, or stay on the clinical VLAN |
 | **PDF to DICOM** reads any path an **administrator** types, and `/api/tools/pdf-store/scan` will list any directory | It is a local file picker for the person at the machine | Operators are limited to the folders listed under Configuration > Security. A page on another site cannot call it ([above](#protection-against-other-websites)). |
 | `/api/logs` returns absolute host paths | Diagnostic output for the person at the keyboard | Same as above |
 | The MWL SCP listens on all interfaces | A modality has to be able to C-FIND this workstation or the feature is pointless | It only listens once enabled in Configuration. `DICOMM_DICOM_BIND` pins it to one NIC. |
