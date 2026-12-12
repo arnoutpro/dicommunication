@@ -17,7 +17,7 @@
 {% set counts = dash.donut.counts %}
 {% set total = dash.donut.total %}
 {% if update_available %}
-<div class="flash ok"><strong>v{{ update_available.latest_version }} is available.</strong>{% if update_available.release_url %} <a href="{{ update_available.release_url }}" target="_blank" rel="noopener noreferrer">Release notes and installers</a>.{% endif %}</div>
+<div class="flash ok"><strong>v{{ update_available.latest_version }} is available.</strong>{% if update_available.release_url %} <a href="{{ update_available.release_url }}" target="_blank" rel="noopener noreferrer">Release notes</a>.{% endif %}{% with release=update_available %}{% include "partials/update_downloads.html" %}{% endwith %}</div>
 {% endif %}
 
 <div class="dash-kpis">

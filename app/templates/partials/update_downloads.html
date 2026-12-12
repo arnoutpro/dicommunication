@@ -1,0 +1,4 @@
+{# Links to the installers of a newer release. `release` is an UpdateState. Plain links: the person clicks, the app downloads nothing. #}
+{% if release.downloads %}
+<span class="update-downloads">{% for d in release.downloads %}<a class="button compact" href="{{ d.url }}" rel="noopener noreferrer" download>Download the {{ d.label }}{% if d.megabytes %} ({{ d.megabytes }}){% endif %}</a> {% endfor %}</span>
+{% endif %}

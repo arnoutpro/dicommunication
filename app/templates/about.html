@@ -18,10 +18,10 @@
 </p>
 
 {% if update_result and not update_available %}
-<div class="flash {{ update_result[0] }}">{{ update_result[1] }}{% if update_newer and update_state.release_url %} <a href="{{ update_state.release_url }}" target="_blank" rel="noopener noreferrer">Release notes and installers</a>.{% endif %}</div>
+<div class="flash {{ update_result[0] }}">{{ update_result[1] }}{% if update_newer and update_state.release_url %} <a href="{{ update_state.release_url }}" target="_blank" rel="noopener noreferrer">Release notes</a>.{% endif %}{% if update_newer %}{% with release=update_state %}{% include "partials/update_downloads.html" %}{% endwith %}{% endif %}</div>
 {% endif %}
 {% if update_available %}
-<div class="flash ok"><strong>v{{ update_available.latest_version }} is available</strong>{% if update_available.published %} (published {{ update_available.published }}){% endif %}.{% if update_available.release_url %} <a href="{{ update_available.release_url }}" target="_blank" rel="noopener noreferrer">Release notes and installers</a>.{% endif %} Install it the same way as the first time; your settings are kept.</div>
+<div class="flash ok"><strong>v{{ update_available.latest_version }} is available</strong>{% if update_available.published %} (published {{ update_available.published }}){% endif %}.{% if update_available.release_url %} <a href="{{ update_available.release_url }}" target="_blank" rel="noopener noreferrer">Release notes</a>.{% endif %} Install it the same way as the first time; your settings are kept.{% with release=update_available %}{% include "partials/update_downloads.html" %}{% endwith %}</div>
 {% endif %}
 
 <section class="panel">
