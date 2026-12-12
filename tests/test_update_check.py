@@ -173,3 +173,52 @@ def test_only_an_administrator_may_press_the_button(tmp_path, github) -> None:
 
     rule = policy_for("POST", "/about/check-updates")
     assert rule is not None and rule.role == ADMIN
+
+
+BASE = "https://github.com/arnoutpro/dicommunication/releases/download/v9.9.9/"
+
+
+def _asset(name: str, url: str | None = None, size: int = 42 * 1024 * 1024) -> dict:
+    return {"name": name, "browser_download_url": url or BASE + name, "size": size}
+
+
+def test_only_installers_on_this_projects_release_downloads_become_links(github) -> None:
+    payload = {
+        "tag_name": "v9.9.9", "html_url": "https://github.com/arnoutpro/dicommunication/releases/tag/v9.9.9",
+        "assets": [
+            _asset("Dicommunication-9.9.9.msi"),
+            _asset("Dicommunication-9.9.9.dmg", size=0),
+            _asset("notes.txt"),  # not an installer
+            _asset("evil.msi", "https://example.com/arnoutpro/dicommunication/releases/download/v9.9.9/evil.msi"),
+            _asset("other.msi", "https://github.com/someone-else/repo/releases/download/v1/other.msi"),
+            _asset("plain.msi", "http://github.com/arnoutpro/dicommunication/releases/download/v9.9.9/plain.msi"),
+            "not a dict",
+        ],
+    }
+    state, _ = fetch_latest(github(payload=payload).url)
+    assert [d.name for d in state.downloads] == ["Dicommunication-9.9.9.msi", "Dicommunication-9.9.9.dmg"]
+    assert [d.label for d in state.downloads] == ["Windows installer", "macOS installer"]
+    assert state.downloads[0].megabytes == "42 MB" and state.downloads[1].megabytes == ""
+
+
+def test_a_release_without_assets_has_no_download_links(github) -> None:
+    state, _ = fetch_latest(github().url)
+    assert state.downloads == []
+    state, _ = fetch_latest(github(payload={"tag_name": "v9.9.9", "assets": "nope"}).url)
+    assert state.downloads == []
+
+
+def test_the_download_links_show_on_about_the_dashboard_and_the_updates_page(tmp_path, github) -> None:
+    payload = {
+        "tag_name": "v9.9.9", "html_url": "https://github.com/arnoutpro/dicommunication/releases/tag/v9.9.9",
+        "assets": [_asset("Dicommunication-9.9.9.msi"), _asset("Dicommunication-9.9.9.dmg")],
+    }
+    server = github(payload=payload)
+    app = create_app(ConfigStore(tmp_path / "config"))
+    app.state.update_checker.url = server.url
+    with TestClient(app) as client:
+        client.post("/config/updates", data={"enabled": "on"}, follow_redirects=False)
+        for path in ("/about", "/", "/config/updates"):
+            html = client.get(path).text
+            assert f'href="{BASE}Dicommunication-9.9.9.msi"' in html, path
+            assert "Download the Windows installer (42 MB)" in html and "Download the macOS installer" in html, path

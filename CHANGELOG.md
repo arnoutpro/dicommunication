@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Download links for the new version.** When a newer release has its installers attached on GitHub, the About page, the dashboard and the Updates page show a *Download the Windows installer* and a *Download the macOS installer* link (with the size). They are plain links to this project's release downloads, followed by your browser when you click them; the app itself still downloads and installs nothing. A release without installers attached shows only the link to its page.
+
 ## 0.22.0
 
 This release brings a new dashboard and splits the Dicommunication tab by protocol.

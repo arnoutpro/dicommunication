@@ -2,7 +2,9 @@
 
 Off by default. When it is on, the app asks GitHub's public releases API once a day for the latest release and compares
 its tag with the running version. The request carries nothing about this installation (no version, no host name, no
-settings). If the release is newer, the About page and the sidebar say so and link to the release page.
+settings). If the release is newer, the About page and the sidebar say so and link to the release page, and to the
+installers attached to it (Windows .msi, macOS .dmg). The links are for the person to click: nothing is downloaded by
+the app itself.
 """
 
 from __future__ import annotations
@@ -28,10 +30,23 @@ RETRY_AFTER_ERROR = timedelta(hours=1)
 TICK_SECONDS = 30.0
 TIMEOUT_SECONDS = 10.0
 RELEASE_HOSTS = {"github.com", "www.github.com"}
+DOWNLOAD_PREFIX = "/arnoutpro/dicommunication/releases/download/"
+INSTALLER_LABELS = {".msi": "Windows installer", ".dmg": "macOS installer"}
 
 
 class UpdateSettings(BaseModel):
     enabled: bool = False
+
+
+class Download(BaseModel):
+    name: str
+    url: str
+    size: int = 0
+    label: str = ""
+
+    @property
+    def megabytes(self) -> str:
+        return f"{self.size / (1024 * 1024):.0f} MB" if self.size else ""
 
 
 class UpdateState(BaseModel):
@@ -39,6 +54,7 @@ class UpdateState(BaseModel):
     latest_version: str = ""
     release_url: str = ""
     published: str = ""
+    downloads: list[Download] = []
     error: str = ""
 
 
@@ -65,11 +81,28 @@ def _release_url(value: Any) -> str:
     return str(value) if parsed.scheme == "https" and parsed.hostname in RELEASE_HOSTS else ""
 
 
+def _downloads(assets: Any) -> list[Download]:
+    """The installers attached to the release: only .msi and .dmg files, only plain https links to this project's
+    release downloads on GitHub (they are shown as links on every page)."""
+    found: list[Download] = []
+    for asset in assets if isinstance(assets, list) else []:
+        if not isinstance(asset, dict):
+            continue
+        name, url = str(asset.get("name") or ""), str(asset.get("browser_download_url") or "")
+        label = INSTALLER_LABELS.get(os.path.splitext(name)[1].lower())
+        parsed = urlparse(url)
+        if not label or parsed.scheme != "https" or parsed.hostname not in RELEASE_HOSTS or not parsed.path.startswith(DOWNLOAD_PREFIX):
+            continue
+        size = asset.get("size")
+        found.append(Download(name=name[:200], url=url, label=label, size=size if isinstance(size, int) and size > 0 else 0))
+    return found[:6]
+
+
 def fetch_latest(url: str = RELEASES_URL) -> tuple[UpdateState | None, str]:
     """(state, "") for the latest release, or (None, reason). Reads only the tag, the page link and the date."""
     reply = dicomweb_client.request(
         url, headers={"User-Agent": "Dicommunication", "Accept": "application/vnd.github+json"},
-        timeout=TIMEOUT_SECONDS, verify_tls=True, cap=512 * 1024,
+        timeout=TIMEOUT_SECONDS, verify_tls=True, cap=1024 * 1024,
     )
     if reply.error:
         if "not trusted" in reply.error:
@@ -93,7 +126,7 @@ def fetch_latest(url: str = RELEASES_URL) -> tuple[UpdateState | None, str]:
         return None, "The latest release has a tag this version of the app cannot read."
     return UpdateState(
         latest_version=tag.lstrip("v"), release_url=_release_url(payload.get("html_url")),
-        published=str(payload.get("published_at") or "")[:10],
+        published=str(payload.get("published_at") or "")[:10], downloads=_downloads(payload.get("assets")),
     ), ""
 
 

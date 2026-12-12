@@ -40,7 +40,7 @@
     </table>
   </div>
   {% if newer %}
-  <p><strong>v{{ newer.latest_version }} is available.</strong>{% if newer.release_url %} <a href="{{ newer.release_url }}" target="_blank" rel="noopener noreferrer">Release notes and installers</a>{% endif %}</p>
+  <p><strong>v{{ newer.latest_version }} is available.</strong>{% if newer.release_url %} <a href="{{ newer.release_url }}" target="_blank" rel="noopener noreferrer">Release notes</a>{% endif %}{% with release=newer %}{% include "partials/update_downloads.html" %}{% endwith %}</p>
   {% elif state.latest_version and settings.enabled %}
   <p class="muted">This is the latest release.</p>
   {% endif %}
