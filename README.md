@@ -139,6 +139,20 @@ The screenshots follow your GitHub theme (light or dark). They come from a demo 
   <img alt="Node health settings: schedule and webhook alerts" src="docs/screenshots/0.20/light/config-node-health.png">
 </picture>
 
+**Update check: a newer release shown on the About page and in the sidebar, nothing downloaded**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/0.21/dark/about-update.png">
+  <img alt="Update check: a newer release shown on the About page and in the sidebar, nothing downloaded" src="docs/screenshots/0.21/light/about-update.png">
+</picture>
+
+**Update check settings: the switch, Check now and the status**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/0.21/dark/config-updates.png">
+  <img alt="Update check settings: the switch, Check now and the status" src="docs/screenshots/0.21/light/config-updates.png">
+</picture>
+
 **Dicom Router: a rule that watches a folder for DICOM files**
 
 <picture>
