@@ -3411,3 +3411,58 @@ document.body.addEventListener("htmx:afterSwap", (event) => {
     applyFindColumnOrder(target);
   }
 });
+
+
+// Menu filter: type to narrow the tool list, "/" to jump to it, Enter to open the first match.
+(function initNavFilter() {
+  const input = document.getElementById("nav-filter");
+  if (!(input instanceof HTMLInputElement)) {
+    return;
+  }
+  const sidebar = input.closest(".sidebar");
+  const empty = document.getElementById("nav-filter-empty");
+  function apply() {
+    const words = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    sidebar.classList.toggle("is-filtering", words.length > 0);
+    let shown = 0;
+    sidebar.querySelectorAll(".nav-section").forEach((section) => {
+      let any = false;
+      section.querySelectorAll(".nav-children a").forEach((link) => {
+        const text = (link.textContent || "").toLowerCase();
+        const hit = words.every((word) => text.includes(word));
+        link.classList.toggle("is-nomatch", !hit);
+        any = any || hit;
+        if (hit) {
+          shown += 1;
+        }
+      });
+      section.classList.toggle("is-nomatch", !any);
+    });
+    if (empty) {
+      empty.hidden = !(words.length > 0 && shown === 0);
+    }
+  }
+  input.addEventListener("input", apply);
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      const first = sidebar.querySelector(".nav-section .nav-children a:not(.is-nomatch)");
+      if (first instanceof HTMLAnchorElement) {
+        event.preventDefault();
+        first.click();
+      }
+    } else if (event.key === "Escape") {
+      input.value = "";
+      apply();
+      input.blur();
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    const target = event.target;
+    const typing = target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+    if (event.key === "/" && !typing && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      event.preventDefault();
+      input.focus();
+      input.select();
+    }
+  });
+})();

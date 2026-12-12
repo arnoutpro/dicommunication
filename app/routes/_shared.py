@@ -26,6 +26,7 @@ from app.shell import (
     TAB_ORDER,
     active_tab,
     display_tool_name,
+    sidebar_sections,
 )
 from app.tools import category_label, get_tool, list_tools, list_tools_by_category
 from app.tools.find_keys import STUDY_FILTERS
@@ -94,6 +95,7 @@ def page(request: Request, **extra: object) -> dict:
         "tab_hrefs": TAB_HREFS,
         "tools": list_tools(exclude=PROMOTED_TAB_TOOL_IDS),
         "tool_groups": list_tools_by_category(exclude=PROMOTED_TAB_TOOL_IDS),
+        "sidebar_sections": sidebar_sections(list_tools(exclude=PROMOTED_TAB_TOOL_IDS), tab),
         "results": app.state.store.list_results(10),
         "mwl_scp_running": bool(scp and scp.running and config.local.mwl_scp_enabled),
         "mwl_scp_error": getattr(scp, "last_error", None) if scp else None,

@@ -26,10 +26,11 @@ def test_dashboard_says_each_node_status_in_words(client, store: ConfigStore) ->
     store.add_results([_echo(ok_node, True), _echo(bad_node, False)])
 
     body = client.get("/").text
-    assert "Echo OK" in body
-    assert "Echo failed" in body
-    assert "Not checked" in body
-    assert "1 answering · 1 not answering · 1 not checked" in body
+    # Without Node health the status comes from the last C-ECHO, and is a word, not only a colour.
+    assert '<span class="badge ok">Up</span>' in body
+    assert '<span class="badge fail">Down</span>' in body
+    assert '<span class="badge">Not checked</span>' in body
+    assert "of 3 answering" in body and "1 not answering" in body
     # The next step goes after the failing node, with it preselected.
     assert f'/tools/ping?remote_id={bad_node.id}' in body
     assert "Network PING PACS B" in body

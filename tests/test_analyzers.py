@@ -85,9 +85,9 @@ def test_the_fhir_analyzer_is_a_page_in_a_new_fhir_menu(client) -> None:
     html = page.text
     assert "FHIR Analyzer" in html and 'id="fhir-workbench"' in html and "data-fhir-input" in html
     assert "js/analyzers/fhir-analyzer.js" in html and "css/analyzer.css" in html
-    # Its own group in the sidebar, after HL7.
-    assert re.search(r">\s*FHIR\s*<", html) and re.search(r'href="[^"]*/tools/fhir-analyzer"', html)
-    assert html.index("/tools/hl7-analyzer") < html.index("/tools/fhir-analyzer")  # in the sidebar, after the HL7 group
+    # Its own FHIR tab, after the HL7 tab in the tab row.
+    assert '<a href="/tools/fhir-analyzer" class="tab-item active">' in html
+    assert html.index('href="/tools/hl7-send"') < html.index('href="/tools/fhir-analyzer"')
     for path in re.findall(r'(?:src|href)="(/static/[^"?]+)', html):
         assert client.get(path).status_code == 200, path
     assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", html)

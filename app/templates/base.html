@@ -28,9 +28,11 @@
         </a>
         <p class="app-title">
           <span>{{ product_name }}</span>
-          {%- if tab == 'dicommunication' and tool is defined %}
+          {%- if tab in ('dimse', 'hl7', 'fhir') and tool is defined %}
           <span class="crumb-sep" aria-hidden="true">/</span>
-          <span class="crumb-trail">{{ category_label(tool.category) }}</span>
+          {%- set crumb = namespace(label=category_label(tool.category)) %}
+          {%- for section in sidebar_sections %}{% for link in section.links %}{% if link.tool_id == tool.id %}{% set crumb.label = section.label %}{% endif %}{% endfor %}{% endfor %}
+          <span class="crumb-trail">{{ crumb.label }}</span>
           {%- elif tab == 'config' %}
           {#- No tab is selected on Configuration pages, so the title says where you are. #}
           <span class="crumb-sep" aria-hidden="true">/</span>
@@ -111,8 +113,12 @@
     </header>
     <aside class="sidebar">
       {% macro tab_icon(t) -%}
-      {%- if t == 'dicommunication' -%}
+      {%- if t == 'dimse' -%}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg>
+      {%- elif t == 'hl7' -%}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+      {%- elif t == 'fhir' -%}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l9 5-9 5-9-5z"></path><path d="M3 12l9 5 9-5"></path><path d="M3 17l9 5 9-5"></path></svg>
       {%- elif t == 'analytics' -%}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.35-4.35"></path></svg>
       {%- elif t == 'anonymizer' -%}
@@ -137,25 +143,25 @@
       </div>
       <hr class="sidebar-sep" aria-hidden="true">
       <nav>
-        {% if tab == 'dicommunication' %}
-        <a href="{{ href('/') }}" class="{% if nav == 'home' %}active{% endif %}">Dashboard</a>
-
-        <a href="{{ href('/testbench') }}" class="{% if nav == 'testbench' %}active{% endif %}">Testbench</a>
-        <a href="{{ href('/echo-board') }}" class="{% if nav == 'echo-board' %}active{% endif %}">C-ECHO board</a>
-        <a href="{{ href('/node-health') }}" class="{% if nav == 'health' %}active{% endif %}">Node health</a>
-        <a href="{{ href('/worklist') }}" class="{% if nav == 'worklist' %}active{% endif %}">Worklist</a>
-        {% for category, items in tool_groups %}
-        {% set cat_id = category | lower | replace(' ', '-') %}
-        {% set cat_open = tool_id is defined and items | selectattr('id', 'equalto', tool_id) | list | length > 0 %}
-        <div class="nav-branch{% if cat_open %} is-open{% endif %}" data-nav-id="{{ cat_id }}">
-          <input type="checkbox" class="nav-fold-check" id="nav-fold-{{ cat_id }}"{% if cat_open %} checked{% endif %} aria-controls="nav-{{ cat_id }}-kids">
-          <label class="nav-fold" for="nav-fold-{{ cat_id }}">
+        {% if tab in ('home', 'dimse', 'hl7', 'fhir') %}
+        {% if tab == 'dimse' %}
+        <div class="nav-filter-wrap">
+          <input type="search" class="nav-filter" id="nav-filter" placeholder="Find a tool…  ( / )" aria-label="Find a tool in this menu" autocomplete="off" spellcheck="false">
+        </div>
+        <p class="nav-filter-empty" id="nav-filter-empty" hidden>No tool matches.</p>
+        {% endif %}
+        {% for section in sidebar_sections %}
+        {% set section_active = section.links | selectattr('tool_id', 'equalto', tool_id | default('')) | rejectattr('tool_id', 'equalto', '') | list | length > 0 or section.links | selectattr('nav', 'equalto', nav | default('')) | rejectattr('nav', 'equalto', '') | list | length > 0 %}
+        {% set section_open = section.open or section_active %}
+        <div class="nav-branch nav-section{% if section_open %} is-open{% endif %}" data-nav-id="sec-{{ section.id }}">
+          <input type="checkbox" class="nav-fold-check" id="nav-fold-sec-{{ section.id }}"{% if section_open %} checked{% endif %} aria-controls="nav-sec-{{ section.id }}-kids">
+          <label class="nav-fold" for="nav-fold-sec-{{ section.id }}">
             <span class="nav-twist" aria-hidden="true"></span>
-            {{ category }}
+            {{ section.label }}
           </label>
-          <div class="nav-children" id="nav-{{ cat_id }}-kids">
-            {% for item in items %}
-            <a href="{{ href('/tools/' ~ item.id) }}" class="{% if tool_id == item.id %}active{% endif %}">{{ item.name }}</a>
+          <div class="nav-children" id="nav-sec-{{ section.id }}-kids">
+            {% for item in section.links %}
+            <a href="{{ href(item.href) }}" class="{% if (item.tool_id and tool_id is defined and tool_id == item.tool_id) or (item.nav and nav == item.nav) %}active{% endif %}">{{ item.label }}</a>
             {% endfor %}
           </div>
         </div>
