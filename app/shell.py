@@ -110,6 +110,7 @@ _CONFIG_NAV_VALUES = frozenset(
         "config-transfer",
         "config-users",
         "config-security",
+        "config-health",
         "config-audit",
         "logs",
     }

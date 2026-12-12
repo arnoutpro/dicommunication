@@ -122,6 +122,7 @@
         </select>
         {% endcall %}
         {{ check("Provides worklist", "provides_mwl", "provides_mwl", editing and editing.provides_mwl, "This node provides DICOM Modality Worklist.") }}
+        {{ check("Leave out of health checks", "skip_health_check", "skip_health_check", editing and not editing.health_check, "Node health runs a C-ECHO against every node on a schedule, once switched on under Configuration > Node health. Tick this for a node that is often switched off, such as a modality, so it does not raise an alert.") }}
         {% call field("Notes", "notes", wide=True) %}
         <input id="notes" name="notes" class="w-full" placeholder="VLAN, TLS, vendor, contact…" value="{{ editing.notes if editing else '' }}">
         {% endcall %}

@@ -20,8 +20,9 @@ from app.mwl_scp import WorklistSCP
 from app.retention import RetentionSweeper
 from app.security_settings import SecuritySettingsStore
 from app.paths import package_dir
+from app.health_monitor import HealthMonitor
 from app.router_scheduler import RouterScheduler
-from app.routes import anonymize, api, auth_pages, cleaner, config, dicom_import, dicom_send, dicomweb, echo_board, lite, logs, misc, route_rules, security_admin, send_image, settings_transfer, testbench, tools, viewer, worklist
+from app.routes import anonymize, api, auth_pages, cleaner, config, dicom_import, dicom_send, dicomweb, echo_board, health, lite, logs, misc, route_rules, security_admin, send_image, settings_transfer, testbench, tools, viewer, worklist
 from app.security import SecurityMiddleware
 from app.store import ConfigStore
 
@@ -61,6 +62,7 @@ def create_app(store: ConfigStore | None = None) -> FastAPI:
     store = store or ConfigStore()
     scp = WorklistSCP(store)
     router_scheduler = RouterScheduler(store, scp)
+    health_monitor = HealthMonitor(store)
     security_settings = SecuritySettingsStore(store.data_dir)
     retention = RetentionSweeper(store, security_settings)
     configure_logging(store.data_dir, store.load().logging)
@@ -85,10 +87,12 @@ def create_app(store: ConfigStore | None = None) -> FastAPI:
             log.warning("%s", scp.last_error)
         router_scheduler.start()
         log.info("Dicom Router scheduler started")
+        health_monitor.start()
         retention.start()
         yield
         log.info("Dicommunication stopping")
         retention.stop()
+        health_monitor.stop()
         router_scheduler.stop()
         scp.stop()
 
@@ -106,6 +110,7 @@ def create_app(store: ConfigStore | None = None) -> FastAPI:
     app.state.store = store
     app.state.mwl_scp = scp
     app.state.router_scheduler = router_scheduler
+    app.state.health_monitor = health_monitor
     app.state.import_sessions = ImportSessions(workdir=store.data_dir / "import_tmp")
     static_dir = BASE_DIR / "static"
     if static_dir.exists():
@@ -144,6 +149,7 @@ def create_app(store: ConfigStore | None = None) -> FastAPI:
     app.state.auth = auth_state
     app.state.audit = audit_log
     router_scheduler.audit = audit_log
+    health_monitor.audit = audit_log
     app.state.import_sessions.audit = audit_log
     app.state.security_settings = security_settings
     app.state.retention = retention
@@ -154,6 +160,7 @@ def create_app(store: ConfigStore | None = None) -> FastAPI:
     app.include_router(auth_pages.router)
     app.include_router(logs.router)
     app.include_router(echo_board.router)
+    app.include_router(health.router)
     app.include_router(config.router)
     app.include_router(settings_transfer.router)
     app.include_router(security_admin.router)

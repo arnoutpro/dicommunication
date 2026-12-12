@@ -178,6 +178,7 @@ class RemoteNode(BaseModel):
     dicomweb_verify_tls: bool = True
     query_method: Literal["c-find", "qido-rs"] = "c-find"
     store_method: Literal["c-store", "stow-rs"] = "c-store"
+    health_check: bool = True  # included in the scheduled health checks (Node health), when those are on
     # DICOM TLS (the DICOM connection itself, not DICOMweb), optional and off by default. The files are paths on this
     # computer; they are not exported with the settings. See app/dicom_tls.py.
     tls: bool = False

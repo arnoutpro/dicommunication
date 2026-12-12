@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Node health · {{ product_name }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="page-head-hero">
+    {% include "partials/page_icon.html" %}
+    <div>
+    <h1>Node health</h1>
+    <p class="lede">A C-ECHO against every node on a schedule, with a short history of the answers and an alert when a node stops answering.</p>
+    </div>
+  </div>
+  <form method="post" action="{{ href('/node-health/run') }}" autocomplete="off">
+    <button class="button primary" type="submit" title="Runs a C-ECHO against every node that is not left out of the health checks, now.">Check now</button>
+    <a href="{{ href('/config/node-health') }}">Settings</a>
+  </form>
+</header>
+
+{% if checked %}<div class="flash ok" data-autohide>All monitored nodes were checked.</div>{% endif %}
+
+<p class="summary-line">
+  {% if settings.enabled %}
+  <span><span class="badge ok">On</span> every {{ settings.interval_minutes }} minute{{ '' if settings.interval_minutes == 1 else 's' }}, a node counts as down after {{ settings.failures_before_alert }} failed check{{ '' if settings.failures_before_alert == 1 else 's' }} in a row</span>
+  <span>{% if settings.webhook_url %}alerts go to a webhook{% else %}no webhook set: alerts go to the log and the audit log only{% endif %}</span>
+  {% else %}
+  <span><span class="badge">Off</span> Nothing runs on a schedule. <a href="{{ href('/config/node-health') }}">Switch it on</a> (administrators), or use Check now.</span>
+  {% endif %}
+</p>
+
+<section class="panel">
+  <header class="panel-head">
+    <h2>Nodes</h2>
+    <a href="{{ href('/config/remotes') }}">Configured nodes</a>
+  </header>
+  {% if rows %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Status</th><th>Name</th><th>Endpoint</th><th>Last check</th><th>Up (last {{ 288 }} checks)</th><th>Since</th><th>Reason</th></tr>
+      </thead>
+      <tbody>
+        {% for remote, health in rows %}
+        <tr>
+          <td>
+            {% if not remote.health_check %}<span class="badge" title="Left out of the health checks in the node's settings">Not monitored</span>
+            {% elif health and health.status == 'up' %}<span class="badge ok">Up</span>
+            {% elif health and health.status == 'down' %}<span class="badge fail">Down</span>
+            {% elif health and health.consecutive_failures %}<span class="badge fail" title="{{ health.consecutive_failures }} failed so far, not yet counted as down">Failing</span>
+            {% else %}<span class="badge">Not checked</span>{% endif %}
+          </td>
+          <td><strong>{{ remote.name }}</strong>{% if remote.notes %}<div class="muted small">{{ remote.notes }}</div>{% endif %}</td>
+          <td><code>{{ remote.ae_title }}</code> <code>{{ remote.connect_host }}:{{ remote.port }}</code></td>
+          <td>{% if health and health.last_checked %}{{ health.last_checked.strftime('%Y-%m-%d %H:%M:%S') }} UTC{% if health.history %} · {{ health.history[-1].ms | round | int }} ms{% endif %}{% else %}<span class="muted">never</span>{% endif %}</td>
+          <td>{% if health and health.uptime_percent() is not none %}{{ health.uptime_percent() }} %{% else %}<span class="muted">-</span>{% endif %}</td>
+          <td>{% if health and health.last_change %}{{ health.last_change.strftime('%Y-%m-%d %H:%M') }} UTC{% else %}<span class="muted">-</span>{% endif %}</td>
+          <td>{% if health and health.last_message %}<span class="small">{{ health.last_message }}</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">No remote nodes yet. <a href="{{ href('/config/remotes') }}">Add one</a>.</p>
+  {% endif %}
+</section>
+{% endblock %}
