@@ -88,14 +88,13 @@ def query_string(identifier: Dataset, used: dict[str, str], limit: int) -> str:
     return "&".join(parts)
 
 
-def qido_datasets(
-    local: LocalAE, remote: RemoteNode, identifier: Dataset, cap: int
-) -> tuple[list[Dataset], str | None]:
-    """The matches as datasets (at most ``cap``), and an error message or None. Nothing is raised."""
-    path, used = query_path(identifier)
-    url = f"{remote.dicomweb_url}{path}?{query_string(identifier, used, min(max(cap, 1), PAGE_LIMIT))}"
+MAX_PAGES = 2000  # a guard against a server that never runs out of matches
+
+
+def _page(local: LocalAE, remote: RemoteNode, path: str, query: str) -> tuple[list[Any], str | None]:
+    """One QIDO-RS request: the list of DICOM JSON matches, and an error message or None."""
     reply = request(
-        url,
+        f"{remote.dicomweb_url}{path}?{query}",
         headers={**node_headers(remote), "Accept": DICOM_JSON},
         timeout=float(local.timeout_seconds or 30),
         verify_tls=remote.dicomweb_verify_tls,
@@ -115,13 +114,42 @@ def qido_datasets(
         return [], "QIDO-RS: the answer was not DICOM JSON."
     if not isinstance(payload, list):
         return [], "QIDO-RS: the answer was not a list of matches."
+    return payload, None
+
+
+def qido_datasets(
+    local: LocalAE, remote: RemoteNode, identifier: Dataset, cap: int
+) -> tuple[list[Dataset], str | None]:
+    """The matches as datasets (at most ``cap``), and an error message or None. Nothing is raised.
+
+    A server answers with at most its own page size, whatever ``limit`` says, so the query is repeated with
+    ``offset`` until a page comes back empty (or ``cap`` is reached), instead of silently keeping only the first page.
+    A page that repeats the previous one means the server ignores ``offset``; the matches found so far are kept."""
+    path, used = query_path(identifier)
     datasets: list[Dataset] = []
-    for item in payload:
+    seen = 0  # matches received, including ones that could not be read
+    previous: list[Any] | None = None
+    for _ in range(MAX_PAGES):
+        want = min(max(cap - len(datasets), 1), PAGE_LIMIT)
+        query = query_string(identifier, used, want)
+        if seen:
+            query += f"&offset={seen}"
+        page, error = _page(local, remote, path, query)
+        if error:
+            if datasets:
+                return datasets, f"{error} (after {len(datasets)} matches, the list is incomplete)"
+            return [], error
+        if not page or (previous is not None and page == previous):
+            break
+        previous = page
+        seen += len(page)
+        for item in page:
+            if len(datasets) >= cap:
+                return datasets, None
+            try:
+                datasets.append(Dataset.from_json(item))
+            except Exception:  # noqa: BLE001
+                continue
         if len(datasets) >= cap:
             break
-        try:
-            dataset = Dataset.from_json(item)
-        except Exception:  # noqa: BLE001
-            continue
-        datasets.append(dataset)
     return datasets, None
