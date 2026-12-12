@@ -106,6 +106,7 @@ def page(request: Request, **extra: object) -> dict:
             rule.id for rule in route_rules if router_scheduler and router_scheduler.is_running(rule.id)
         },
         "app_version": __version__,
+        "update_available": app.state.update_checker.available() if hasattr(app.state, "update_checker") else None,
         **extra,
     }
 

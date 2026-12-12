@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "partials/fields.html" import field, check %}
+{% block title %}Updates · {{ product_name }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="page-head-hero">
+    {% include "partials/page_icon.html" %}
+    <div>
+    <h1>Updates</h1>
+    <p class="lede">Find out when a newer release exists. It only tells you: nothing is downloaded or installed. Off by default.</p>
+    </div>
+  </div>
+</header>
+{% if flash %}<div class="flash {{ 'ok' if flash_ok else 'fail' }}">{{ flash }}</div>{% endif %}
+
+<form method="post" action="{{ href('/config/updates') }}" autocomplete="off">
+  <section class="panel step">
+    <header class="panel-head"><h2 class="step-title">Update check</h2></header>
+    <p class="hint">When this is on, the app asks GitHub's public release list for the latest release once a day. The request carries nothing about this installation: no version, no host name, no settings. This computer needs internet access to github.com (through the system proxy, if there is one). Leave it off on a network that must not reach the internet.</p>
+    <div class="fields">
+      {{ check("Look for a newer release once a day", "enabled", "enabled", settings.enabled, "A newer release is then shown on the About page and as a note in the sidebar, with a link to its release notes. You install it yourself, the same way as the first time.", wide=True) }}
+    </div>
+    <div class="form-actions">
+      <button class="button primary" type="submit">Save</button>
+      <button class="button" type="submit" formaction="{{ href('/config/updates/check') }}" title="Asks GitHub once, now, even while the daily check is off.">Check now</button>
+    </div>
+  </section>
+</form>
+
+<section class="panel">
+  <header class="panel-head"><h2>Status</h2></header>
+  <div class="table-wrap">
+    <table>
+      <tbody>
+        <tr><td>This version</td><td><code>v{{ app_version }}</code></td></tr>
+        <tr><td>Latest release</td><td>{% if state.latest_version %}<code>v{{ state.latest_version }}</code>{% if state.published %} <span class="muted">published {{ state.published }}</span>{% endif %}{% else %}<span class="muted">not checked yet</span>{% endif %}</td></tr>
+        <tr><td>Last check</td><td>{% if state.last_checked %}{{ state.last_checked.strftime('%Y-%m-%d %H:%M') }} UTC{% else %}<span class="muted">never</span>{% endif %}</td></tr>
+        {% if state.error %}<tr><td>Last problem</td><td class="fail-text">{{ state.error }}</td></tr>{% endif %}
+      </tbody>
+    </table>
+  </div>
+  {% if newer %}
+  <p><strong>v{{ newer.latest_version }} is available.</strong>{% if newer.release_url %} <a href="{{ newer.release_url }}" target="_blank" rel="noopener noreferrer">Release notes and installers</a>{% endif %}</p>
+  {% elif state.latest_version and settings.enabled %}
+  <p class="muted">This is the latest release.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -337,6 +337,7 @@ Earlier highlights, each with its details in the changelog:
 - [Virtual local AE titles](#virtual-local-ae-titles)
 - [Test tools](#test-tools)
 - [Node health](#node-health)
+- [Update check](#update-check)
 - [Worklist](#worklist)
 - [HL7 send](#hl7-send)
 - [DICOM Tag Compare](#dicom-tag-compare)
@@ -896,6 +897,15 @@ A simple page for a screen on the wall, opened with the **Status dashboard** but
 - Under the counts is a **history chart**: exams per day for the last **7, 14 or 30 days** (buttons in the header, remembered in the browser). A rule with a status key gets one chart per status value, so a rule that counts `PENDING FINAL` shows that status on its own. The day is the exam's study date; a dashed mark means the rule had no successful check that day, which is not the same as zero. Hover a bar for the exact number.
 
 The charts come from counts the Router keeps per study date (`route_daily.json`): counts only, no patient data, deleted after 30 days by default like the run history. There is no way to rebuild days from before this was added, so a rule that looks back several days fills its chart at its first check, and a "today" rule builds one bar per day from then on.
+
+## Update check
+
+Off by default. *Configuration > Updates* switches on a once-a-day look at GitHub's public release list. When a newer release exists, the **About** page and a note at the bottom of the sidebar say so, with a link to the release notes and installers. *Check now* asks once, even while the daily check is off.
+
+- **It only tells.** Nothing is downloaded or installed; you install the new version the same way as the first time, and your settings are kept.
+- **What leaves the computer.** One HTTPS request a day to `api.github.com` (through the system proxy, if there is one). It carries nothing about this installation: no version, no host name, no settings. Leave it off on a network that must not reach the internet.
+- **What it trusts.** Only the release tag, the date and a link to github.com; the release text is never shown. A failed check keeps the last answer and is retried an hour later.
+- The last answer is kept in `update_state.json` and the switch in `update_settings.json` in the data folder.
 
 ## Node health
 
