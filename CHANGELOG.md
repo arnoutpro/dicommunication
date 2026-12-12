@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.21.2
+
+A small release: a button to check for a newer release from the About page.
 
 - **A *Check for updates* button on the About page.** It asks GitHub once, now, even while the daily update check is off (the default), and says whether a newer release exists, with a link to its release notes. The About page also shows what the last check found. Administrators only.
 
