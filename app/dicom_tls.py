@@ -11,6 +11,7 @@ import socket
 import ssl
 from pathlib import Path
 
+from app.ca_roots import add_bundled_roots
 from app.models import LocalAE, RemoteNode
 
 
@@ -32,6 +33,8 @@ def client_context(remote: RemoteNode) -> ssl.SSLContext:
         context = ssl.create_default_context(ssl.Purpose.SERVER_AUTH, cafile=cafile)
     except (ssl.SSLError, OSError) as exc:
         raise TlsConfigError(f"The CA certificate file could not be read: {exc}") from exc
+    if cafile is None:
+        add_bundled_roots(context)  # no CA file of its own: the public roots too, as a bundled Python has no store
     # Python 3.13 and newer also demand certificate details (for example an Authority Key Identifier) that many
     # PACS and hospital authority certificates, made years ago, do not have. The chain and the dates are still checked.
     context.verify_flags &= ~ssl.VERIFY_X509_STRICT

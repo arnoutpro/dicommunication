@@ -44,7 +44,9 @@ def _certificate_step(host: str, port: int, timeout: float, verify_tls: bool) ->
     try:
         from cryptography import x509
 
-        context = ssl.create_default_context()
+        from app.ca_roots import web_context
+
+        context = web_context()
         if not verify_tls:
             context.check_hostname = False
             context.verify_mode = ssl.CERT_NONE

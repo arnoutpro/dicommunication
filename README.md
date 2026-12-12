@@ -935,7 +935,7 @@ Off by default. *Configuration > Updates* switches on a once-a-day look at GitHu
 
 - **It only tells.** Nothing is downloaded or installed; you install the new version the same way as the first time, and your settings are kept.
 - **What leaves the computer.** One HTTPS request a day to `api.github.com` (through the system proxy, if there is one). It carries nothing about this installation: no version, no host name, no settings. Leave it off on a network that must not reach the internet.
-- **What it trusts.** Only the release tag, the date and a link to github.com; the release text is never shown. A failed check keeps the last answer and is retried an hour later.
+- **What it trusts.** GitHub's certificate is checked against the public root certificates that come with the app (and the system store); behind a proxy that inspects traffic its authority has to be installed on the computer. Only the release tag, the date and a link to github.com; the release text is never shown. A failed check keeps the last answer and is retried an hour later.
 - The last answer is kept in `update_state.json` and the switch in `update_settings.json` in the data folder.
 
 ## Node health

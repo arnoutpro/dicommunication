@@ -53,6 +53,7 @@ datas = [
 ]
 datas += collect_data_files("pydicom")
 datas += collect_data_files("pynetdicom")
+datas += collect_data_files("certifi")  # root certificates for the update check, DICOMweb and webhooks
 datas += collect_data_files("webview")
 
 hiddenimports = (
