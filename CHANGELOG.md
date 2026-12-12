@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.20.0
+
+This release adds scheduled health checks of the remote nodes with alerts, and brings DICOMweb to the C-FIND tool and Send Image.
 
 ### Node health
 
@@ -11,6 +13,10 @@
 - **The C-FIND tool and Send Image follow a node's DICOMweb settings.** On a node set to *Find studies with QIDO-RS* the C-FIND tool and Send Image's study and patient search query over QIDO-RS (the patient list is the distinct patients of the matching studies), and on a node set to *Store images with STOW-RS* Send Image stores its image over STOW-RS. The C-STORE tool and PDF to DICOM remain DIMSE.
 - **Dicomtag Analytics names what it did.** Its steps and summary say QIDO-RS, not C-FIND, when the node is queried over DICOMweb.
 - The audit entry of a Send Image run says `via=stow-rs` when it stored over DICOMweb.
+
+### Builds
+
+- **The macOS installer test now upgrades over leftovers of an older build.** It plants a stale plug-in and a stray file, installs again, and checks that they are cleared, the service answers and the settings are kept. The upgrade over a clean install did not catch the crash fixed in 0.18.0.
 
 ## 0.19.0
 
