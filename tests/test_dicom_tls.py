@@ -220,3 +220,79 @@ def test_the_form_saves_tls_and_the_file_paths_are_never_exported(tmp_path) -> N
         assert refused.status_code == 400 and "client certificate" in refused.text
     exported = json.dumps(export_settings(store, ["remotes"]))
     assert '"tls": true' in exported and "/secure" not in exported
+
+
+def _listener(tmp_path, **local):
+    from app.mwl_scp import WorklistSCP
+    from app.store import ConfigStore
+
+    store = ConfigStore(tmp_path / "config")
+    port = _free_port()
+    store.save_local(LocalAE(ae_title="DICOMM", host="127.0.0.1", port=port, storage_scp_enabled=True, **local))
+    scp = WorklistSCP(store)
+    scp.start()
+    return store, scp, port
+
+
+def _call(port: int, **extra):
+    node = RemoteNode(name="me", ae_title="DICOMM", host="127.0.0.1", port=port, **extra)
+    return _echo(node)
+
+
+def test_the_listener_is_plain_unless_tls_is_ticked(tmp_path) -> None:
+    store, scp, port = _listener(tmp_path)
+    try:
+        assert scp.running and _call(port)[0]
+        ok, why = _call(port, tls=True, tls_verify=False)
+        assert not ok  # a TLS client cannot talk to a plain listener
+    finally:
+        scp.stop()
+
+
+def test_the_listener_serves_the_apps_own_certificate_over_tls(tmp_path) -> None:
+    store, scp, port = _listener(tmp_path, tls=True)
+    try:
+        assert scp.running and scp.last_error is None
+        own = str(store.data_dir / "tls" / "cert.pem")
+        assert _call(port, tls=True, tls_ca_file=own)[0]
+        assert _call(port, tls=True, tls_verify=False)[0]
+        ok, why = _call(port, tls=True)
+        assert not ok and "self-signed" in why
+        assert not _call(port)[0]  # a plain client is refused
+    finally:
+        scp.stop()
+
+
+def test_the_listener_can_require_a_client_certificate(tmp_path, pki) -> None:
+    store, scp, port = _listener(
+        tmp_path, tls=True, tls_cert_file=pki["server"], tls_key_file=pki["server_key"],
+        tls_ca_file=pki["ca"], tls_require_client_cert=True,
+    )
+    try:
+        assert scp.running
+        assert not _call(port, tls=True, tls_ca_file=pki["ca"])[0]
+        assert _call(port, tls=True, tls_ca_file=pki["ca"], tls_client_cert=pki["client"], tls_client_key=pki["client_key"])[0]
+        assert not _call(port, tls=True, tls_ca_file=pki["ca"], tls_client_cert=pki["stranger"], tls_client_key=pki["stranger_key"])[0]
+    finally:
+        scp.stop()
+
+
+def test_a_missing_certificate_stops_the_listener_with_a_reason(tmp_path) -> None:
+    _store, scp, _port = _listener(tmp_path, tls=True, tls_cert_file="/nowhere/cert.pem")
+    assert not scp.running and "not found" in scp.last_error
+
+
+def test_the_local_tls_rules_and_export(tmp_path) -> None:
+    import json
+
+    from app.settings_transfer import export_settings
+    from app.store import ConfigStore
+
+    with pytest.raises(ValueError, match="CA certificate"):
+        LocalAE(tls=True, tls_require_client_cert=True)
+    with pytest.raises(ValueError, match="certificate file"):
+        LocalAE(tls=True, tls_key_file="/x/key.pem")
+    store = ConfigStore(tmp_path / "config")
+    store.save_local(LocalAE(tls=True, tls_cert_file="/secure/cert.pem", tls_key_file="/secure/key.pem", tls_ca_file="/secure/ca.pem"))
+    exported = json.dumps(export_settings(store, ["local"]))
+    assert '"tls": true' in exported and "/secure" not in exported

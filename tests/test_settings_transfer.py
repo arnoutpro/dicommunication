@@ -225,3 +225,15 @@ def test_a_failure_part_way_puts_everything_back(source: ConfigStore, target: Co
         st.apply_import(target, plan)
     assert {p.name: p.read_bytes() for p in target.data_dir.glob("*.json")} == before
     assert [r.name for r in target.load().remotes] == ["Mine"]
+
+
+def test_an_import_keeps_the_tls_file_paths_already_on_this_computer(source: ConfigStore, target: ConfigStore) -> None:
+    source.save_local(LocalAE(ae_title="NEW", tls=True))
+    target.save_local(LocalAE(ae_title="OLD", tls=True, tls_cert_file="/here/cert.pem", tls_key_file="/here/key.pem"))
+    target.add_remote(RemoteNode(name="PACS", ae_title="PACS", host="h", port=104, tls=True, tls_ca_file="/here/ca.pem"))
+    source.add_remote(RemoteNode(name="PACS", ae_title="PACS", host="h", port=104, tls=True, tls_verify=False))
+    _import(target, source)
+    local = target.load().local
+    assert local.ae_title == "NEW" and local.tls and local.tls_cert_file == "/here/cert.pem" and local.tls_key_file == "/here/key.pem"
+    node = target.load().remotes[0]
+    assert node.tls_verify is False and node.tls_ca_file == "/here/ca.pem"

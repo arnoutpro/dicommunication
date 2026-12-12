@@ -33,6 +33,22 @@
     <input id="hostname" name="hostname" class="w-lg" value="{{ config.local.hostname }}" placeholder="workstation.hospital.local">
     {% endcall %}
     {{ check("Accept C-STORE", "storage_scp_enabled", "storage_scp_enabled", config.local.storage_scp_enabled, "Accept C-STORE on the same listen port, so a PACS can send here what this workstation asks it to C-MOVE (not needed for a remote node that uses C-GET, where the images come back on the same connection): Structured Reports (Analytics), and the images the Anonymizer, Cleaner, Router and Tag Editor retrieve. The PACS must list this AE Title as a C-MOVE destination at this host:port. Nothing is kept as an archive.", wide=True) }}
+    <details class="advanced" {% if config.local.tls %}open{% endif %}>
+      <summary>DICOM TLS (optional)</summary>
+      <div class="fields">
+        {{ check("Secure the listener with TLS", "tls", "tls", config.local.tls, "Serve the listen port above over TLS, for the Worklist and C-STORE together. Off by default. Every node that connects here (a PACS doing a C-MOVE, a modality) then has to use TLS too, and has to trust this workstation's certificate.", wide=True) }}
+        {% call field("Certificate file", "tls_cert_file", "A PEM file on this computer with the certificate to show. Empty serves this app's own self-signed certificate (the one the web pages use; download it on the Security page to hand to the PACS administrator). Not exported with the settings.", wide=True) %}
+        <input id="tls_cert_file" name="tls_cert_file" class="w-lg" value="{{ config.local.tls_cert_file }}" placeholder="(this app's self-signed certificate)">
+        {% endcall %}
+        {% call field("Key file", "tls_key_file", "The private key of that certificate, as an unencrypted PEM file. Empty when the key is in the certificate file.", wide=True) %}
+        <input id="tls_key_file" name="tls_key_file" class="w-lg" value="{{ config.local.tls_key_file }}">
+        {% endcall %}
+        {% call field("CA certificate file", "tls_ca_file", "A PEM file with the authority that signs the certificates of the nodes connecting here. Needed only to check their certificates.", wide=True) %}
+        <input id="tls_ca_file" name="tls_ca_file" class="w-lg" value="{{ config.local.tls_ca_file }}">
+        {% endcall %}
+        {{ check("Require a client certificate", "tls_require_client_cert", "tls_require_client_cert", config.local.tls_require_client_cert, "Mutual TLS: refuse a node that shows no certificate signed by the authority above.", wide=True) }}
+      </div>
+    </details>
     <details class="advanced">
       <summary>Advanced settings</summary>
       <div class="fields cols-2">
