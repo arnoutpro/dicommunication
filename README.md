@@ -125,6 +125,13 @@ The screenshots follow your GitHub theme (light or dark). They come from a demo 
   <img alt="Node health: every node checked with a C-ECHO on a schedule, with the reason a node is down" src="docs/screenshots/0.20/light/node-health.png">
 </picture>
 
+**Test connection: each check with its reason, and a text report to download for a ticket or a vendor**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/0.20/dark/config-remotes-test-report.png">
+  <img alt="Test connection: each check with its reason, and a text report to download for a ticket or a vendor" src="docs/screenshots/0.20/light/config-remotes-test-report.png">
+</picture>
+
 **Node health settings: schedule and webhook alerts**
 
 <picture>
