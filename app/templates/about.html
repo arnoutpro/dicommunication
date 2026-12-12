@@ -17,6 +17,9 @@
   <span>Local MWL SCP: <strong>{% if mwl_scp_running %}listening on {{ config.local.host }}:{{ config.local.port }}{% elif config.local.listener_paused and config.local.mwl_scp_enabled %}paused (Stop listening){% elif mwl_scp_error %}off, {{ mwl_scp_error }}{% else %}off{% endif %}</strong></span>
 </p>
 
+{% if update_result and not update_available %}
+<div class="flash {{ update_result[0] }}">{{ update_result[1] }}{% if update_newer and update_state.release_url %} <a href="{{ update_state.release_url }}" target="_blank" rel="noopener noreferrer">Release notes and installers</a>.{% endif %}</div>
+{% endif %}
 {% if update_available %}
 <div class="flash ok"><strong>v{{ update_available.latest_version }} is available</strong>{% if update_available.published %} (published {{ update_available.published }}){% endif %}.{% if update_available.release_url %} <a href="{{ update_available.release_url }}" target="_blank" rel="noopener noreferrer">Release notes and installers</a>.{% endif %} Install it the same way as the first time; your settings are kept.</div>
 {% endif %}
@@ -85,6 +88,17 @@
         <tr>
           <td>Version</td>
           <td><code>v{{ app_version }}</code></td>
+        </tr>
+        <tr>
+          <td>Updates</td>
+          <td>
+            {% if update_newer %}<strong>v{{ update_state.latest_version }} is available</strong>{% elif update_state.latest_version %}You have the latest release <span class="muted">(v{{ update_state.latest_version }}, checked {{ update_state.last_checked.strftime('%Y-%m-%d %H:%M') }} UTC)</span>{% else %}<span class="muted">Not checked yet.</span>{% endif %}
+            {% if request.state.role == 'admin' %}
+            <form method="post" action="{{ href('/about/check-updates') }}" class="inline-form">
+              <button class="button" type="submit" title="Asks GitHub once, now, for the latest release. Nothing is downloaded or installed.">Check for updates</button>
+            </form>
+            {% endif %}
+          </td>
         </tr>
         <tr>
           <td>Calling AE Title</td>

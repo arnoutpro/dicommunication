@@ -9,6 +9,7 @@ from app import __version__
 from app.echo_board import snapshot as echo_board_snapshot
 from app.paths import package_dir
 from app.routes._shared import page, templates
+from app.update_check import is_newer
 
 router = APIRouter()
 
@@ -28,11 +29,25 @@ def dashboard(request: Request) -> HTMLResponse:
 
 
 @router.get("/about", response_class=HTMLResponse)
-def about_page(request: Request) -> HTMLResponse:
+def about_page(request: Request, update: str = "") -> HTMLResponse:
+    checker = request.app.state.update_checker
+    state = checker.state
+    # After a click on "Check for updates" the answer is shown even while the daily check is off.
+    result = None
+    if update:
+        if state.error:
+            result = ("fail", state.error)
+        elif is_newer(state.latest_version, checker.current_version):
+            result = ("ok", f"v{state.latest_version} is available.")
+        elif state.latest_version:
+            result = ("ok", f"This is the latest release (v{state.latest_version}).")
     return templates.TemplateResponse(
         request,
         "about.html",
-        page(request, nav="about", data_dir=str(request.app.state.store.data_dir)),
+        page(
+            request, nav="about", data_dir=str(request.app.state.store.data_dir),
+            update_state=state, update_result=result, update_newer=is_newer(state.latest_version, checker.current_version),
+        ),
     )
 
 

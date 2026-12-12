@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A *Check for updates* button on the About page.** It asks GitHub once, now, even while the daily update check is off (the default), and says whether a newer release exists, with a link to its release notes. The About page also shows what the last check found. Administrators only.
+
 ## 0.21.1
 
 A small release: a clearer reason when a TLS node refuses this side's certificate.

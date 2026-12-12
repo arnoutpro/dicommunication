@@ -42,6 +42,13 @@ def updates_save(request: Request, enabled: str | None = Form(None)):
     return RedirectResponse("/config/updates?saved=1", status_code=303)
 
 
+@router.post("/about/check-updates")
+def about_check_updates(request: Request):
+    """The button on the About page: asks once, even while the daily check is off, and comes back to About."""
+    request.app.state.update_checker.check_now()
+    return RedirectResponse("/about?update=checked", status_code=303)
+
+
 @router.post("/config/updates/check")
 def updates_check(request: Request):
     """An explicit click: checks once even while the daily check is off."""

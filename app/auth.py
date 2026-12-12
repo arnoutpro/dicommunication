@@ -495,6 +495,7 @@ POLICY: tuple[Rule, ...] = (
     # Administrators only. These come before the broader operator rules below.
     _rule(r"^/config/users(/.*)?$", ADMIN, "Manage users", "GET POST"),
     _rule(r"^/config/security$", ADMIN, "Change security settings", "GET POST"),
+    _rule(r"^/about/check-updates$", ADMIN, "Check for a newer release", POST),
     _rule(r"^/config/audit(/download)?$", ADMIN, "View the audit log", GET),
     _rule(r"^/config(/.*)?$", ADMIN, "Change configuration", "GET POST"),
     _rule(r"^/logs(/.*)?$", ADMIN, "Application log", "GET POST"),

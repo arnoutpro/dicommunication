@@ -926,7 +926,7 @@ The charts come from counts the Router keeps per study date (`route_daily.json`)
 
 ## Update check
 
-Off by default. *Configuration > Updates* switches on a once-a-day look at GitHub's public release list. When a newer release exists, the **About** page and a note at the bottom of the sidebar say so, with a link to the release notes and installers. *Check now* asks once, even while the daily check is off.
+Off by default. *Configuration > Updates* switches on a once-a-day look at GitHub's public release list. When a newer release exists, the **About** page and a note at the bottom of the sidebar say so, with a link to the release notes and installers. *Check now* asks once, even while the daily check is off. The **About** page has a **Check for updates** button too (administrators), which also works while the daily check is off and says on the spot whether a newer release exists, so you do not have to switch anything on to find out.
 
 - **It only tells.** Nothing is downloaded or installed; you install the new version the same way as the first time, and your settings are kept.
 - **What leaves the computer.** One HTTPS request a day to `api.github.com` (through the system proxy, if there is one). It carries nothing about this installation: no version, no host name, no settings. Leave it off on a network that must not reach the internet.
