@@ -118,6 +118,20 @@ The screenshots follow your GitHub theme (light or dark). They come from a demo 
   <img alt="Local DICOM AE: securing this workstation's listener with TLS" src="docs/screenshots/0.19/light/config-local-tls.png">
 </picture>
 
+**Node health: every node checked with a C-ECHO on a schedule, with the reason a node is down**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/0.20/dark/node-health.png">
+  <img alt="Node health: every node checked with a C-ECHO on a schedule, with the reason a node is down" src="docs/screenshots/0.20/light/node-health.png">
+</picture>
+
+**Node health settings: schedule and webhook alerts**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/0.20/dark/config-node-health.png">
+  <img alt="Node health settings: schedule and webhook alerts" src="docs/screenshots/0.20/light/config-node-health.png">
+</picture>
+
 **Dicom Router: a rule that watches a folder for DICOM files**
 
 <picture>
