@@ -571,12 +571,19 @@ class RouterScheduler:
                 target = config.get_remote(rule.pdf_destination_id)
                 if target is not None:
                     parts.append(f"to={target.name}")
+                    parts.append("via=" + ("stow-rs" if target.dicomweb_url and target.store_method == "stow-rs" else "dimse"))
             else:
                 source = config.get_remote(rule.source_remote_id)
                 parts.append(f"node={source.name if source else '(removed)'}")
                 names = [node.name for node in (config.get_remote(rid) for rid in rule.destination_remote_ids) if node is not None]
                 if names:
                     parts.append("to=" + ",".join(names)[:80])
+                web = []
+                if source is not None and source.dicomweb_url:
+                    web += (["qido-rs"] if source.query_method == "qido-rs" else []) + (["wado-rs"] if source.retrieve_method == "wado-rs" else [])
+                if any(node.dicomweb_url and node.store_method == "stow-rs" for node in (config.get_remote(rid) for rid in rule.destination_remote_ids) if node is not None):
+                    web.append("stow-rs")
+                parts.append("via=" + (",".join(web) or "dimse"))
             if run is not None:
                 parts.append(f"matched={run.matched_count} new={run.new_count}")
                 outcomes: dict[str, int] = {}

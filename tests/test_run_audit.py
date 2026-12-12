@@ -93,3 +93,23 @@ def test_a_run_through_the_app_writes_one_entry(tmp_path) -> None:
         runs = [row for row in app.state.audit.entries() if str(row.get("action", "")).startswith("Run ")]
     assert len(runs) == 1  # the query is not a run
     assert "node=pacs" in runs[0]["detail"] and "result=fail" in runs[0]["detail"]
+
+
+def test_the_entry_says_whether_dicomweb_or_dimse_was_used() -> None:
+    plain = RemoteNode(name="Main PACS", ae_title="QR_SCP", host="h", port=104)
+    web = RemoteNode(
+        name="Web PACS", ae_title="W", host="h", port=104, dicomweb_url="https://pacs.example/dicom-web",
+        query_method="qido-rs", retrieve_method="wado-rs", store_method="stow-rs",
+    )
+    _, detail = describe_run("anonymize", {"action": "run"}, _result(True), plain)
+    assert "via=dimse" in detail
+    _, detail = describe_run("anonymize", {"action": "run"}, _result(True), web)
+    assert "via=qido-rs,wado-rs" in detail  # the Anonymizer does not store over DICOMweb
+    _, detail = describe_run("dicom-cleaner", {"action": "run"}, _result(True), web)
+    assert "via=qido-rs,wado-rs,stow-rs" in detail
+    sent = {"action": "run", "destination_remote_id": web.id, "_remotes": {web.id: web}}
+    _, detail = describe_run("dicom-cleaner", sent, _result(True), plain)
+    assert "to=Web PACS" in detail and "via=stow-rs" in detail  # reads over DIMSE, sends over STOW-RS
+    _, detail = describe_run("send-image", {}, _result(True), web)
+    assert "via=" not in detail  # DIMSE-only tools say nothing
+    assert "pacs.example" not in detail and "Authorization" not in detail
