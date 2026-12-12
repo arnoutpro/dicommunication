@@ -62,6 +62,23 @@
         <p class="hint"><strong>Auto</strong> tries C-GET first. If the PACS does not support it, or answers with an error and sends nothing, it falls back to C-MOVE (when Accept C-STORE is on) and remembers for ten minutes which one worked. Choose <strong>C-GET only</strong> or <strong>C-MOVE only</strong> to force one, for example when you already know your PACS only does C-MOVE, or when you want a failed C-GET reported instead of retried with C-MOVE.</p>
       </div>
     </div>
+    <details class="advanced" {% if editing and editing.tls %}open{% endif %}>
+      <summary>DICOM TLS (optional)</summary>
+      <div class="fields">
+        {{ check("Use TLS", "tls", "tls", (editing.tls if editing else False), "Connect to this node's DICOM port over TLS. Off by default: leave it off for a node that speaks plain DICOM. Test connection explains in plain words why a TLS connection fails.") }}
+        {{ check("Verify certificate", "tls_verify", "tls_verify", (editing.tls_verify if editing else True), "Check the node's certificate. Untick only for a lab node with a self-signed certificate.") }}
+        {{ check("Check host name", "tls_check_hostname", "tls_check_hostname", (editing.tls_check_hostname if editing else True), "Also check that the certificate is made out for the address used above. Untick when the PACS certificate carries another name.") }}
+        {% call field("CA certificate file", "tls_ca_file", "A PEM file on this computer with the certificate of the authority that issued the node's certificate (or the node's own certificate, if it is self-signed). Empty uses the authorities this computer already trusts. Not exported with the settings.", wide=True) %}
+        <input id="tls_ca_file" name="tls_ca_file" class="w-lg" placeholder="/etc/ssl/pacs-ca.pem" value="{{ editing.tls_ca_file if editing else '' }}">
+        {% endcall %}
+        {% call field("Client certificate file", "tls_client_cert", "Only for a node that wants this side to identify itself (mutual TLS): a PEM file with this workstation's certificate. Not exported with the settings.", wide=True) %}
+        <input id="tls_client_cert" name="tls_client_cert" class="w-lg" placeholder="/etc/ssl/dicommunication.pem" value="{{ editing.tls_client_cert if editing else '' }}">
+        {% endcall %}
+        {% call field("Client key file", "tls_client_key", "The private key of the client certificate, as an unencrypted PEM file. Leave empty when the key is in the certificate file. The key stays where it is; only its path is stored here, and not exported.", wide=True) %}
+        <input id="tls_client_key" name="tls_client_key" class="w-lg" placeholder="/etc/ssl/dicommunication.key" value="{{ editing.tls_client_key if editing else '' }}">
+        {% endcall %}
+      </div>
+    </details>
     <details class="advanced" {% if editing and editing.dicomweb_url %}open{% endif %}>
       <summary>DICOMweb (optional)</summary>
       <div class="fields">
@@ -149,6 +166,7 @@
             <span class="badge">{{ remote.kind_label }}</span>
             {% if remote.provides_mwl %}<span class="badge">MWL</span>{% endif %}
             {% if remote.retrieve_method != 'auto' %}<span class="badge">{{ remote.retrieve_method | upper }} only</span>{% endif %}
+            {% if remote.tls %}<span class="badge" title="DICOM over TLS">TLS</span>{% endif %}
             {% if remote.dicomweb_url %}<span class="badge" title="{{ remote.dicomweb_url }}">DICOMweb{% if remote.query_method == 'qido-rs' %} · QIDO{% endif %}{% if remote.store_method == 'stow-rs' %} · STOW{% endif %}</span>{% endif %}
           </td>
           <td><code>{{ remote.ae_title }}</code></td>

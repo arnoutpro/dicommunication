@@ -47,7 +47,7 @@ try:  # 7z needs this; without it 7z files are reported, not read
 except ImportError:  # pragma: no cover
     py7zr = None
 
-from app.dicom_client import make_ae
+from app.dicom_client import connect, make_ae
 from app.stow import stow_datasets, use_stow
 from app.models import LocalAE, RemoteNode
 
@@ -1181,7 +1181,7 @@ def _associate(local: LocalAE, remote: RemoteNode, contexts: dict[str, list[str]
     ae = make_ae(local)
     for sop_class, syntaxes in contexts.items():
         ae.add_requested_context(sop_class, syntaxes)
-    return ae.associate(remote.connect_host, remote.port, ae_title=remote.ae_title)
+    return connect(ae, remote)
 
 
 def _release(assoc) -> None:
