@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.20.1
+
+A small release: a downloadable report of a node test.
 
 - **A downloadable report of a node test.** Under the result of *Test connection* a *Download a report (.txt)* link saves the node's connection settings and every check with its reason as one text file, for a ticket or a vendor. It holds no patient data, no DICOMweb Authorization header and no TLS file paths.
 
