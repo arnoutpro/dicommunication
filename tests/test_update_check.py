@@ -138,7 +138,38 @@ def test_the_pages_the_banner_and_the_switch(tmp_path, github) -> None:
         assert "v9.9.9" in status and "published 2030-01-02" in status
 
         client.post("/config/updates", data={}, follow_redirects=False)  # unticked: off
-        assert "is available" not in client.get("/about").text
+        assert "Install it the same way" not in client.get("/about").text  # no banner while it is off
+        assert "is available" not in client.get("/").text  # and no sidebar note
         assert client.post("/config/updates/check", follow_redirects=False).status_code == 303  # an explicit click still asks
         assert len(server.requests) == 2
         assert "Checked." in client.get("/config/updates?checked=1").text
+
+
+def test_the_about_page_has_a_check_button_that_works_while_the_daily_check_is_off(tmp_path, github) -> None:
+    server = github()
+    app = create_app(ConfigStore(tmp_path / "config"))
+    app.state.update_checker.url = server.url
+    with TestClient(app) as client:
+        about = client.get("/about").text
+        assert "Check for updates" in about and "Not checked yet" in about and server.requests == []
+
+        reply = client.post("/about/check-updates", follow_redirects=False)
+        assert reply.status_code == 303 and reply.headers["location"] == "/about?update=checked"
+        assert len(server.requests) == 1 and not app.state.update_checker.files.load_settings().enabled  # still off
+        after = client.get("/about?update=checked").text
+        assert "v9.9.9 is available." in after and "releases/tag/v9.9.9" in after
+        assert "is available" not in client.get("/").text  # no sidebar note while the daily check is off
+
+        server.payload = {"tag_name": "v0.0.1"}
+        client.post("/about/check-updates")
+        assert "This is the latest release (v0.0.1)" in client.get("/about?update=checked").text
+        server.status = 500
+        client.post("/about/check-updates")
+        assert "answered 500" in client.get("/about?update=checked").text
+
+
+def test_only_an_administrator_may_press_the_button(tmp_path, github) -> None:
+    from app.auth import ADMIN, policy_for
+
+    rule = policy_for("POST", "/about/check-updates")
+    assert rule is not None and rule.role == ADMIN
