@@ -13,9 +13,9 @@
 </header>
 {% if flash %}<div class="flash {{ 'ok' if flash_ok else 'fail' }}">{{ flash }}</div>{% endif %}
 
-<section class="panel step">
-  <header class="panel-head"><h2 class="step-title">Schedule</h2><a href="{{ href('/node-health') }}">Status</a></header>
-  <form method="post" action="{{ href('/config/node-health') }}" autocomplete="off">
+<form method="post" action="{{ href('/config/node-health') }}" autocomplete="off">
+  <section class="panel step">
+    <header class="panel-head"><h2 class="step-title">Schedule</h2><a href="{{ href('/node-health') }}">Status</a></header>
     <div class="fields">
       {{ check("Check the nodes on a schedule", "enabled", "enabled", settings.enabled, "While this is on, the app runs a C-ECHO against every node that is not left out of the health checks (see the node's settings), as long as the app is running.", wide=True) }}
       {% call field("Every", "interval_minutes", "How often the checks run. A check opens one short association per node.", unit="minutes") %}
@@ -26,7 +26,9 @@
       {% endcall %}
       {{ check("Tell when a node answers again", "notify_recovery", "notify_recovery", settings.notify_recovery, "Send a second message when a node that was down answers a check.", wide=True) }}
     </div>
-    <h3>Alerts</h3>
+  </section>
+  <section class="panel step">
+    <header class="panel-head"><h2 class="step-title">Alerts</h2></header>
     <p class="hint">Every change is written to the app log and to the <a href="{{ href('/config/audit') }}">audit log</a> (as "Node health"). A webhook URL adds a message to a chat channel or an alerting tool.</p>
     <div class="fields">
       {% call field("Webhook URL", "webhook_url", "The app POSTs JSON with a text field, which Slack, Mattermost and a Teams incoming webhook show as a message. It is kept in this app's data folder (not encrypted, like the rest of it), never shown again and never exported. Leave empty to keep what is stored.", wide=True) %}
@@ -39,12 +41,10 @@
     </div>
     <div class="form-actions">
       <button class="button primary" type="submit">Save</button>
+      {% if has_webhook %}
+      <button class="button" type="submit" formaction="{{ href('/config/node-health/test-webhook') }}" title="Sends one test message to the stored webhook URL. Unsaved changes above are not used.">Send a test message</button>
+      {% endif %}
     </div>
-  </form>
-  {% if has_webhook %}
-  <form method="post" action="{{ href('/config/node-health/test-webhook') }}">
-    <button class="button" type="submit" title="Sends one test message to the stored webhook URL.">Send a test message</button>
-  </form>
-  {% endif %}
-</section>
+  </section>
+</form>
 {% endblock %}
