@@ -8,153 +8,227 @@
     </span>
     <div>
       <h1>Dashboard</h1>
-      <p class="lede">This workstation, the nodes it talks to, and what they answered last.</p>
+      <p class="lede">The nodes this workstation talks to, how fast they answer, and what ran last.</p>
     </div>
   </div>
 </section>
 
-{% set failing = echo_board.rows | selectattr("status", "equalto", "fail") | list %}
-<section class="panel">
-  <header class="panel-head">
-    <h2>Status</h2>
-  </header>
-  <dl class="status-rows">
-    <div>
-      <dt>This workstation</dt>
-      <dd>
-        <code>{{ config.local.ae_title }}</code>
-        <span class="muted">{% if config.local.listener_paused and (config.local.mwl_scp_enabled or config.local.storage_scp_enabled) %}listen address{% else %}listening on{% endif %} {{ config.local.host }}:{{ config.local.port }} · timeout {{ config.local.timeout_seconds | int }}s{% if config.identities %} · {{ config.identities | length }} virtual AE{% if config.identities | length != 1 %}s{% endif %}{% endif %}</span>
-        <a href="{{ href('/config/local') }}">Edit</a>
-        {% set next_url = '/' %}{% include "partials/listener_toggle.html" %}
-      </dd>
-    </div>
-    <div>
-      <dt>Accept C-STORE</dt>
-      <dd>
+{% set rows = dash.rows %}
+{% set counts = dash.donut.counts %}
+{% set total = dash.donut.total %}
+{% if update_available %}
+<div class="flash ok"><strong>v{{ update_available.latest_version }} is available.</strong>{% if update_available.release_url %} <a href="{{ update_available.release_url }}" target="_blank" rel="noopener noreferrer">Release notes and installers</a>.{% endif %}</div>
+{% endif %}
+
+<div class="dash-kpis">
+  <section class="panel dash-kpi">
+    <header class="panel-head"><h2>Remote nodes</h2><a href="{{ href('/node-health') }}">Node health</a></header>
+    {% if total %}
+    <p class="dash-big">{{ counts.up }}<span> of {{ total }} answering</span></p>
+    <p class="dash-sub">
+      {% if counts.down %}<span class="badge fail">{{ counts.down }} not answering</span>
+      {% elif counts.unknown %}<span class="badge">{{ counts.unknown }} not checked</span>
+      {% else %}<span class="badge ok">All answering</span>{% endif %}
+      {% if counts.down and counts.unknown %}<span class="muted">{{ counts.unknown }} not checked</span>{% endif %}
+    </p>
+    <form autocomplete="off" method="post" action="{{ href('/echo-board/run') }}?return=home" class="dash-foot">
+      <button class="button compact" type="submit" data-busy-text="Running C-ECHO…">C-ECHO all nodes</button>
+    </form>
+    {% else %}
+    <p class="dash-big">0<span> nodes yet</span></p>
+    <p class="dash-sub muted">Add the PACS or modality you want to reach.</p>
+    <p class="dash-foot"><a class="button primary compact" href="{{ href('/config/remotes') }}">Add a remote node</a></p>
+    {% endif %}
+  </section>
+
+  <section class="panel dash-kpi">
+    <header class="panel-head"><h2>This workstation</h2><a href="{{ href('/config/local') }}">Edit</a></header>
+    <p class="dash-big"><code>{{ config.local.ae_title }}</code></p>
+    <p class="dash-sub muted">{% if config.local.listener_paused and (config.local.mwl_scp_enabled or config.local.storage_scp_enabled) %}listen address{% else %}listening on{% endif %} {{ config.local.host }}:{{ config.local.port }} · timeout {{ config.local.timeout_seconds }}s</p>
+    <p class="dash-sub">
+      <span class="dash-pair">C-STORE
         {% if storage_scp_running %}<span class="badge ok">Listening</span>
         {% elif config.local.storage_scp_enabled and config.local.listener_paused %}<span class="badge">Paused</span>
         {% elif config.local.storage_scp_enabled %}<span class="badge fail">Not listening</span>
-        {% else %}<span class="badge">Off</span>{% endif %}
-      </dd>
-    </div>
-    <div>
-      <dt>Worklist SCP</dt>
-      <dd>
+        {% else %}<span class="badge">Off</span>{% endif %}</span>
+      <span class="dash-pair">Worklist
         {% if mwl_scp_running %}<span class="badge ok">Listening</span>
         {% elif config.local.mwl_scp_enabled and config.local.listener_paused %}<span class="badge">Paused</span>
         {% elif config.local.mwl_scp_enabled %}<span class="badge fail">Not listening</span>
-        {% else %}<span class="badge">Off</span>{% endif %}
-      </dd>
-    </div>
-    <div>
-      <dt>Remote nodes</dt>
-      <dd>
-        {% if config.remotes %}
-        <span>{{ echo_board.total }} node{{ "" if echo_board.total == 1 else "s" }} · {{ echo_board.passed }} answering · {{ echo_board.failed }} not answering · {{ echo_board.unknown }} not checked</span>
-        <a href="{{ href('/config/remotes') }}">Manage</a>
-        <form autocomplete="off" method="post" action="{{ href('/echo-board/run') }}?return=home" class="inline">
-          <button class="button compact" type="submit" data-busy-text="Running C-ECHO…">C-ECHO all nodes</button>
-        </form>
-        {% else %}
-        <span class="muted">None yet.</span> <a href="{{ href('/config/remotes') }}">Add one</a>
-        {% endif %}
-      </dd>
-    </div>
-    <div>
-      <dt>Next step</dt>
-      <dd>
-        {% if not config.remotes %}
-        <span>Add the PACS, modality or test SCP you want to reach: its AE Title, host and port.</span>
-        <a class="button primary compact" href="{{ href('/config/remotes') }}">Add a remote node</a>
-        {% elif failing %}
-        <span>{{ failing | length }} {{ "node doesn't" if failing | length == 1 else "nodes don't" }} answer C-ECHO. Check the host is reachable with Network PING, then compare the Called AE and port with the remote side.</span>
-        <a class="button compact" href="{{ href('/tools/ping') }}?remote_id={{ failing[0].remote.id }}">Network PING {{ failing[0].remote.name }}</a>
-        {% elif echo_board.unknown %}
-        <span>{{ echo_board.unknown }} {{ "node hasn't" if echo_board.unknown == 1 else "nodes haven't" }} been checked yet. Run C-ECHO on all nodes to see which ones answer.</span>
-        {% else %}
-        <span>Every node answers C-ECHO. Go further with a C-FIND or C-STORE in the Testbench.</span>
-        <a class="button compact" href="{{ href('/testbench') }}">Open Testbench</a>
-        {% endif %}
-      </dd>
-    </div>
-  </dl>
-</section>
+        {% else %}<span class="badge">Off</span>{% endif %}</span>
+    </p>
+    <div class="dash-foot">{% set next_url = '/' %}{% include "partials/listener_toggle.html" %}</div>
+  </section>
 
-<section class="panel">
-  <header class="panel-head">
-    <h2>Remote DICOM nodes</h2>
-    <a href="{{ href('/echo-board') }}">C-ECHO board</a>
-  </header>
-  {% if config.remotes %}
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>Name</th>
-          <th>Called AE</th>
-          <th>Endpoint</th>
-          <th>Last C-ECHO</th>
-          <th><span class="visually-hidden">Actions</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in echo_board.rows %}
-        <tr>
-          <td>
-            <strong>{{ row.remote.name }}</strong>
-            {% if row.remote.provides_mwl %}<span class="badge">MWL</span>{% endif %}
-            {% if row.remote.notes %}<div class="muted small">{{ row.remote.notes }}</div>{% endif %}
-          </td>
-          <td><code>{{ row.remote.ae_title }}</code></td>
-          <td><code>{{ row.remote.connect_host }}:{{ row.remote.port }}</code></td>
-          <td>
-            {% if row.status == "pass" %}
-            <span class="badge ok">Echo OK</span>
-            {% elif row.status == "fail" %}
-            <span class="badge fail">Echo failed</span>
-            {% else %}
-            <span class="badge">Not checked</span>
-            {% endif %}
-            {% if row.result %}<span class="muted small">{{ row.result.started_at.strftime("%H:%M:%S") }}</span>{% endif %}
-          </td>
-          <td class="actions">
-            <a href="{{ href('/tools/ping') }}?remote_id={{ row.remote.id }}">PING</a>
-            <a href="{{ href('/tools/c-echo') }}?remote_id={{ row.remote.id }}">C-ECHO</a>
-            <a href="{{ href('/testbench') }}?remote_id={{ row.remote.id }}">Testbench</a>
-          </td>
-        </tr>
+  <section class="panel dash-kpi">
+    <header class="panel-head"><h2>Node health</h2><a href="{{ href('/config/node-health') }}">Settings</a></header>
+    {% if dash.monitoring.enabled %}
+    <p class="dash-big">On<span> every {{ dash.monitoring.interval_minutes }} min</span></p>
+    <p class="dash-sub muted">A node counts as down after {{ dash.monitoring.failures_before_alert }} failed {{ 'check' if dash.monitoring.failures_before_alert == 1 else 'checks' }} in a row.{% if dash.next_due %} Next check {{ dash.next_due.strftime('%H:%M') }} UTC.{% endif %}</p>
+    {% else %}
+    <p class="dash-big">Off</p>
+    <p class="dash-sub muted">Switch it on to keep a history and get an alert when a node stops answering.</p>
+    {% endif %}
+    <p class="dash-foot"><a class="button compact" href="{{ href('/node-health') }}">Open node health</a></p>
+  </section>
+
+  <section class="panel dash-kpi">
+    <header class="panel-head"><h2>Dicom Router</h2><a href="{{ href('/router') }}">Rules</a></header>
+    {% if dash.router.total %}
+    <p class="dash-big">{{ dash.router.running }}<span> running</span></p>
+    <p class="dash-sub muted">{{ dash.router.total }} rule{{ '' if dash.router.total == 1 else 's' }}{% if dash.router.paused %} · {{ dash.router.paused }} paused{% endif %}{% if dash.router.stopped %} · {{ dash.router.stopped }} stopped{% endif %}</p>
+    {% else %}
+    <p class="dash-big">0<span> rules</span></p>
+    <p class="dash-sub muted">Forward studies from one node to another on a schedule.</p>
+    {% endif %}
+    <p class="dash-foot"><a class="button compact" href="{{ href('/router') }}">Open the router</a></p>
+  </section>
+</div>
+
+<div class="dash-grid">
+  <section class="panel">
+    <header class="panel-head">
+      <h2>Answer time{% if dash.chart %} <span class="muted">last {{ dash.chart.hours | round | int }} h, UTC</span>{% endif %}</h2>
+      <a href="{{ href('/node-health') }}">Node health</a>
+    </header>
+    {% if dash.chart %}
+    {% set c = dash.chart %}
+    <svg class="dash-chart" viewBox="0 0 {{ c.width }} {{ c.height }}" role="img" aria-label="Answer time in milliseconds of each node over the last {{ c.hours | round | int }} hours">
+      {% for t in c.y_ticks %}
+      <line class="grid" x1="{{ c.left }}" x2="{{ c.right }}" y1="{{ t.y }}" y2="{{ t.y }}"></line>
+      <text class="axis" x="{{ c.left - 6 }}" y="{{ t.y + 4 }}" text-anchor="end">{{ t.label }}</text>
+      {% endfor %}
+      {% for t in c.x_ticks %}
+      <text class="axis" x="{{ t.x }}" y="{{ c.height - 8 }}" text-anchor="{{ 'start' if loop.first else 'end' if loop.last else 'middle' }}">{{ t.label }}</text>
+      {% endfor %}
+      {% for s in c.series %}
+      {% if s.single %}<circle class="pt c{{ s.color }}" cx="{{ s.x }}" cy="{{ s.y }}" r="2.5"><title>{{ s.name }}</title></circle>
+      {% else %}<path class="line c{{ s.color }}" d="{{ s.path }}"><title>{{ s.name }}</title></path>{% endif %}
+      {% endfor %}
+      {% for f in c.fails %}<path class="fail-mark" d="M{{ f.x - 3 }},{{ f.y - 6 }} l6,6 m0,-6 l-6,6"><title>{{ f.name }} did not answer</title></path>{% endfor %}
+    </svg>
+    <ul class="dash-legend">
+      {% for row in rows if row.source == 'health' or row.average_ms is not none %}
+      <li><span class="sw c{{ row.color }}" aria-hidden="true"></span>{{ row.remote.name }}{% if row.average_ms is not none %} <span class="muted">{{ row.average_ms | round | int }} ms average</span>{% endif %}</li>
+      {% endfor %}
+      {% if c.fails %}<li><span class="fail-text" aria-hidden="true">✕</span> a check that got no answer</li>{% endif %}
+    </ul>
+    {% else %}
+    <div class="empty">
+      {% if dash.monitoring.enabled %}
+      <strong>No checks yet</strong>
+      <p>The first round of Node health runs shortly. The answer time of every node is drawn here.</p>
+      {% else %}
+      <strong>Node health is off</strong>
+      <p>Switch it on to see how fast every node answers, and for how much of the day, right here.</p>
+      <a class="button compact" href="{{ href('/config/node-health') }}">Switch on Node health</a>
+      {% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+  <div class="dash-stack">
+  <section class="panel">
+    <header class="panel-head"><h2>Node status</h2></header>
+    {% if total %}
+    {% set d = dash.donut %}
+    <div class="dash-donut-wrap">
+      <svg class="dash-donut" viewBox="0 0 140 140" role="img" aria-label="{{ counts.up }} of {{ total }} nodes answering">
+        <circle class="track" cx="70" cy="70" r="{{ d.radius }}"></circle>
+        {% for s in d.segments %}
+        <circle class="seg {{ s.state }}" cx="70" cy="70" r="{{ d.radius }}" stroke-dasharray="{{ s.dash }} {{ s.gap }}" stroke-dashoffset="{{ s.offset }}" transform="rotate(-90 70 70)"></circle>
         {% endfor %}
-      </tbody>
-    </table>
+        <text class="big" x="70" y="72" text-anchor="middle">{{ total }}</text>
+        <text class="small" x="70" y="90" text-anchor="middle">node{{ '' if total == 1 else 's' }}</text>
+      </svg>
+      <ul class="dash-legend dash-legend-col">
+        {% for item in d.legend %}<li><span class="sw s-{{ item.state }}" aria-hidden="true"></span>{{ item.label }} <strong>{{ item.count }}</strong></li>{% endfor %}
+      </ul>
+    </div>
+    {% else %}
+    <p class="muted">No nodes yet.</p>
+    {% endif %}
+  </section>
+
+    <section class="panel">
+      <header class="panel-head"><h2>Next step</h2></header>
+      <p class="dash-next">
+        {% if not config.remotes %}Add the PACS, modality or test SCP you want to reach: its AE Title, host and port.
+        {% elif dash.failing %}{{ dash.failing | length }} {{ "node doesn't" if dash.failing | length == 1 else "nodes don't" }} answer. Check the host is reachable with Network PING, then compare the Called AE and port in the node's settings.
+          <a class="button compact" href="{{ href('/tools/ping') }}?remote_id={{ dash.failing[0].remote.id }}">Network PING {{ dash.failing[0].remote.name }}</a>
+        {% elif counts.unknown %}{{ counts.unknown }} {{ "node hasn't" if counts.unknown == 1 else "nodes haven't" }} been checked yet. Run C-ECHO on all nodes to see which ones answer.
+        {% else %}Every node answers. Go further with a C-FIND or C-STORE in the Testbench.
+          <a class="button compact" href="{{ href('/testbench') }}">Open Testbench</a>{% endif %}
+      </p>
+    </section>
   </div>
-  {% else %}
-  <div class="empty">
-    <strong>No remote nodes yet</strong>
-    <p>Add the PACS or modality AE Title, host, and port on the configuration screen.</p>
-  </div>
-  {% endif %}
-</section>
+</div>
 
 <section class="panel">
-  <header class="panel-head">
-    <h2>Recent results</h2>
-  </header>
-  {% if results %}
-  <ul class="timeline">
-    {% for item in results %}
-    <li>
-      <span class="badge {% if item.ok %}ok{% else %}fail{% endif %}">{% if item.ok %}Pass{% else %}Fail{% endif %}</span>
-      <div>
-        <strong>{{ display_tool_name(item.tool_name) }}</strong>
-        {% if item.remote_name %}<span class="muted">→ {{ item.remote_name }}</span>{% endif %}
-        <p>{{ item.summary }}</p>
-      </div>
-      <time>{{ item.started_at.strftime("%H:%M:%S") }}</time>
-    </li>
-    {% endfor %}
-  </ul>
-  {% else %}
-  <p class="muted">No tests have been run yet. Start with Network PING, then C-ECHO.</p>
-  {% endif %}
-</section>
+    <header class="panel-head"><h2>Nodes</h2><a href="{{ href('/echo-board') }}">C-ECHO board</a></header>
+    {% if rows %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Status</th><th>Name</th><th>Last 24 h</th><th>Answer</th><th>Last check</th><th><span class="visually-hidden">Actions</span></th></tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td>
+              {% if row.state == 'up' %}<span class="badge ok">{{ 'Failing' if row.failing else 'Up' }}</span>
+              {% elif row.state == 'down' %}<span class="badge fail">Down</span>
+              {% elif row.state == 'off' %}<span class="badge">Left out</span>
+              {% else %}<span class="badge">Not checked</span>{% endif %}
+            </td>
+            <td><strong>{{ row.remote.name }}</strong>{% if row.remote.provides_mwl %} <span class="badge">MWL</span>{% endif %}
+              <div class="muted small"><code>{{ row.remote.ae_title }}</code> · <code>{{ row.remote.connect_host }}:{{ row.remote.port }}</code></div>
+              {% if row.state == 'down' and row.message %}<div class="fail-text small">{{ row.message }}</div>{% elif row.remote.notes %}<div class="muted small">{{ row.remote.notes }}</div>{% endif %}</td>
+            <td>
+              {% if row.uptime is not none %}
+              <span class="strip" role="img" aria-label="{{ row.uptime }} % of the checks in the last day passed">{% for cell in row.strip %}<i class="{{ cell }}"></i>{% endfor %}</span>
+              <span class="small">{{ row.uptime }} %</span>
+              {% else %}<span class="muted">-</span>{% endif %}
+            </td>
+            <td>{% if row.last_ms is not none %}{{ row.last_ms | round | int }} ms{% else %}<span class="muted">-</span>{% endif %}</td>
+            <td>{% if row.last_checked %}<time>{{ row.last_checked.strftime('%H:%M:%S') }}</time> <span class="muted small">UTC</span>{% else %}<span class="muted">never</span>{% endif %}</td>
+            <td class="actions">
+              <a href="{{ href('/tools/ping') }}?remote_id={{ row.remote.id }}">PING</a>
+              <a href="{{ href('/tools/c-echo') }}?remote_id={{ row.remote.id }}">C-ECHO</a>
+              <a href="{{ href('/testbench') }}?remote_id={{ row.remote.id }}">Testbench</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty">
+      <strong>No remote nodes yet</strong>
+      <p>Add the PACS or modality AE Title, host, and port on the configuration screen.</p>
+      <a class="button primary compact" href="{{ href('/config/remotes') }}">Add a remote node</a>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <header class="panel-head"><h2>Recent results</h2></header>
+    {% if results %}
+    <ul class="timeline">
+      {% for item in results[:6] %}
+      <li>
+        <span class="badge {% if item.ok %}ok{% else %}fail{% endif %}">{% if item.ok %}Pass{% else %}Fail{% endif %}</span>
+        <div>
+          <strong>{{ display_tool_name(item.tool_name) }}</strong>
+          {% if item.remote_name %}<span class="muted">→ {{ item.remote_name }}</span>{% endif %}
+          <p>{{ item.summary }}</p>
+        </div>
+        <time>{{ item.started_at.strftime("%H:%M:%S") }}</time>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">No tests have been run yet. Start with Network PING, then C-ECHO.</p>
+    {% endif %}
+  </section>
 {% endblock %}

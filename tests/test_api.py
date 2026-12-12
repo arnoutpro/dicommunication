@@ -13,11 +13,11 @@ def test_health_and_pages(client) -> None:
     assert b"Arnout.pro Dicommunication Tool" in home.content
     assert f"v{__version__}".encode() in home.content
     assert b"nav-children" in home.content
-    assert b'data-nav-id="connectivity"' in home.content
+    assert b'data-nav-id="sec-overview"' in home.content
     assert b"sidebar" in home.content
     assert b"topbar" in home.content
     assert b'class="tab-row"' in home.content
-    assert b'class="tab-item active"' in home.content
+    assert b'class="tab-item"' in home.content  # the dashboard selects no tab
     assert b'id="theme-toggle"' in home.content
     assert b'data-theme-option="light"' in home.content
     assert b'data-theme-option="dark"' in home.content
@@ -28,7 +28,7 @@ def test_health_and_pages(client) -> None:
     # Configured nodes and Logs now live under the Configuration tab only.
     assert b'href="/logs"' not in home.content
     assert b"DIMSE" in home.content
-    assert b"Connectivity" in home.content
+    assert b"Overview" in home.content
     assert b"<details" not in home.content
     assert b"C-FIND Advanced" not in home.content
     assert b"Dicomtag Analytics" in home.content
@@ -109,7 +109,7 @@ def test_health_and_pages(client) -> None:
     assert b"HL7 send" not in advanced.content
     assert b'class="tab-item active"' in advanced.content
     assert b"One patient per PDF" in pdf_store.content
-    assert b'data-nav-id="dimse"' in pdf_store.content
+    assert b'data-nav-id="sec-dicom"' in pdf_store.content
 
 
 def test_shared_layout_is_dense() -> None:

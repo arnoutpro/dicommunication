@@ -11,7 +11,10 @@ from app.shell import (
     TAB_ANONYMIZER,
     TAB_CLEANER,
     TAB_CONFIG,
-    TAB_DICOMM,
+    TAB_DIMSE,
+    TAB_FHIR,
+    TAB_HL7,
+    TAB_HOME,
     TAB_IMPORT,
     TAB_ORDER,
     TAB_ROUTER,
@@ -20,12 +23,16 @@ from app.shell import (
 
 
 def test_active_tab_maps_nav_and_tool_id() -> None:
-    assert active_tab("home") == TAB_DICOMM
-    assert active_tab("testbench") == TAB_DICOMM
-    assert active_tab("echo-board") == TAB_DICOMM
-    assert active_tab("worklist") == TAB_DICOMM
-    assert active_tab("tools") == TAB_DICOMM
-    assert active_tab("tools", "c-echo") == TAB_DICOMM
+    assert active_tab("home") == TAB_HOME
+    assert active_tab("echo-board") == TAB_HOME
+    assert active_tab("health") == TAB_HOME
+    assert active_tab("testbench") == TAB_DIMSE
+    assert active_tab("worklist") == TAB_DIMSE
+    assert active_tab("tools") == TAB_DIMSE
+    assert active_tab("tools", "c-echo") == TAB_DIMSE
+    assert active_tab("tools", "hl7-send") == TAB_HL7
+    assert active_tab("tools", "hl7-analyzer") == TAB_HL7
+    assert active_tab("tools", "fhir-analyzer") == TAB_FHIR
     assert active_tab("tools", "c-find-advanced") == TAB_ANALYTICS
     assert active_tab("tools", "anonymize") == TAB_ANONYMIZER
     assert active_tab("tools", "dicom-cleaner") == TAB_CLEANER
@@ -36,14 +43,13 @@ def test_active_tab_maps_nav_and_tool_id() -> None:
     assert active_tab("config-identities") == TAB_CONFIG
     assert active_tab("config-remotes") == TAB_CONFIG
     assert active_tab("logs") == TAB_CONFIG
-    # Pages that aren't part of one product (About, Help) fall back to the
-    # Dicommunication tab rather than leaving nothing selected.
-    assert active_tab("about") == TAB_DICOMM
-    assert active_tab("help") == TAB_DICOMM
+    # Pages that aren't part of one protocol (the dashboard, About, Help) sit behind the logo and select no tab.
+    assert active_tab("about") == TAB_HOME
+    assert active_tab("help") == TAB_HOME
 
 
 def test_every_page_shows_the_tab_row_with_one_active_tab(client) -> None:
-    for path in ("/", "/testbench", "/tools/c-find-advanced", "/tools/anonymize", "/tools/dicom-import", "/router"):
+    for path in ("/testbench", "/tools/hl7-send", "/tools/fhir-analyzer", "/tools/c-find-advanced", "/tools/anonymize", "/tools/dicom-import", "/router"):
         response = client.get(path)
         assert response.status_code == 200, path
         body = response.text
@@ -60,10 +66,11 @@ def test_configuration_is_a_sidebar_item_not_a_product_tab(client) -> None:
         assert '<nav class="tab-row"' in body and 'href="/config"' not in body.split('<nav class="tab-row"')[1].split("</nav>")[0], path
 
 
-def test_dicommunication_tab_active_on_home(client) -> None:
+def test_the_dashboard_selects_no_tab_and_the_protocol_tabs_lead_the_row(client) -> None:
     body = client.get("/").text
-    assert '<a href="/" class="tab-item active">' in body
-    assert "</svg>Dicommunication</a>" in body
+    assert 'class="tab-item active"' not in body
+    assert TAB_ORDER[:3] == (TAB_DIMSE, TAB_HL7, TAB_FHIR)
+    assert body.index("</svg>DIMSE</a>") < body.index("</svg>HL7</a>") < body.index("</svg>FHIR</a>") < body.index("</svg>Dicomtag Analytics</a>")
 
 
 def test_analytics_tab_active_and_isolated(client) -> None:
@@ -72,7 +79,7 @@ def test_analytics_tab_active_and_isolated(client) -> None:
     assert "</svg>Dicomtag Analytics</a>" in body
     assert "Configured nodes" not in body
     assert 'href="/logs"' not in body
-    assert 'href="/testbench"' not in body
+    assert "Test a node" not in body
 
 
 def test_anonymizer_tab_active_and_isolated(client) -> None:
@@ -80,7 +87,7 @@ def test_anonymizer_tab_active_and_isolated(client) -> None:
     assert '<a href="/tools/anonymize" class="tab-item active">' in body
     assert "</svg>Dicom Anonymizer</a>" in body
     assert "Configured nodes" not in body
-    assert 'href="/testbench"' not in body
+    assert "Test a node" not in body
 
 
 def test_cleaner_tab_active_and_isolated(client) -> None:
@@ -88,7 +95,7 @@ def test_cleaner_tab_active_and_isolated(client) -> None:
     assert '<a href="/tools/dicom-cleaner" class="tab-item active">' in body
     assert "</svg>Dicom Cleaner</a>" in body
     assert "Configured nodes" not in body
-    assert 'href="/testbench"' not in body
+    assert "Test a node" not in body
 
 
 def test_import_tab_is_last_below_the_cleaner_and_isolated(client) -> None:
@@ -98,7 +105,7 @@ def test_import_tab_is_last_below_the_cleaner_and_isolated(client) -> None:
     assert "</svg>Dicom Import</a>" in body
     assert body.index("</svg>Dicom Cleaner</a>") < body.index("</svg>Dicom Import</a>")
     assert "Configured nodes" not in body
-    assert 'href="/testbench"' not in body
+    assert "Test a node" not in body
 
 
 def test_router_tab_active_and_isolated(client) -> None:
@@ -106,7 +113,7 @@ def test_router_tab_active_and_isolated(client) -> None:
     assert '<a href="/router" class="tab-item active">' in body
     assert "</svg>Dicom Router</a>" in body
     assert "Configured nodes" not in body
-    assert 'href="/testbench"' not in body
+    assert "Test a node" not in body
 
 
 def test_config_tab_active_and_holds_logs(client) -> None:
@@ -128,11 +135,10 @@ def test_configuration_not_duplicated_on_every_product_tab(client) -> None:
         assert "Configured nodes" not in body, path
 
 
-def test_dicommunication_tab_sidebar_has_test_tools_but_not_promoted_products(client) -> None:
-    body = client.get("/").text
-    assert "Testbench" in body
-    assert "C-ECHO board" in body
-    assert "Worklist" in body
+def test_dimse_tab_sidebar_has_test_tools_but_not_promoted_products(client) -> None:
+    body = client.get("/testbench").text
+    assert "Testbench" in body and "Worklist" in body
+    assert "C-ECHO board" in client.get("/").text  # the overview pages sit behind the logo
     # Dicomtag Analytics/Anonymizer/Cleaner are promoted to their own tabs —
     # each href appears exactly once, as that tab's own link in the tab
     # row, not a second time in the Dicommunication tab's tool list.

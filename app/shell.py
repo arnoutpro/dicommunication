@@ -58,7 +58,10 @@ def profile_window_title(profile: str) -> str:  # noqa: ARG001 — kept for laun
 # Tabs (Phase 2)
 # ---------------------------------------------------------------------------
 
-TAB_DICOMM = "dicommunication"
+TAB_DIMSE = "dimse"
+TAB_HL7 = "hl7"
+TAB_FHIR = "fhir"
+TAB_HOME = "home"  # the dashboard and its overview pages: behind the logo, not a tab in the row
 TAB_ANALYTICS = "analytics"
 TAB_ANONYMIZER = "anonymizer"
 TAB_ROUTER = "router"
@@ -70,10 +73,13 @@ TAB_CONFIG = "config"
 # The tab row lists the products. Configuration is shared by all of them, so
 # it isn't a tab: it opens from a button in the top bar (DESIGN.md: Help and
 # Config on the right), and its pages still get TAB_CONFIG for their sidebar.
-TAB_ORDER = (TAB_DICOMM, TAB_ANALYTICS, TAB_ANONYMIZER, TAB_ROUTER, TAB_SEND, TAB_CLEANER, TAB_IMPORT)
+TAB_ORDER = (TAB_DIMSE, TAB_HL7, TAB_FHIR, TAB_ANALYTICS, TAB_ANONYMIZER, TAB_ROUTER, TAB_SEND, TAB_CLEANER, TAB_IMPORT)
 
 TAB_LABELS = {
-    TAB_DICOMM: PRODUCT_DICOMM,
+    TAB_DIMSE: "DIMSE",
+    TAB_HL7: "HL7",
+    TAB_FHIR: "FHIR",
+    TAB_HOME: PRODUCT_DICOMM,
     TAB_ANALYTICS: PRODUCT_ANALYTICS,
     TAB_ANONYMIZER: "Dicom Anonymizer",
     TAB_ROUTER: "Dicom Router",
@@ -85,7 +91,10 @@ TAB_LABELS = {
 
 # Where each tab's own link in the tab row goes.
 TAB_HREFS = {
-    TAB_DICOMM: "/",
+    TAB_DIMSE: "/testbench",
+    TAB_HL7: "/tools/hl7-send",
+    TAB_FHIR: "/tools/fhir-analyzer",
+    TAB_HOME: "/",
     TAB_ANALYTICS: "/tools/c-find-advanced",
     TAB_ANONYMIZER: "/tools/anonymize",
     TAB_ROUTER: "/router",
@@ -116,7 +125,12 @@ _CONFIG_NAV_VALUES = frozenset(
     }
 )
 
+_DIMSE_NAV_VALUES = frozenset({"testbench", "worklist"})
+
 _TOOL_ID_TABS = {
+    "hl7-send": TAB_HL7,
+    "hl7-analyzer": TAB_HL7,
+    "fhir-analyzer": TAB_FHIR,
     "c-find-advanced": TAB_ANALYTICS,
     "anonymize": TAB_ANONYMIZER,
     "dicom-cleaner": TAB_CLEANER,
@@ -127,9 +141,9 @@ _TOOL_ID_TABS = {
 
 def active_tab(nav: str, tool_id: str | None = None) -> str:
     """Which tab a page belongs under, from the `nav`/`tool_id` it already
-    passes to `page()`. Pages that aren't part of any product in particular
-    (About, Help) fall back to the Dicommunication tab rather than leaving
-    the tab row with nothing selected.
+    passes to `page()`. Pages that aren't part of one protocol in particular (the
+    dashboard, About, Help) sit behind the logo and select no tab, like
+    Configuration.
     """
     if nav in _CONFIG_NAV_VALUES:
         return TAB_CONFIG
@@ -137,4 +151,69 @@ def active_tab(nav: str, tool_id: str | None = None) -> str:
         return TAB_ROUTER
     if nav == "tools" and tool_id in _TOOL_ID_TABS:
         return _TOOL_ID_TABS[tool_id]
-    return TAB_DICOMM
+    if nav == "tools" or nav in _DIMSE_NAV_VALUES:
+        return TAB_DIMSE
+    return TAB_HOME
+
+
+# ---------------------------------------------------------------------------
+# Each tab's sidebar, grouped by what the person is doing
+# ---------------------------------------------------------------------------
+
+# (id, label, open by default, entries). An entry is ("page", label, href, nav) for a page of its own, or
+# ("tool", tool_id) for a registered tool, which brings its own name. A tool that is not listed anywhere still appears,
+# under "More" in the DIMSE tab, so a new tool never disappears from the menu.
+TAB_SECTIONS = {
+    TAB_HOME: (
+        ("overview", "Overview", True, (
+            ("page", "Dashboard", "/", "home"),
+            ("page", "C-ECHO board", "/echo-board", "echo-board"),
+            ("page", "Node health", "/node-health", "health"),
+        )),
+    ),
+    TAB_DIMSE: (
+        ("test", "Test a node", True, (
+            ("page", "Testbench", "/testbench", "testbench"),
+            ("tool", "ping"),
+            ("tool", "c-echo"),
+            ("tool", "dicomweb"),
+        )),
+        ("dicom", "Query, store and edit", True, (
+            ("tool", "c-find"),
+            ("tool", "mwl-find"),
+            ("page", "Worklist", "/worklist", "worklist"),
+            ("tool", "c-store"),
+            ("tool", "send-image"),
+            ("tool", "pdf-store"),
+            ("tool", "tag-editor"),
+            ("tool", "dicom-compare"),
+        )),
+    ),
+    TAB_HL7: (("hl7", "HL7", True, (("tool", "hl7-send"), ("tool", "hl7-analyzer"))),),
+    TAB_FHIR: (("fhir", "FHIR", True, (("tool", "fhir-analyzer"),)),),
+}
+
+
+def sidebar_sections(tools, tab: str = TAB_DIMSE) -> list[dict]:
+    """The sections of ``tab``'s menu with their entries resolved to labels and links. ``tools`` are the registered tools."""
+    by_id = {tool.id: tool for tool in tools}
+    sections: list[dict] = []
+    for section_id, label, is_open, entries in TAB_SECTIONS.get(tab, ()):
+        items = []
+        for entry in entries:
+            if entry[0] == "page":
+                _kind, name, href, nav = entry
+                items.append({"label": name, "href": href, "nav": nav, "tool_id": ""})
+            elif entry[1] in by_id:
+                items.append({"label": by_id[entry[1]].name, "href": f"/tools/{entry[1]}", "nav": "", "tool_id": entry[1]})
+        if items:
+            sections.append({"id": section_id, "label": label, "open": is_open, "links": items})
+    if tab == TAB_DIMSE:
+        placed = {entry[1] for sections_ in TAB_SECTIONS.values() for _i, _l, _o, entries in sections_ for entry in entries if entry[0] == "tool"}
+        leftovers = [tool for tool in tools if tool.id not in placed]
+        if leftovers:
+            sections.append({
+                "id": "more", "label": "More", "open": True,
+                "links": [{"label": tool.name, "href": f"/tools/{tool.id}", "nav": "", "tool_id": tool.id} for tool in leftovers],
+            })
+    return sections

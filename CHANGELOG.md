@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **A new dashboard.** The first page now shows four tiles (remote nodes answering, this workstation with its listeners, Node health, Dicom Router), a chart of how fast every node answered over the last 24 hours (with a mark for every check that got no answer), a ring with the node status, and a table with a strip of the day's checks, the uptime, the last answer time and the last error per node. Without Node health the chart says so and offers to switch it on, and the status falls back to the last C-ECHO. The chart is drawn by the app itself; nothing is loaded from the internet.
+- **DIMSE, HL7 and FHIR have their own tabs.** The Dicommunication tab is gone: its tools are split over three tabs by protocol. *DIMSE* holds the Testbench, PING, C-ECHO, DICOMweb checks, C-FIND, MWL C-FIND, the Worklist, C-STORE, Send Image, PDF to DICOM, the Tag Editor and Tag Compare, in two groups (*Test a node* and *Query, store and edit*) with a search box (press `/` to jump to it, Enter opens the first match, Escape clears it). *HL7* holds HL7 send and the HL7 Analyzer, *FHIR* the FHIR Analyzer. The dashboard, the C-ECHO board and Node health sit behind the logo in the top left, under an *Overview* group, and select no tab.
+
 ## 0.21.3
 
 A small release: the macOS installer can check HTTPS certificates of public servers.

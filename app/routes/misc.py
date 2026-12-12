@@ -6,6 +6,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
 from app import __version__
+from app.dashboard import build_dashboard
 from app.echo_board import snapshot as echo_board_snapshot
 from app.paths import package_dir
 from app.routes._shared import page, templates
@@ -21,10 +22,11 @@ def health() -> dict[str, str]:
 
 @router.get("/", response_class=HTMLResponse)
 def dashboard(request: Request) -> HTMLResponse:
+    echo_board = echo_board_snapshot(request.app.state.store)
     return templates.TemplateResponse(
         request,
         "index.html",
-        page(request, nav="home", echo_board=echo_board_snapshot(request.app.state.store)),
+        page(request, nav="home", echo_board=echo_board, dash=build_dashboard(request, echo_board)),
     )
 
 

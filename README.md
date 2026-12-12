@@ -41,11 +41,11 @@ Open [http://127.0.0.1:8080](http://127.0.0.1:8080).
 
 The screenshots follow your GitHub theme (light or dark). They come from a demo setup with made-up nodes and patient names, not clinical data. All pages from 0.14, in both themes, are in [docs/screenshots/0.14](docs/screenshots/0.14); the pages added since are in [docs/screenshots/0.15](docs/screenshots/0.15) and [docs/screenshots/0.18](docs/screenshots/0.18).
 
-**Dashboard: this workstation, its remote nodes and their last C-ECHO**
+**Dashboard: remote nodes, answer time over the last day, this workstation and the router**
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/0.14/dark/dashboard.png">
-  <img alt="Dashboard: this workstation, its remote nodes and their last C-ECHO" src="docs/screenshots/0.14/light/dashboard.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/0.22/dark/dashboard.png">
+  <img alt="Dashboard: remote nodes, answer time over the last day, this workstation and the router" src="docs/screenshots/0.22/light/dashboard.png">
 </picture>
 
 **Dicomtag Analytics: query a PACS on any DICOM tag**
