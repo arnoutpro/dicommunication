@@ -43,6 +43,13 @@ class Qido:
                 if outer.mode == "html":
                     return self._send(200, b"<html>")
                 path = urlsplit(self.path).path
+                if outer.mode in ("paged", "ignores-offset", "breaks"):
+                    q = parse_qs(urlsplit(self.path).query)
+                    offset = int(q.get("offset", ["0"])[0]) if outer.mode != "ignores-offset" else 0
+                    if outer.mode == "breaks" and offset >= 3:
+                        return self._send(500, b"")
+                    rows = [{"0020000D": {"vr": "UI", "Value": [f"1.{n}"]}} for n in range(7)]
+                    return self._send(200, json.dumps(rows[offset : offset + 3]).encode())  # the server's own page size is 3
                 if path.endswith("/instances"):
                     body = [{"00080018": {"vr": "UI", "Value": [f"{SERIES}.{n}"]}} for n in (1, 2, 3)]
                 elif path.endswith("/series"):
@@ -177,3 +184,33 @@ def test_dicomtag_analytics_runs_over_qido(qido) -> None:
     assert result.ok, result.summary
     assert "2 studies" in result.summary or "returned 2" in result.summary
     assert "00100010=DOE*" in server.requests[-1]
+
+
+def test_every_page_is_fetched_with_offset_until_the_server_runs_out(qido) -> None:
+    server = qido("paged")
+    ident = build_identifier("STUDY", {}, ["StudyInstanceUID"])
+    found, error = qido_datasets(LOCAL, _node(server.url), ident, 1000)
+    assert error is None and [str(ds.StudyInstanceUID) for ds in found] == [f"1.{n}" for n in range(7)]
+    assert "offset" not in server.requests[0] and "offset=3" in server.requests[1] and "offset=6" in server.requests[2]
+    assert len(server.requests) == 4  # the last, empty page ends it
+
+
+def test_paging_stops_at_the_cap(qido) -> None:
+    server = qido("paged")
+    ident = build_identifier("STUDY", {}, ["StudyInstanceUID"])
+    found, error = qido_datasets(LOCAL, _node(server.url), ident, 4)
+    assert error is None and len(found) == 4
+    assert len(server.requests) == 2 and "limit=1" in server.requests[1]
+
+
+def test_a_server_that_ignores_offset_does_not_loop(qido) -> None:
+    server = qido("ignores-offset")
+    ident = build_identifier("STUDY", {}, ["StudyInstanceUID"])
+    found, error = qido_datasets(LOCAL, _node(server.url), ident, 1000)
+    assert error is None and len(found) == 3 and len(server.requests) == 2
+
+
+def test_a_failing_later_page_says_the_list_is_incomplete(qido) -> None:
+    ident = build_identifier("STUDY", {}, ["StudyInstanceUID"])
+    found, error = qido_datasets(LOCAL, _node(qido("breaks").url), ident, 1000)
+    assert len(found) == 3 and "HTTP 500" in error and "incomplete" in error
