@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A TLS node that refuses this side's certificate by closing the connection is now explained.** Some systems drop the alert that says why and just close the connection right after the handshake; the check behind *Test connection* then said only "Association aborted". It now says the node closed the connection during the TLS handshake and that it may have refused this side's certificate. This also fixes a test that failed on the Windows build.
+
 ## 0.21.0
 
 This release adds an optional update check.

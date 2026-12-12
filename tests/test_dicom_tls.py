@@ -296,3 +296,31 @@ def test_the_local_tls_rules_and_export(tmp_path) -> None:
     store.save_local(LocalAE(tls=True, tls_cert_file="/secure/cert.pem", tls_key_file="/secure/key.pem", tls_ca_file="/secure/ca.pem"))
     exported = json.dumps(export_settings(store, ["local"]))
     assert '"tls": true' in exported and "/secure" not in exported
+
+
+def test_a_node_that_closes_right_after_the_handshake_is_reported(pki) -> None:
+    """Some systems drop the alert that says why a certificate was refused and just close the connection."""
+    import socket as _socket
+    import ssl as _ssl
+    import threading as _threading
+
+    context = _ssl.SSLContext(_ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(pki["server"], pki["server_key"])
+    listener = _socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(2)
+    port = listener.getsockname()[1]
+
+    def serve() -> None:
+        conn, _ = listener.accept()
+        try:
+            context.wrap_socket(conn, server_side=True).close()  # handshake done, then gone, with no alert
+        except OSError:
+            pass
+
+    _threading.Thread(target=serve, daemon=True).start()
+    try:
+        reason = dicom_tls.probe(_node(port, tls=True, tls_ca_file=pki["ca"]))
+    finally:
+        listener.close()
+    assert reason and "closed the connection" in reason, reason

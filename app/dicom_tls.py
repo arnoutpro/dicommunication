@@ -113,7 +113,10 @@ def probe(remote: RemoteNode, timeout: float = 5.0) -> str | None:
                 # as an alert on the first read. A server that accepts says nothing, so the wait ends in a timeout.
                 secured.settimeout(0.5)
                 try:
-                    secured.recv(1)
+                    if secured.recv(1) == b"":
+                        # The node closed the connection right after the handshake, with no alert we could read (some
+                        # systems, Windows among them, drop it). A node that accepts waits for the DICOM request.
+                        return explain(ConnectionResetError(), remote)
                 except (TimeoutError, socket.timeout):
                     pass
                 return None
