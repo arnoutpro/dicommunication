@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.21.0
+
+This release adds an optional update check.
 
 - **An optional update check.** Configuration > Updates (off by default) looks once a day at GitHub's public release list. A newer release is shown on the About page and as a note in the sidebar, with a link to its release notes. It only tells: nothing is downloaded or installed, and the request carries nothing about this installation. *Check now* asks once even while the daily check is off.
 
