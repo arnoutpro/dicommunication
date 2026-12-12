@@ -111,5 +111,7 @@ def test_the_entry_says_whether_dicomweb_or_dimse_was_used() -> None:
     _, detail = describe_run("dicom-cleaner", sent, _result(True), plain)
     assert "to=Web PACS" in detail and "via=stow-rs" in detail  # reads over DIMSE, sends over STOW-RS
     _, detail = describe_run("send-image", {}, _result(True), web)
+    assert "via=stow-rs" in detail
+    _, detail = describe_run("pdf-store", {}, _result(True), web)
     assert "via=" not in detail  # DIMSE-only tools say nothing
     assert "pacs.example" not in detail and "Authorization" not in detail

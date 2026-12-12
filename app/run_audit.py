@@ -75,12 +75,13 @@ def actor_from_request(request: Request, trigger: str = "manual") -> dict[str, s
 
 
 # tool id -> the DICOMweb methods that tool can use ("query" QIDO-RS, "retrieve" WADO-RS, "store" STOW-RS). A tool
-# not listed here (Send Image, PDF to DICOM) is DIMSE only.
+# not listed here (PDF to DICOM) is DIMSE only.
 _WEB_STEPS: dict[str, tuple[str, ...]] = {
     "anonymize": ("query", "retrieve"),
     "dicom-cleaner": ("query", "retrieve", "store"),
     "tag-editor": ("query", "retrieve", "store"),
     "dicom-send": ("store",),
+    "send-image": ("store",),
     "dicomweb": ("store",),
 }
 

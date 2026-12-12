@@ -44,6 +44,8 @@ from app.dicom_client import (
 )
 from app.dicom_image import build_black_image_dataset
 from app.models import LocalAE, RemoteNode, ToolResult, ToolStep
+from app.qido import qido_datasets, use_qido
+from app.stow import stow_datasets, use_stow
 from app.tools.base import BaseTool, elapsed_ms
 from app.tools.find_keys import build_identifier, normalize_da, record_from_dataset
 from app.tools.registry import register
@@ -107,6 +109,49 @@ class SendImageTool(BaseTool):
             return self._patient_query(local, remote, options)
         return self._query(local, remote, options)
 
+    def _web_result(
+        self, remote: RemoteNode, started: float, step: ToolStep, summary: str, records: list[dict[str, Any]] | None = None
+    ) -> ToolResult:
+        return ToolResult(
+            tool_id=self.id,
+            tool_name=self.name,
+            ok=step.ok,
+            summary=summary if step.ok else step.message,
+            remote_id=remote.id,
+            remote_name=remote.name,
+            duration_ms=elapsed_ms(started),
+            steps=[step],
+            records=(records or []) if step.ok else [],
+        )
+
+    def _query_qido(
+        self, local: LocalAE, remote: RemoteNode, identifier: Dataset, started: float, *, patients: bool
+    ) -> ToolResult:
+        """The study (or patient) query for a node that is queried with QIDO-RS. QIDO-RS has no patient level, so
+        the patients are the distinct patients of the matching studies."""
+        query_started = time.perf_counter()
+        found, error = qido_datasets(local, remote, identifier, MAX_QUERY_RESULTS * (20 if patients else 1))
+        if error:
+            return self._web_result(remote, started, ToolStep(name="QIDO-RS", ok=False, message=error, duration_ms=elapsed_ms(query_started)), "")
+        records: list[dict[str, Any]] = []
+        if patients:
+            seen: set[tuple[str, str]] = set()
+            for dataset in found:
+                key = (_text(dataset, "PatientID"), _text(dataset, "PatientName"))
+                if key in seen or len(records) >= MAX_QUERY_RESULTS:
+                    continue
+                seen.add(key)
+                records.append({"PatientName": key[1], "PatientID": key[0], **BLANK_STUDY_COLUMNS})
+            noun = f"patient{'s' if len(records) != 1 else ''}"
+        else:
+            records = [record_from_dataset(dataset, QUERY_COLUMNS) for dataset in found[:MAX_QUERY_RESULTS]]
+            noun = f"stud{'y' if len(records) == 1 else 'ies'}"
+        step = ToolStep(
+            name="QIDO-RS", ok=True, message=f"{len(records)} {noun} found",
+            duration_ms=elapsed_ms(query_started), details={"count": len(records)},
+        )
+        return self._web_result(remote, started, step, f"QIDO-RS found {len(records)} {noun} on {remote.name}", records)
+
     def _manual(
         self, remote: RemoteNode | None, options: dict[str, Any]
     ) -> ToolResult:
@@ -148,6 +193,13 @@ class SendImageTool(BaseTool):
         identifier.PatientSex = ""
 
         started = time.perf_counter()
+        if use_qido(remote):
+            study_level = build_identifier(
+                "STUDY",
+                {k: v for k, v in (("PatientName", identifier.PatientName), ("PatientID", identifier.PatientID)) if v},
+                ["PatientName", "PatientID", "StudyInstanceUID"],
+            )
+            return self._query_qido(local, remote, study_level, started, patients=True)
         steps: list[ToolStep] = []
         contexts: list[dict[str, Any]] = []
         records: list[dict[str, Any]] = []
@@ -299,6 +351,8 @@ class SendImageTool(BaseTool):
         identifier = build_identifier("STUDY", values, QUERY_COLUMNS)
 
         started = time.perf_counter()
+        if use_qido(remote):
+            return self._query_qido(local, remote, identifier, started, patients=False)
         steps: list[ToolStep] = []
         contexts: list[dict[str, Any]] = []
         records: list[dict[str, Any]] = []
@@ -479,6 +533,27 @@ class SendImageTool(BaseTool):
             "modality": str(dataset.Modality),
             "status": "pending",
         }
+        if use_stow(destination):
+            store_started = time.perf_counter()
+            stored, error = stow_datasets(local, destination, [dataset])
+            record["status"] = "stored" if stored and not error else "failed"
+            step = ToolStep(
+                name="STOW-RS",
+                ok=bool(stored) and not error,
+                message="Stored over STOW-RS (DICOMweb)" if stored and not error else (error or "STOW-RS stored nothing."),
+                duration_ms=elapsed_ms(store_started),
+            )
+            return ToolResult(
+                tool_id=self.id,
+                tool_name=self.name,
+                ok=step.ok,
+                summary=f"Stored 1 {modality} image on {destination.name} (STOW-RS)" if step.ok else step.message,
+                remote_id=remote.id if remote else None,
+                remote_name=remote.name if remote else None,
+                duration_ms=elapsed_ms(started),
+                steps=[step],
+                records=[record],
+            )
         assoc = None
         with capture_pynetdicom_log() as log_stream:
             try:

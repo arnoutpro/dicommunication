@@ -214,3 +214,35 @@ def test_a_failing_later_page_says_the_list_is_incomplete(qido) -> None:
     ident = build_identifier("STUDY", {}, ["StudyInstanceUID"])
     found, error = qido_datasets(LOCAL, _node(qido("breaks").url), ident, 1000)
     assert len(found) == 3 and "HTTP 500" in error and "incomplete" in error
+
+
+def test_the_plain_c_find_and_send_image_queries_run_over_qido(qido) -> None:
+    from app.tools.find import CFindTool
+    from app.tools.send_image import SendImageTool
+
+    server = qido()
+    node = _node(server.url)
+    found = CFindTool().run(LOCAL, node, {"patient_name": "DOE*"})
+    assert found.ok and [step.name for step in found.steps] == ["QIDO-RS"] and len(found.records) == 2
+    assert found.records[0]["patient_name"] == "DOE^JANE" and "00100010=DOE*" in server.requests[-1]
+    assert "QIDO-RS returned 2 studies" in found.summary
+
+    studies = SendImageTool().run(LOCAL, node, {"action": "query", "patient_name": "DOE*"})
+    assert studies.ok and studies.steps[0].name == "QIDO-RS" and len(studies.records) == 2
+    patients = SendImageTool().run(LOCAL, node, {"action": "patient", "patient_name": "DOE*"})
+    assert patients.ok and [r["PatientID"] for r in patients.records] == ["P1"]  # both studies are the same patient
+    assert "QIDO-RS found 1 patient" in patients.summary
+
+    broken = CFindTool().run(LOCAL, _node("http://127.0.0.1:1/dicom-web"), {})
+    assert not broken.ok and broken.steps[0].name == "QIDO-RS" and broken.summary.startswith("QIDO-RS:")
+
+
+def test_dicomtag_analytics_names_its_step_after_the_query_method(qido) -> None:
+    from app.tools.find_advanced import CFindAdvancedTool
+
+    server = qido()
+    result = CFindAdvancedTool().run(LOCAL, _node(server.url), {"level": "STUDY", "StudyDate": "20260101", "return_keys": ["PatientID"]})
+    assert result.ok and result.summary.startswith("QIDO-RS (")
+    names = [step.name for step in result.steps]
+    assert "QIDO-RS" in names and "C-FIND" not in names
+    assert "Study Root FIND SOP Class" not in " ".join(step.message for step in result.steps)

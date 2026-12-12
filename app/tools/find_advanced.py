@@ -209,6 +209,11 @@ class _QidoSession:
         pass
 
 
+def _query_name(remote: RemoteNode) -> str:
+    """What the query step is called: C-FIND, or QIDO-RS for a node that is queried over DICOMweb."""
+    return "QIDO-RS" if use_qido(remote) else "C-FIND"
+
+
 def _associate(local: LocalAE, remote: RemoteNode, syntaxes):
     if use_qido(remote):
         return None, _QidoSession(local, remote)
@@ -515,7 +520,7 @@ class CFindAdvancedTool(BaseTool):
                     tool_id=self.id,
                     tool_name=self.name,
                     ok=False,
-                    summary=f"Could not build the C-FIND identifier: {exc}",
+                    summary=f"Could not build the {_query_name(remote)} query: {exc}",
                     remote_id=remote.id,
                     remote_name=remote.name,
                 )
@@ -558,7 +563,7 @@ class CFindAdvancedTool(BaseTool):
                         ToolStep(
                             name="Association",
                             ok=True,
-                            message=f"Study Root FIND SOP Class accepted · {LEVEL_LABELS[level]} level",
+                            message=(f"QIDO-RS (DICOMweb) is used instead of C-FIND · {LEVEL_LABELS[level]} level" if use_qido(remote) else f"Study Root FIND SOP Class accepted · {LEVEL_LABELS[level]} level"),
                             duration_ms=elapsed_ms(assoc_started),
                         )
                     )
@@ -569,7 +574,7 @@ class CFindAdvancedTool(BaseTool):
                     if failed_status:
                         steps.append(
                             ToolStep(
-                                name="C-FIND",
+                                name=_query_name(remote),
                                 ok=False,
                                 message=failed_status,
                                 duration_ms=elapsed_ms(find_started),
@@ -579,7 +584,7 @@ class CFindAdvancedTool(BaseTool):
                         extra = f" (first {cap})" if truncated else ""
                         steps.append(
                             ToolStep(
-                                name="C-FIND",
+                                name=_query_name(remote),
                                 ok=True,
                                 message=(
                                     f"{len(records)} {_noun(level, len(records))} at "
@@ -598,7 +603,7 @@ class CFindAdvancedTool(BaseTool):
             except Exception as exc:  # noqa: BLE001
                 steps.append(
                     ToolStep(
-                        name="C-FIND",
+                        name=_query_name(remote),
                         ok=False,
                         message=f"{type(exc).__name__}: {exc}",
                         duration_ms=elapsed_ms(started),
@@ -616,7 +621,7 @@ class CFindAdvancedTool(BaseTool):
         failed = next((step for step in steps if not step.ok), None)
         extra = f" (stopped at {cap})" if truncated else ""
         summary = (
-            f"Study Root C-FIND ({LEVEL_LABELS[level]}) returned {len(records)} "
+            f"{'QIDO-RS' if use_qido(remote) else 'Study Root C-FIND'} ({LEVEL_LABELS[level]}) returned {len(records)} "
             f"{_noun(level, len(records))} from {remote.ae_title}{extra}"
             if ok
             else (failed.message if failed else "Dicomtag Analytics failed")
@@ -789,7 +794,7 @@ class CFindAdvancedTool(BaseTool):
                         ToolStep(
                             name="Association",
                             ok=True,
-                            message=f"Study Root FIND SOP Class accepted · Series level, {noun}",
+                            message=(f"QIDO-RS (DICOMweb) is used instead of C-FIND · Series level, {noun}" if use_qido(remote) else f"Study Root FIND SOP Class accepted · Series level, {noun}"),
                             duration_ms=elapsed_ms(assoc_started),
                         )
                     )
@@ -845,7 +850,7 @@ class CFindAdvancedTool(BaseTool):
                     skipped = f"; {failed_studies} study queries failed" if failed_studies else ""
                     steps.append(
                         ToolStep(
-                            name="C-FIND",
+                            name=_query_name(remote),
                             ok=failed_studies < len(studies),
                             message=(
                                 f"{len(records)} {noun} across "
@@ -868,7 +873,7 @@ class CFindAdvancedTool(BaseTool):
             except Exception as exc:  # noqa: BLE001
                 steps.append(
                     ToolStep(
-                        name="C-FIND",
+                        name=_query_name(remote),
                         ok=False,
                         message=f"{type(exc).__name__}: {exc}",
                         duration_ms=elapsed_ms(started),
