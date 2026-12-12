@@ -43,7 +43,7 @@ The old drag-to-Applications app (up to 0.12) is removed by the installer's pre-
 - `app/macos_service.py` writes the launchd job, the data folder, the settings file (`service.json`) and the shortcut, and implements `dicommunication service ...`. The post-install script only creates the account and runs `dicommunication --configure-service --from-saved --reload`.
 - `scripts/preinstall` stops a running service (an upgrade) and removes the old app. `scripts/postinstall` does the account and the configure step. `resources/` holds the installer's welcome and conclusion pages.
 - `make_pkg.py` stages the payload and runs `pkgbuild` and `productbuild`; `make_dmg.py` wraps the package with a Read Me. `build.sh` does all of it.
-- `smoke_test.sh` installs the DMG for real, checks the service, signs in, upgrades, and uninstalls. CI runs it after uploading the DMG.
+- `smoke_test.sh` installs the DMG for real, checks the service, signs in, upgrades (also over leftovers of an older build, which the installer must clear), and uninstalls. CI runs it after uploading the DMG.
 
 ## Architectures
 
