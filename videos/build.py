@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build one video: narration (Kokoro, British English) -> screen recording -> mixed mp4 + captions.
 usage: build.py 01_connect_first_pacs [--voice bf_emma]"""
-import json, os, subprocess, sys, wave, shutil, pathlib
+import re, json, os, subprocess, sys, wave, shutil, pathlib
 import numpy as np, soundfile as sf
 from kokoro_onnx import Kokoro
 
@@ -21,10 +21,10 @@ k = Kokoro(str(MODELS / "kokoro-v1.0.onnx"), str(MODELS / "voices-v1.0.bin"))
 durs = {}
 for s in meta["scenes"]:
     wav, txt = aud / f"{s['id']}.wav", aud / f"{s['id']}.{voice}.txt"
-    if wav.exists() and txt.exists() and txt.read_text() == s["say"]:
+    if wav.exists() and txt.exists() and txt.read_text() == spoken(s["say"]):
         info = sf.info(wav); durs[s["id"]] = info.duration; continue
-    samples, sr = k.create(s["say"], voice=voice, speed=speed, lang="en-gb")
-    sf.write(wav, samples, sr); txt.write_text(s["say"]); durs[s["id"]] = len(samples) / sr
+    samples, sr = k.create(spoken(s["say"]), voice=voice, speed=speed, lang="en-gb")
+    sf.write(wav, samples, sr); txt.write_text(spoken(s["say"])); durs[s["id"]] = len(samples) / sr
 (out / "durations.json").write_text(json.dumps(durs))
 
 driver = f"""
@@ -48,10 +48,16 @@ subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(out / "raw.webm"
     "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p", "-r", "30",
     "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", str(final)], check=True)
 
+PRON = [(r"\bP A C S\b", "packs"), (r"\bPACS\b", "packs"), (r"\bDicom(?=\b|tag|munication)", "die-com"), (r"\bDICOM\b", "die-com")]
+def spoken(t):
+    """Spoken spelling: how the voice should say words that are written differently."""
+    for a, b in PRON: t = re.sub(a, b, t)
+    return t
+
 def ts(x):
     h, r = divmod(x, 3600); m, s = divmod(r, 60); return f"{int(h):02}:{int(m):02}:{s:06.3f}".replace(".", ",")
 srt = []
 for i, (s, t) in enumerate(zip(meta["scenes"], tl["timeline"]), 1):
-    srt.append(f"{i}\n{ts(t['start'])} --> {ts(t['start'] + durs[s['id']])}\n{(s.get('cap') or s['say']).replace('fire tab','FHIR tab').replace('seven-zip','7z').replace('C T ','CT ').replace('C T','CT').replace('D I M S E','DIMSE').replace('U I Ds','UIDs').replace('New U I D','New UID').replace('Same U I D','Same UID').replace('P D Fs','PDFs').replace('C T head','CT head').replace('I Ds','IDs').replace('U I Ds','UIDs').replace('patient I D','patient ID').replace('ARNPRO test bench','ARNPRO^TESTBENCH').replace('M R I','MRI').replace('H L 7','HL7').replace('M L L P','MLLP').replace('I P','IP').replace('A E','AE').replace('I T','IT').replace('D I M S E','DIMSE').replace('C-echo','C-ECHO')}\n")
+    srt.append(f"{i}\n{ts(t['start'])} --> {ts(t['start'] + durs[s['id']])}\n{(s.get('cap') or s['say']).replace('P A C S','PACS').replace('fire tab','FHIR tab').replace('seven-zip','7z').replace('C T ','CT ').replace('C T','CT').replace('D I M S E','DIMSE').replace('U I Ds','UIDs').replace('New U I D','New UID').replace('Same U I D','Same UID').replace('P D Fs','PDFs').replace('C T head','CT head').replace('I Ds','IDs').replace('U I Ds','UIDs').replace('patient I D','patient ID').replace('ARNPRO test bench','ARNPRO^TESTBENCH').replace('M R I','MRI').replace('H L 7','HL7').replace('M L L P','MLLP').replace('I P','IP').replace('A E','AE').replace('I T','IT').replace('D I M S E','DIMSE').replace('C-echo','C-ECHO')}\n")
 (out / f"{meta['slug']}.srt").write_text("\n".join(srt))
 print("done", final, f"{tl['total']:.1f}s")
