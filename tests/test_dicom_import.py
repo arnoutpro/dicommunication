@@ -24,7 +24,7 @@ from pydicom.uid import (
 from pynetdicom import AE, evt
 
 from app import dicom_import as di
-from app.models import LocalAE, RemoteNode
+from app.models import LocalAE, RemoteNode, WorklistEntry
 
 
 def _free_port() -> int:
@@ -695,3 +695,71 @@ def test_a_failed_file_has_its_patient_study_and_image_in_the_row(folder: Path) 
         pacs.stop()
     (failure,) = progress.failures
     assert "0xA700" in failure.reason and "CT CHEST" in failure.detail and "image" in failure.detail
+
+
+# --- attaching a study to a worklist order -------------------------------------
+
+
+def _order(**kwargs) -> WorklistEntry:
+    base = dict(
+        patient_name="ROE^ROBERT", patient_id="ORD1", patient_birth_date="1975-05-05", patient_sex="M", accession_number="ORDACC",
+        requested_procedure_id="RP7", requested_procedure_description="CT HEAD", modality="CT", scheduled_procedure_step_id="SPS7",
+        study_instance_uid="1.2.826.0.1.3680043.8.498.555",
+    )
+    base.update(kwargs)
+    return WorklistEntry(**base)
+
+
+def test_an_attached_study_carries_the_orders_patient_accession_and_study_uid(folder: Path, pacs: Pacs) -> None:
+    scan = di.scan_folder(folder)
+    (study_uid,) = scan.patients["P1"].studies
+    old_series = {s.uid for s in scan.patients["P1"].studies[study_uid].series.values()}
+    edits = di.ImportEdits(orders={study_uid: _order()}, studies={study_uid: {"accession": "TYPED"}})
+    assert not edits.is_empty()
+    progress = _send(scan, edits, pacs.node())
+    assert progress.ok
+    attached = [d for d in pacs.received if str(d.PatientID) == "ORD1"]
+    assert len(attached) == 2
+    for ds in attached:
+        assert str(ds.PatientName) == "ROE^ROBERT" and ds.PatientBirthDate == "19750505" and ds.PatientSex == "M"
+        assert ds.AccessionNumber == "ORDACC"  # the order wins over a typed value
+        assert ds.StudyInstanceUID == "1.2.826.0.1.3680043.8.498.555"
+        assert ds.StudyDescription == "CT CHEST"  # the images' own description is kept
+        item = ds.RequestAttributesSequence[0]
+        assert item.RequestedProcedureID == "RP7" and item.ScheduledProcedureStepID == "SPS7" and item.AccessionNumber == "ORDACC"
+        assert item.StudyInstanceUID == "1.2.826.0.1.3680043.8.498.555"
+        assert str(ds.SeriesInstanceUID) in old_series  # without new UIDs only the study UID moves
+    other = [d for d in pacs.received if str(d.PatientID) == "P2"]
+    assert len(other) == 1 and other[0].AccessionNumber == "ACC1" and "RequestAttributesSequence" not in other[0]
+
+
+def test_an_attached_study_keeps_the_orders_uid_when_everything_gets_new_uids(folder: Path, pacs: Pacs) -> None:
+    scan = di.scan_folder(folder)
+    (study_uid,) = scan.patients["P1"].studies
+    old = {i.sop_instance_uid for s in scan.studies() for se in s.series.values() for i in se.instances}
+    progress = _send(scan, di.ImportEdits(orders={study_uid: _order()}, new_uids=True), pacs.node())
+    assert progress.ok and not {str(d.SOPInstanceUID) for d in pacs.received} & old
+    attached = [d for d in pacs.received if str(d.PatientID) == "ORD1"]
+    assert {str(d.StudyInstanceUID) for d in attached} == {"1.2.826.0.1.3680043.8.498.555"}
+    assert len({str(d.SeriesInstanceUID) for d in attached}) == 1
+    assert str(attached[0].SeriesInstanceUID) not in {se.uid for s in scan.studies() for se in s.series.values()}
+
+
+def test_an_order_without_a_study_uid_leaves_the_images_study_uid_alone(folder: Path, pacs: Pacs) -> None:
+    scan = di.scan_folder(folder)
+    (study_uid,) = scan.patients["P1"].studies
+    progress = _send(scan, di.ImportEdits(orders={study_uid: _order(study_instance_uid="", patient_birth_date="", patient_sex="")}), pacs.node())
+    assert progress.ok
+    attached = [d for d in pacs.received if str(d.PatientID) == "ORD1"]
+    assert {str(d.StudyInstanceUID) for d in attached} == {study_uid}
+    assert attached[0].PatientBirthDate == "19800101" and attached[0].PatientSex == "F"  # empty order fields change nothing
+    assert attached[0].RequestAttributesSequence[0].StudyInstanceUID == study_uid
+
+
+def test_edits_from_form_reads_the_attached_order_by_token_and_rejects_an_unknown_one(folder: Path) -> None:
+    scan = di.scan_folder(folder)
+    order = _order()
+    edits, errors = di.edits_from_form(scan, {"s0_order": "tok1", "s1_order": ""}, False, {"tok1": order})
+    assert not errors and list(edits.orders.values()) == [order]
+    _edits, errors = di.edits_from_form(scan, {"s0_order": "gone"}, False, {})
+    assert "s0_order" in errors and "no longer available" in errors["s0_order"]

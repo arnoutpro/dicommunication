@@ -176,6 +176,10 @@ The screenshots follow your GitHub theme (light or dark). They come from a demo 
   <img alt="Worklist: query a DMWL or serve a local worklist" src="docs/screenshots/0.14/light/worklist.png">
 </picture>
 
+## What's new in 0.23.0
+
+- **Dicom Import can attach a study to a worklist order.** Each study has an *Attach to a worklist order* section: search this workstation's worklist or a remote node that provides a worklist, pick the order, and the images are sent with the order's patient, accession number and Study Instance UID and a Request Attributes sequence for its procedure. An order for another patient than the one in the images is flagged before sending. See [Dicom Import](#dicom-import-toolsdicom-import).
+
 ## What's new in 0.22.1
 
 - **Download links for the new version.** When a newer release has its installers attached on GitHub, the About page, the dashboard and the Updates page show a *Download the Windows installer* and a *Download the macOS installer* link. They are plain links that your browser follows; the app itself still downloads and installs nothing.
@@ -357,6 +361,7 @@ Earlier highlights, each with its details in the changelog:
 ## Contents
 
 - [Screenshots](#screenshots)
+- [What's new in 0.23.0](#whats-new-in-0230)
 - [What's new in 0.22.1](#whats-new-in-0221)
 - [What's new in 0.22.0](#whats-new-in-0220)
 - [What's new in 0.21.3](#whats-new-in-0213)
@@ -541,7 +546,7 @@ DICOMM_HTTP_BIND=0.0.0.0 DICOMM_ALLOWED_HOSTS=dicomm.example.org docker compose 
 Startup names the address the UI was published on, so `docker compose logs` answers "why can I not reach this from my laptop":
 
 ```
-Dicommunication 0.22.1 started (data dir /app/data, log level INFO)
+Dicommunication 0.23.0 started (data dir /app/data, log level INFO)
 Web UI published on 127.0.0.1:8080 — reachable from the Docker host only. This is the
 default. To reach it from another machine, restart with DICOMM_HTTP_BIND=0.0.0.0
 (that turns on sign-in and HTTPS).
@@ -933,6 +938,7 @@ Brings DICOM files from a folder into a PACS, in four steps:
 1. **Choose the folder or archive.** A folder, or a `.zip` or `.7z` file, on the computer the app runs on: a `DICOMDIR` (a CD or DVD export), loose DICOM files, `.zip` and `.7z` files, or any mix, at any depth. **Folder…** and **Archive…** browse for one; in the services type the path. A ZIP is read in place. A 7z cannot be read file by file, so it is unpacked to a temporary folder (`import_tmp` in the data folder) that is deleted when you start over, after 30 minutes idle, and when the app starts; one that would unpack to more than 8 GB, or does not fit on the disk, is left out. A password-protected archive, an archive inside an archive and a single file over 1 GB inside a ZIP are left out (the scan says so). RAR and tar are not read. The scan runs in the background with live progress and can be stopped. Files without the standard DICOM marker are skipped unless you tick the option to try them. In the Windows and macOS services the **…** button is greyed out (no desktop); type the path. **`.ami` files** are read too, whatever program wrote them: one `.ami` file packs a whole series of zlib-compressed DICOM files behind a header. It is recognised by its content, not its name; every DICOM file inside is scanned and sent, listed as `file.ami ▸# 17`, also when the `.ami` is inside a ZIP or 7z, and nothing is unpacked to disk. A file whose header does not add up, or a block that is not DICOM, is left out and counted. The `.ami` layout was worked out from sample files, not from a published specification (we found none).
 2. **What was found.** A summary from the DICOM tags: patients, studies, series, images, size, and a table per study, with warnings for non-DICOM files, files without UIDs, repeated SOP Instance UIDs, one patient ID with different names or birth dates, and a DICOMDIR that lists missing files.
 3. **Review and change details** (optional). Each patient and each study has a folded **Change … details** section: patient name, ID, birth date and sex; study description, accession number, date, time, referring physician and study ID. Values are checked and normalised, and **Check changes** reports how many fields would change without sending anything. Untick a study to leave it out.
+   - **Attach to a worklist order.** Every study also has a folded **Attach to a worklist order** section. Search this workstation's worklist or a remote node that provides a worklist (by patient ID, accession number or patient name; the patient ID is filled in from the images), pick the order, and the study is sent as that order: the images get the order's patient name, ID, birth date and sex, its accession number, its Study Instance UID (series and image UIDs stay unless you ask for new ones) and a Request Attributes sequence with the requested and scheduled procedure. An order for a different patient than the images is flagged before you send. The order wins over values typed under **Change … details** for the fields it names.
 4. **Send to the PACS** over C-STORE as a calling AE you choose, with progress, **Stop** and a per-file list of any failure. Optionally give the studies, series and images new UIDs (references between images follow them), and decompress an image the PACS does not take in its own format. If the PACS refuses images with C-STORE status `0xA700` ("refused: out of resources"), which some PACS also answer for images they already hold, the result page says so once and points at the new-UIDs option.
 
 Nothing is stored. The source files are only read; edits are applied to each file as it is sent, so no edited copy is made. The scan lives in memory and is dropped when you start over or after a while idle. Operators can only scan folders an administrator lists under Configuration > Security.

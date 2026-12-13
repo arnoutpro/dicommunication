@@ -205,3 +205,103 @@ def test_the_result_names_the_failed_and_the_unsent_images(client: TestClient, f
     done = _wait(client, sid, "Not sent (3)")
     assert "IM1" in done and "IM3" in done and "P2" in done and "CT CHEST" in done
     assert "<th>Image</th>" in done
+
+
+# --- attaching a study to a worklist order -------------------------------------
+
+
+def _local_order(store: ConfigStore, **kwargs):
+    from app.models import WorklistEntry
+
+    base = dict(
+        patient_name="DOE^JANE", patient_id="P1", accession_number="ORDACC", requested_procedure_description="CT HEAD",
+        modality="CT", study_instance_uid="1.2.826.0.1.3680043.8.498.777", requested_procedure_id="RP1",
+    )
+    base.update(kwargs)
+    return store.add_worklist_entry(WorklistEntry(**base))
+
+
+def _study_uids(client: TestClient, sid: str) -> list[str]:
+    return re.findall(r'name="send_study" value="([^"]+)"', client.get(f"/tools/dicom-import/{sid}/body", headers=HX).text)
+
+
+def test_the_review_offers_an_order_picker_for_every_study(client: TestClient, folder: Path) -> None:
+    body = _wait(client, _start(client, folder), "What was found")
+    assert body.count("Attach to a worklist order") == 2 and "This workstation&#39;s worklist" in body.replace("'", "&#39;")
+    assert 'name="s0_q_pid" value="P1"' in body and 'name="s0_q_acc" value=""' in body  # the images' accession would narrow the search to nothing
+
+
+def test_searching_the_local_worklist_lists_the_matching_orders_and_warns_about_a_different_patient(client: TestClient, store: ConfigStore, folder: Path) -> None:
+    _local_order(store)
+    _local_order(store, patient_name="OTHER^PERSON", patient_id="P9", accession_number="ORD9")
+    sid = _start(client, folder)
+    _wait(client, sid, "What was found")
+    found = client.post(f"/tools/dicom-import/{sid}/orders", data={"idx": "0", "s0_q_source": "local", "s0_q_pid": "P1", "s0_q_acc": "", "s0_q_name": ""}, headers=HX).text
+    assert "accession ORDACC" in found and "CT HEAD" in found and "1 order found" in found
+    assert "ORD9" not in found and "will be labelled as this patient" not in found
+    wide = client.post(f"/tools/dicom-import/{sid}/orders", data={"idx": "0", "s0_q_source": "local", "s0_q_pid": "", "s0_q_acc": "", "s0_q_name": ""}, headers=HX).text
+    assert "2 orders found" in wide and "Patient ID P9 is not P1" in wide
+    none = client.post(f"/tools/dicom-import/{sid}/orders", data={"idx": "0", "s0_q_source": "local", "s0_q_pid": "NOBODY"}, headers=HX).text
+    assert "No order matches" in none
+    assert client.post(f"/tools/dicom-import/{sid}/orders", data={"idx": "9"}, headers=HX).status_code == 400
+    assert client.post("/tools/dicom-import/nope/orders", data={"idx": "0"}, headers=HX).status_code == 404
+
+
+def test_a_chosen_order_is_checked_kept_on_the_page_and_sent_with_the_images(client: TestClient, store: ConfigStore, folder: Path, pacs: Pacs) -> None:
+    _local_order(store)
+    sid = _start(client, folder)
+    fields = _form(_wait(client, sid, "What was found"))
+    found = client.post(f"/tools/dicom-import/{sid}/orders", data={"idx": "0", "s0_q_source": "local", "s0_q_pid": "P1"}, headers=HX).text
+    token = re.search(r'name="s0_order" value="([0-9a-f]{12})"', found).group(1)
+    data = {**fields, "s0_order": token, "remote_id": pacs.remote.id, "decompress": "on"}
+    checked = client.post(f"/tools/dicom-import/{sid}/check", data=data, headers=HX).text
+    assert "1 study is attached to a worklist order" in checked
+    assert f'value="{token}" checked' in checked  # still chosen after the check
+    data["send_study"] = _study_uids(client, sid)
+    client.post(f"/tools/dicom-import/{sid}/send", data=data, headers=HX)
+    _wait(client, sid, "were stored")
+    attached = [d for d in pacs.received if str(d.AccessionNumber) == "ORDACC"]
+    assert len(attached) == 2 and {str(d.StudyInstanceUID) for d in attached} == {"1.2.826.0.1.3680043.8.498.777"}
+    assert [str(d.AccessionNumber) for d in pacs.received if str(d.PatientID) == "P2"] == ["ACC1"]
+
+
+def test_an_order_that_is_no_longer_known_is_reported_and_nothing_is_sent(client: TestClient, folder: Path, pacs: Pacs) -> None:
+    sid = _start(client, folder)
+    fields = _form(_wait(client, sid, "What was found"))
+    data = {**fields, "s0_order": "deadbeef0000", "remote_id": pacs.remote.id, "send_study": _study_uids(client, sid)}
+    body = client.post(f"/tools/dicom-import/{sid}/send", data=data, headers=HX).text
+    assert "Some values need a correction" in body and "no longer available" in body and pacs.received == []
+
+
+def test_searching_a_remote_worklist_node_lists_its_orders(client: TestClient, store: ConfigStore, folder: Path) -> None:
+    from pydicom.dataset import Dataset
+    from pynetdicom import AE, evt
+    from pynetdicom.sop_class import ModalityWorklistInformationFind
+
+    from app.models import WorklistEntry
+    from app.mwl import entry_to_dataset
+    from test_dicom_import import _free_port
+
+    order = WorklistEntry(patient_name="DOE^JANE", patient_id="P1", accession_number="RISACC", requested_procedure_description="CT ABDOMEN", modality="CT", study_instance_uid="1.2.826.0.1.3680043.8.498.888")
+
+    def handle(event):
+        asked = event.identifier
+        if str(getattr(asked, "PatientID", "") or "") in ("", order.patient_id):
+            yield 0xFF00, entry_to_dataset(order)
+
+    port = _free_port()
+    ae = AE(ae_title="RIS")
+    ae.add_supported_context(ModalityWorklistInformationFind)
+    server = ae.start_server(("127.0.0.1", port), block=False, evt_handlers=[(evt.EVT_C_FIND, handle)])
+    try:
+        ris = RemoteNode(name="RIS", ae_title="RIS", host="127.0.0.1", port=port, provides_mwl=True)
+        store.add_remote(ris)
+        sid = _start(client, folder)
+        body = _wait(client, sid, "What was found")
+        assert f'<option value="{ris.id}">RIS (RIS)</option>' in body
+        found = client.post(f"/tools/dicom-import/{sid}/orders", data={"idx": "0", f"s0_q_source": ris.id, "s0_q_pid": "P1"}, headers=HX).text
+        assert "accession RISACC" in found and "CT ABDOMEN" in found and "1 order found" in found
+        unknown = client.post(f"/tools/dicom-import/{sid}/orders", data={"idx": "0", "s0_q_source": "nope"}, headers=HX).text
+        assert "Choose a worklist to search" in unknown
+    finally:
+        server.shutdown()

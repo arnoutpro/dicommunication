@@ -153,6 +153,25 @@
             {% for f in s.fields %}{{ field(f) }}{% endfor %}
           </div>
         </details>
+        <details class="advanced" id="order-box-{{ s.index }}"{% if s.order or errors.get('s' ~ s.index ~ '_order') %} open{% endif %}>
+          <summary>Attach to a worklist order{% if s.order %} <span class="muted">· {{ s.order.accession_number or s.order.patient_name }}</span>{% endif %}</summary>
+          <p class="hint">Search a worklist for the order this study belongs to. The images then carry the order's patient, accession number and study UID, so the PACS files them under it. Typed changes above are overridden for the fields the order names.</p>
+          <div class="fields">
+            {% call fld("Worklist", "imp-q-source-" ~ s.index) %}
+            <select id="imp-q-source-{{ s.index }}" class="w-lg" name="s{{ s.index }}_q_source">
+              {% for value, text in view.order_sources %}<option value="{{ value }}">{{ text }}</option>{% endfor %}
+            </select>
+            {% endcall %}
+            {% call fld("Patient ID", "imp-q-pid-" ~ s.index) %}<input id="imp-q-pid-{{ s.index }}" class="w-md" name="s{{ s.index }}_q_pid" value="{{ s.order_defaults.pid }}" spellcheck="false" autocomplete="off">{% endcall %}
+            {% call fld("Accession number", "imp-q-acc-" ~ s.index) %}<input id="imp-q-acc-{{ s.index }}" class="w-md" name="s{{ s.index }}_q_acc" value="{{ s.order_defaults.acc }}" spellcheck="false" autocomplete="off">{% endcall %}
+            {% call fld("Patient name", "imp-q-name-" ~ s.index) %}<input id="imp-q-name-{{ s.index }}" class="w-md" name="s{{ s.index }}_q_name" placeholder="DOE* or DOE^JANE" spellcheck="false" autocomplete="off">{% endcall %}
+          </div>
+          <p><button type="button" class="button compact" hx-post="{{ href(base ~ '/' ~ sid ~ '/orders') }}" hx-include="#order-box-{{ s.index }}" hx-vals='{"idx": "{{ s.index }}"}' hx-target="#orders-{{ s.index }}" hx-swap="innerHTML">Find orders</button></p>
+          {% if errors.get('s' ~ s.index ~ '_order') %}<p class="field-error">{{ errors.get('s' ~ s.index ~ '_order') }}</p>{% endif %}
+          <div id="orders-{{ s.index }}">
+            {% with index=s.index, offered=[], message="", selected_token=s.order_token, selected=s.order, selected_note=s.order_note %}{% include "partials/import_orders.html" %}{% endwith %}
+          </div>
+        </details>
       </div>
       {% endfor %}
     </div>
