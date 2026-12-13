@@ -26,9 +26,9 @@ function helpers(p) {
   return {
     sleep, glide,
     async moveTo(loc, ms = 700) { const b = await box(loc); await glide(b.x + b.width / 2, b.y + b.height / 2, ms); },
-    async click(loc, ms = 800) {
+    async click(loc, ms = 800, xf) {
       const b = await box(loc);
-      await glide(b.x + Math.min(b.width / 2, 40 + b.width * .2), b.y + b.height / 2, ms);
+      await glide(b.x + (xf !== undefined ? b.width * xf : Math.min(b.width / 2, 40 + b.width * .2)), b.y + b.height / 2, ms);
       await sleep(220); await p.mouse.down(); await sleep(70); await p.mouse.up(); await sleep(350);
     },
     async type(loc, text, ms = 800) {
