@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.24.0
+
+This release gives the installed app an icon on Windows, macOS and ZimaOS, in a new flat design.
 
 - **A flat app icon.** The Windows and macOS icons are now the multicolour A on a flat white tile, without the dark tile, glow and shadow.
 

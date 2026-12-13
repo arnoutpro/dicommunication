@@ -176,6 +176,11 @@ The screenshots follow your GitHub theme (light or dark). They come from a demo 
   <img alt="Worklist: query a DMWL or serve a local worklist" src="docs/screenshots/0.14/light/worklist.png">
 </picture>
 
+## What's new in 0.24.0
+
+- **The installed app has an icon again.** Windows: the Start-menu shortcut shows the app icon, and the installer has two checkboxes, *Add to the Start menu* (on) and *Add to the desktop* (off). macOS: the shortcut in Applications is a small *Dicommunication* app with the icon, so it shows in Launchpad and Spotlight (`sudo dicommunication service shortcut off` removes it). ZimaOS and CasaOS: importing `docker-compose.yml` gives a dashboard icon that opens the web interface.
+- **A flat app icon.** The Windows and macOS icons are the multicolour A on a flat white tile, without the dark tile, glow and shadow.
+
 ## What's new in 0.23.0
 
 - **Dicom Import can attach a study to a worklist order.** Each study has an *Attach to a worklist order* section: search this workstation's worklist or a remote node that provides a worklist, pick the order, and the images are sent with the order's patient, accession number and Study Instance UID and a Request Attributes sequence for its procedure. An order for another patient than the one in the images is flagged before sending. See [Dicom Import](#dicom-import-toolsdicom-import).
@@ -361,6 +366,7 @@ Earlier highlights, each with its details in the changelog:
 ## Contents
 
 - [Screenshots](#screenshots)
+- [What's new in 0.24.0](#whats-new-in-0240)
 - [What's new in 0.23.0](#whats-new-in-0230)
 - [What's new in 0.22.1](#whats-new-in-0221)
 - [What's new in 0.22.0](#whats-new-in-0220)
@@ -546,7 +552,7 @@ DICOMM_HTTP_BIND=0.0.0.0 DICOMM_ALLOWED_HOSTS=dicomm.example.org docker compose 
 Startup names the address the UI was published on, so `docker compose logs` answers "why can I not reach this from my laptop":
 
 ```
-Dicommunication 0.23.0 started (data dir /app/data, log level INFO)
+Dicommunication 0.24.0 started (data dir /app/data, log level INFO)
 Web UI published on 127.0.0.1:8080 — reachable from the Docker host only. This is the
 default. To reach it from another machine, restart with DICOMM_HTTP_BIND=0.0.0.0
 (that turns on sign-in and HTTPS).
