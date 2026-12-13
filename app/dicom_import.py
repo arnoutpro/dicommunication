@@ -49,7 +49,7 @@ except ImportError:  # pragma: no cover
 
 from app.dicom_client import connect, make_ae
 from app.stow import stow_datasets, use_stow
-from app.models import LocalAE, RemoteNode
+from app.models import LocalAE, RemoteNode, WorklistEntry
 
 DICOMDIR_SOP_CLASS = "1.2.840.10008.1.3.10"
 MAX_FILES = 200_000
@@ -995,17 +995,22 @@ class ImportEdits:
     patients: dict[str, dict[str, str]] = field(default_factory=dict)  # patient key -> field -> value
     studies: dict[str, dict[str, str]] = field(default_factory=dict)  # study UID -> field -> value
     new_uids: bool = False  # give the studies, series and images new UIDs
+    orders: dict[str, WorklistEntry] = field(default_factory=dict)  # study UID -> the worklist order its images are attached to
 
     def is_empty(self) -> bool:
-        return not (self.patients or self.studies or self.new_uids)
+        return not (self.patients or self.studies or self.new_uids or self.orders)
 
     def changed_count(self) -> int:
         return sum(len(v) for v in self.patients.values()) + sum(len(v) for v in self.studies.values())
 
 
-def edits_from_form(scan: ScanResult, form: dict[str, str], new_uids: bool) -> tuple[ImportEdits, dict[str, str]]:
+def edits_from_form(
+    scan: ScanResult, form: dict[str, str], new_uids: bool, orders: dict[str, WorklistEntry] | None = None
+) -> tuple[ImportEdits, dict[str, str]]:
     """Compare the submitted values with what was scanned. Returns the edits and
-    ``{form field name: message}`` for anything that does not validate."""
+    ``{form field name: message}`` for anything that does not validate.
+
+    ``orders`` are the worklist orders this session has offered, by the token the form carries (``s<n>_order``)."""
     edits = ImportEdits(new_uids=new_uids)
     errors: dict[str, str] = {}
     for index, patient in enumerate(scan.patients.values()):
@@ -1041,6 +1046,13 @@ def edits_from_form(scan: ScanResult, form: dict[str, str], new_uids: bool) -> t
                 continue
             if value != was:
                 edits.studies.setdefault(study.uid, {})[name] = value
+        token = str(form.get(f"s{index}_order") or "").strip()
+        if token:
+            order = (orders or {}).get(token)
+            if order is None:
+                errors[f"s{index}_order"] = "That worklist order is no longer available. Find it again."
+            else:
+                edits.orders[study.uid] = order
     return edits, errors
 
 
@@ -1054,9 +1066,11 @@ class UidMap:
         return self.old_to_new[uid]
 
 
-def build_uid_map(studies: Iterable[ImportedStudy]) -> UidMap:
-    """New UIDs for every study, series and image chosen, so each keeps pointing at its parent."""
-    mapping = UidMap()
+def build_uid_map(studies: Iterable[ImportedStudy], mapping: UidMap | None = None) -> UidMap:
+    """New UIDs for every study, series and image chosen, so each keeps pointing at its parent.
+
+    A study that already has a UID in ``mapping`` (the one of its worklist order) keeps that one."""
+    mapping = mapping if mapping is not None else UidMap()
     for study in studies:
         mapping.get(study.uid)
         for series in study.series.values():
@@ -1066,12 +1080,54 @@ def build_uid_map(studies: Iterable[ImportedStudy]) -> UidMap:
     return mapping
 
 
+def order_uid_map(studies: Iterable[ImportedStudy], edits: ImportEdits) -> UidMap | None:
+    """The UIDs to rewrite while sending: the study UID of every attached order, and (with new UIDs) everything else."""
+    studies = list(studies)
+    mapping = UidMap()
+    for study in studies:
+        order = edits.orders.get(study.uid)
+        if order is not None and order.study_instance_uid and order.study_instance_uid != study.uid:
+            mapping.old_to_new[study.uid] = order.study_instance_uid
+    if edits.new_uids:
+        return build_uid_map(studies, mapping)
+    return mapping if mapping.old_to_new else None
+
+
+def apply_order(ds: Dataset, order: WorklistEntry) -> None:
+    """Attach one image to a worklist order: the patient and accession the order names, and the Request Attributes
+    that tie the image to the requested and scheduled procedure (the Study Instance UID is rewritten by the UID map)."""
+    from app.mwl import to_dicom_date
+
+    ds.PatientName = order.patient_name
+    ds.PatientID = order.patient_id
+    if order.patient_birth_date:
+        ds.PatientBirthDate = to_dicom_date(order.patient_birth_date)
+    if order.patient_sex:
+        ds.PatientSex = order.patient_sex
+    if order.accession_number:
+        ds.AccessionNumber = order.accession_number
+    if order.requested_procedure_description and not str(getattr(ds, "StudyDescription", "") or "").strip():
+        ds.StudyDescription = order.requested_procedure_description[:64]
+    request = Dataset()
+    request.StudyInstanceUID = order.study_instance_uid or str(getattr(ds, "StudyInstanceUID", ""))
+    request.AccessionNumber = order.accession_number
+    request.RequestedProcedureID = order.requested_procedure_id
+    request.RequestedProcedureDescription = order.requested_procedure_description
+    request.ScheduledProcedureStepID = order.scheduled_procedure_step_id
+    request.ScheduledProcedureStepDescription = order.requested_procedure_description
+    ds.RequestAttributesSequence = [request]
+
+
 def apply_edits(ds: Dataset, patient_key: str, study_uid: str, edits: ImportEdits, uids: UidMap | None) -> None:
-    """Change one dataset in place: patient and study fields, then (optionally) every UID."""
+    """Change one dataset in place: patient and study fields, the worklist order (which wins over typed values for
+    the fields it names), then (optionally) every UID."""
     for field_name, value in edits.patients.get(patient_key, {}).items():
         setattr(ds, PATIENT_FIELDS[field_name][0], value)
     for field_name, value in edits.studies.get(study_uid, {}).items():
         setattr(ds, STUDY_FIELDS[field_name][0], value)
+    order = edits.orders.get(study_uid)
+    if order is not None:
+        apply_order(ds, order)
     if uids is not None:
         _remap_uids(ds, uids.old_to_new)
         meta = getattr(ds, "file_meta", None)
@@ -1248,7 +1304,7 @@ def send_import(
             progress.not_attempted = len(items)
             _not_sent(progress, items, progress.message)
             return progress
-        uids = build_uid_map(_unique_studies(items)) if edits.new_uids else None
+        uids = order_uid_map(_unique_studies(items), edits)
         assoc = None if web else _associate(local, remote, contexts)
         if not web and (not getattr(assoc, "is_established", False) or not assoc.accepted_contexts):
             progress.message = "The PACS did not accept the association (wrong AE title, address or port, or it does not take these SOP Classes)."
