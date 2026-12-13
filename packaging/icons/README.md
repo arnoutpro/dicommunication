@@ -8,6 +8,7 @@ Everything here is vector, so the icons are sharp at every size.
 | `icon-macos.svg` | macOS icon: the A on a deep navy rounded tile with a soft shadow, glowing in its own strong colours (each pale band glows as the colour it is a tint of), on Apple's 824-in-1024 tile grid |
 | `icon-windows.svg` | Windows icon (48 px and up): the same tile and glow filling more of the square, with a light edge so it reads on a dark taskbar |
 | `icon-small.svg` | 16–32 px on both platforms: the tile edge to edge, no glow |
+| `icon-flat-white.svg` and `-256.png`, `-1024.png` | Flat A on a white square, no glow or shadow: the ZimaOS and CasaOS dashboard icon (`docker-compose.yml` links the 256 px file) |
 | `app.ico`, `app.icns`, `app-1024.png` | The rendered icons (committed, so packaging CI needs no renderer) |
 
 ## Where the mark comes from
