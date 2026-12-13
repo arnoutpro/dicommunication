@@ -29,6 +29,10 @@ function helpers(p) {
     async click(loc, ms = 800, xf) {
       const b = await box(loc);
       await glide(b.x + (xf !== undefined ? b.width * xf : Math.min(b.width / 2, 40 + b.width * .2)), b.y + b.height / 2, ms);
+      const b2 = await loc.boundingBox();   // the layout can shift while the pointer glides (banners, htmx swaps)
+      if (b2 && (Math.abs(b2.y - b.y) > 4 || Math.abs(b2.x - b.x) > 4)) {
+        await glide(b2.x + (xf !== undefined ? b2.width * xf : Math.min(b2.width / 2, 40 + b2.width * .2)), b2.y + b2.height / 2, 350);
+      }
       await sleep(220); await p.mouse.down(); await sleep(70); await p.mouse.up(); await sleep(350);
     },
     async type(loc, text, ms = 800) {
@@ -38,7 +42,7 @@ function helpers(p) {
     async pick(selectId, optionText) {
       const wrap = p.locator('#' + selectId).locator('xpath=..');
       await this.click(wrap.locator('button').first());
-      await this.click(wrap.locator('.theme-menu-item', { hasText: new RegExp('^' + optionText) }), 600);
+      await this.click(wrap.locator('.theme-menu-item', { hasText: new RegExp('^' + optionText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }), 600);
     },
   };
 }

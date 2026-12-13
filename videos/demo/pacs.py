@@ -54,7 +54,8 @@ def build():
                 out.append(ds)
     return out
 
-DATA = build()
+import os
+DATA = [] if os.environ.get("EMPTY") else build()
 EXTRA = {}  # studies received with C-STORE (found again by C-FIND, not served)
 
 def _match(val, pat):

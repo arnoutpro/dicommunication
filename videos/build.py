@@ -52,6 +52,6 @@ def ts(x):
     h, r = divmod(x, 3600); m, s = divmod(r, 60); return f"{int(h):02}:{int(m):02}:{s:06.3f}".replace(".", ",")
 srt = []
 for i, (s, t) in enumerate(zip(meta["scenes"], tl["timeline"]), 1):
-    srt.append(f"{i}\n{ts(t['start'])} --> {ts(t['start'] + durs[s['id']])}\n{(s.get('cap') or s['say']).replace('fire tab','FHIR tab').replace('seven-zip','7z').replace('C T ','CT ').replace('C T','CT').replace('D I M S E','DIMSE').replace('C T head','CT head').replace('I Ds','IDs').replace('U I Ds','UIDs').replace('patient I D','patient ID').replace('ARNPRO test bench','ARNPRO^TESTBENCH').replace('M R I','MRI').replace('H L 7','HL7').replace('M L L P','MLLP').replace('I P','IP').replace('A E','AE').replace('I T','IT').replace('D I M S E','DIMSE').replace('C-echo','C-ECHO')}\n")
+    srt.append(f"{i}\n{ts(t['start'])} --> {ts(t['start'] + durs[s['id']])}\n{(s.get('cap') or s['say']).replace('fire tab','FHIR tab').replace('seven-zip','7z').replace('C T ','CT ').replace('C T','CT').replace('D I M S E','DIMSE').replace('P D Fs','PDFs').replace('C T head','CT head').replace('I Ds','IDs').replace('U I Ds','UIDs').replace('patient I D','patient ID').replace('ARNPRO test bench','ARNPRO^TESTBENCH').replace('M R I','MRI').replace('H L 7','HL7').replace('M L L P','MLLP').replace('I P','IP').replace('A E','AE').replace('I T','IT').replace('D I M S E','DIMSE').replace('C-echo','C-ECHO')}\n")
 (out / f"{meta['slug']}.srt").write_text("\n".join(srt))
 print("done", final, f"{tl['total']:.1f}s")
