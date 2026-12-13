@@ -61,7 +61,7 @@ def caption_text(s):
     t = (s.get('cap') or s['say']).replace('P A C S','PACS').replace('fire tab','FHIR tab').replace('seven-zip','7z')
     for a, b in [('C T ','CT '),('C T','CT'),('D I M S E','DIMSE'),('D I C O M D I R','DICOMDIR'),('U I Ds','UIDs'),('New U I D','New UID'),('Same U I D','Same UID'),
                  ('P D Fs','PDFs'),('C T head','CT head'),('I Ds','IDs'),('patient I D','patient ID'),('external patient I D','external patient ID'),('ARNPRO test bench','ARNPRO^TESTBENCH'),
-                 ('M R I','MRI'),('M R','MR'),('H L 7','HL7'),('M L L P','MLLP'),('I P','IP'),('A E','AE'),('I T','IT'),('C-echo','C-ECHO'),('C D','CD'),('I D','ID')]:
+                 ('M R I','MRI'),('M R','MR'),('H L 7','HL7'),('M L L P','MLLP'),('I P','IP'),('A E','AE'),('I T','IT'),('C-echo','C-ECHO'),('C-find','C-FIND'),('C-store','C-STORE'),('C-get','C-GET'),('C D','CD'),('I D','ID')]:
         t = t.replace(a, b)
     return t
 
