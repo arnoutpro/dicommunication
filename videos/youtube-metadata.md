@@ -200,3 +200,35 @@ Chapters:
 1:40 Wrap-up
 
 #DICOM #PACS #RadiologyIT #HealthIT #Dicommunication #HL7 #MedicalImaging
+
+---
+
+## 08-import-a-cd-or-folder-with-dicom-import
+
+**Title:** Import a CD, folder or ZIP into your PACS with Dicom Import | Dicommunication
+
+**Description:**
+
+A patient arrives with a CD from another hospital, or a colleague sends a ZIP file of images. Dicom Import scans the folder or archive, shows what is in it, lets you correct details such as the patient ID, and sends the images to your PACS. The files on disk are never changed.
+
+In this video:
+- Scan a folder that holds DICOM files
+- Read the summary of patients, studies, series and images
+- Replace an external patient ID with your own
+- Preview the change with "Check changes" before anything is sent
+- Choose the destination and the New UIDs option
+- Confirm the result on the PACS with a query
+
+Part of the Dicommunication tutorial series for radiology IT, PACS administrators and biomedical engineers. Screen recording with synthetic voice-over (British English). All patients in the demo are made up.
+
+Chapters:
+
+0:00 Introduction
+0:15 Scanning the folder
+0:31 What was found
+0:42 Changing the patient ID
+0:59 Destination, New UIDs and sending
+1:20 Checking the PACS
+1:37 Wrap-up
+
+#DICOM #PACS #RadiologyIT #DICOMImport #Dicommunication #HealthIT #MedicalImaging
