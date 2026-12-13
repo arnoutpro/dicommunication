@@ -14,9 +14,9 @@ svg = svg.replace(/<path fill="#/g, () => `<path class="band" style="--i:${i++}"
          .replace(/<\/g>\s*<\/svg>\s*$/, '</g><rect class="shine" x="-200" y="-100" width="140" height="760" fill="url(#sh)"/></g></svg>')
          .replace('<defs>', '<defs><linearGradient id="sh" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>');
 const html = `<!doctype html><meta charset=utf-8><style>
-html,body{margin:0;width:1920px;height:1080px;background:#1c2126;overflow:hidden;font-family:Inter,'Segoe UI',system-ui,sans-serif}
-.bg{position:absolute;inset:0;background:radial-gradient(1100px 700px at 50% 46%,#262e36 0%,#1c2126 62%,#161a1e 100%)}
-.grid{position:absolute;inset:0;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:80px 80px;opacity:.5;animation:gridin 1.6s ease-out both}
+html,body{margin:0;width:1920px;height:1080px;background:#fff;overflow:hidden;font-family:Inter,'Segoe UI',system-ui,sans-serif}
+.bg{position:absolute;inset:0;background:#fff}
+.grid{position:absolute;inset:0;background-image:linear-gradient(#0000000a 1px,transparent 1px),linear-gradient(90deg,#0000000a 1px,transparent 1px);background-size:80px 80px;opacity:.5;animation:gridin 1.6s ease-out both}
 @keyframes gridin{from{opacity:0}to{opacity:.5}}
 .stage{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:64px}
 .row{display:flex;align-items:center;gap:72px}
@@ -29,16 +29,15 @@ html,body{margin:0;width:1920px;height:1080px;background:#1c2126;overflow:hidden
 .shine{transform-box:fill-box;animation:shine 2.4s ease-in-out 1.5s infinite;transform:skewX(-18deg)}
 @keyframes shine{0%{transform:translateX(0) skewX(-18deg)}60%,100%{transform:translateX(900px) skewX(-18deg)}}
 .text{display:flex;flex-direction:column;gap:6px}
-.name{font-size:132px;font-weight:700;letter-spacing:-3px;color:#f2f5f8;line-height:1.05;animation:rise .9s cubic-bezier(.2,.8,.2,1) 1.1s both}
-.name .pro{background:linear-gradient(90deg,#e879f9,#fde047,#4ade80,#5ffbf1,#e879f9);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:slide 4s linear infinite}
+.name{font-size:132px;font-weight:700;letter-spacing:-3px;color:#000;line-height:1.05;animation:rise .9s cubic-bezier(.2,.8,.2,1) 1.1s both}
 @keyframes slide{from{background-position:0 0}to{background-position:-300% 0}}
-.app{font-size:62px;font-weight:500;letter-spacing:1px;color:#b8c2cc;animation:rise .9s cubic-bezier(.2,.8,.2,1) 1.8s both}
+.app{font-size:62px;font-weight:500;letter-spacing:1px;color:#000;animation:rise .9s cubic-bezier(.2,.8,.2,1) 1.8s both}
 .line{height:4px;width:0;background:linear-gradient(90deg,#e879f9,#fde047,#4ade80,#5ffbf1);animation:grow 1.1s cubic-bezier(.2,.8,.2,1) 2.5s both}
 @keyframes grow{from{width:0}to{width:1000px}}
-.sub{font-size:50px;font-weight:500;color:#eef2f6;letter-spacing:.3px;animation:rise .9s cubic-bezier(.2,.8,.2,1) 3.1s both;text-align:center}
+.sub{font-size:50px;font-weight:500;color:#000;letter-spacing:.3px;animation:rise .9s cubic-bezier(.2,.8,.2,1) 3.1s both;text-align:center}
 @keyframes rise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:translateY(0)}}
 .below{display:flex;flex-direction:column;align-items:center;gap:30px}
-.fade{position:absolute;inset:0;background:#1c2126;animation:fade .7s ease-in 6.3s both}
+.fade{position:absolute;inset:0;background:#fff;animation:fade .7s ease-in 6.3s both}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 </style>
 <div class=bg></div><div class=grid></div>
