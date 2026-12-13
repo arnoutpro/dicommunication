@@ -16,22 +16,22 @@ def spoken(t):
 
 name = sys.argv[1]
 voice = sys.argv[sys.argv.index("--voice") + 1] if "--voice" in sys.argv else "bf_emma"
-speed = 0.95
+speed = float(os.environ.get("SPEED", 0.95))
 base = os.environ.get("BASE", "http://127.0.0.1:8080")
 
 meta = json.loads(subprocess.check_output(
     ["node", "-e", f"const m=require('./{name}.js');console.log(JSON.stringify({{slug:m.slug,title:m.title,scenes:m.scenes.map(s=>({{id:s.id,say:s.say,cap:s.cap}}))}}))"], cwd=HERE))
-out = HERE / "out" / meta["slug"]; out.mkdir(parents=True, exist_ok=True)
+out = HERE / "out" / (meta["slug"] + os.environ.get("OUT_SUFFIX", "")); out.mkdir(parents=True, exist_ok=True)
 aud = out / "audio"; aud.mkdir(exist_ok=True)
 
 k = Kokoro(str(MODELS / "kokoro-v1.0.onnx"), str(MODELS / "voices-v1.0.bin"))
 durs = {}
 for s in meta["scenes"]:
     wav, txt = aud / f"{s['id']}.wav", aud / f"{s['id']}.{voice}.txt"
-    if wav.exists() and txt.exists() and txt.read_text() == spoken(s["say"]):
+    if wav.exists() and txt.exists() and txt.read_text() == f"{speed}|{spoken(s['say'])}":
         info = sf.info(wav); durs[s["id"]] = info.duration; continue
     samples, sr = k.create(spoken(s["say"]), voice=voice, speed=speed, lang="en-gb")
-    sf.write(wav, samples, sr); txt.write_text(spoken(s["say"])); durs[s["id"]] = len(samples) / sr
+    sf.write(wav, samples, sr); txt.write_text(f"{speed}|{spoken(s['say'])}"); durs[s["id"]] = len(samples) / sr
 (out / "durations.json").write_text(json.dumps(durs))
 
 driver = f"""
