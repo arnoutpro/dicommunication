@@ -1,0 +1,17 @@
+{# The orders of one study's picker: the one attached, then what a search found. `index` is the study's position. #}
+{% macro order_line(entry) -%}
+<strong>{{ entry.patient_name or '(no name)' }}</strong> · {{ entry.patient_id or 'no patient ID' }}{% if entry.accession_number %} · accession {{ entry.accession_number }}{% endif %}{% if entry.requested_procedure_description %} · {{ entry.requested_procedure_description }}{% endif %}{% if entry.modality %} · {{ entry.modality }}{% endif %}{% if entry.scheduled_date %} · {{ entry.scheduled_date }}{% if entry.scheduled_time %} {{ entry.scheduled_time }}{% endif %}{% endif %}
+{%- endmacro %}
+<fieldset class="import-orders">
+  <legend class="visually-hidden">Worklist order for this study</legend>
+  <label class="checkline"><input type="radio" name="s{{ index }}_order" value=""{% if not selected_token %} checked{% endif %}> Do not attach this study to an order</label>
+  {% if selected and selected_token not in (offered | map(attribute=0) | list) %}
+  <label class="checkline"><input type="radio" name="s{{ index }}_order" value="{{ selected_token }}" checked> {{ order_line(selected) }} <span class="muted">· attached</span></label>
+  {% if selected_note %}<p class="import-warning is-warn">{{ selected_note }}</p>{% endif %}
+  {% endif %}
+  {% for token, entry, note in offered %}
+  <label class="checkline"><input type="radio" name="s{{ index }}_order" value="{{ token }}"{% if token == selected_token %} checked{% endif %}> {{ order_line(entry) }}</label>
+  {% if note %}<p class="import-warning is-warn">{{ note }}</p>{% endif %}
+  {% endfor %}
+</fieldset>
+{% if message %}<p class="hint">{{ message }}</p>{% endif %}

@@ -13,6 +13,7 @@ from typing import Any
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
 from pydicom.uid import UID
 
 from app.dicom_import import (
@@ -24,8 +25,10 @@ from app.dicom_import import (
     edits_from_form,
 )
 from app.fs_dialog import dialogs_available
+from app.models import WorklistEntry, WorklistQuery
+from app.mwl import query_local, query_remote
 from app.import_session import DONE, FAILED, READY, SCANNING, SENDING, ImportSession
-from app.routes._shared import _hx, page, templates
+from app.routes._shared import _hx, _href, page, templates
 from app.run_audit import actor_from_request
 from app.tools import get_tool
 
@@ -86,7 +89,20 @@ def _form_fields(table: dict[str, tuple[str, str, int]], prefix: str, current: d
     return fields
 
 
-def build_view(session: ImportSession, scan: ScanResult, values: dict[str, str], errors: dict[str, str], selected: set[str] | None) -> dict[str, Any]:
+def order_note(order: WorklistEntry, patient, study) -> str:
+    """A warning to show beside an order whose patient is not the one in the images."""
+    notes = []
+    if (order.patient_id or "").strip().upper() != (patient.patient_id or "").strip().upper():
+        notes.append(f"Patient ID {order.patient_id or '(none)'} is not {patient.patient_id or 'the ID in the images'}")
+    if (order.patient_name or "").strip().upper() != (patient.name or "").strip().upper():
+        notes.append(f"the name {order.patient_name or '(none)'} differs from {patient.name or 'the name in the images'}")
+    return "The images will be labelled as this patient: " + "; ".join(notes) + "." if notes else ""
+
+
+def build_view(
+    session: ImportSession, scan: ScanResult, values: dict[str, str], errors: dict[str, str], selected: set[str] | None,
+    order_sources: list[tuple[str, str]] | None = None,
+) -> dict[str, Any]:
     """The review as the template draws it: patients with their studies and form fields.
 
     Indexes run in the same order ``edits_from_form`` reads them back in.
@@ -96,9 +112,16 @@ def build_view(session: ImportSession, scan: ScanResult, values: dict[str, str],
     for patient_index, patient in enumerate(scan.patients.values()):
         studies = []
         for study in patient.studies.values():
+            token = values.get(f"s{study_index}_order", "")
+            order = session.orders.get(token) if session is not None and token else None
             studies.append(
                 {
                     "study": study,
+                    "index": study_index,
+                    "order": order,
+                    "order_token": token if order is not None else "",
+                    "order_note": order_note(order, patient, study) if order is not None else "",
+                    "order_defaults": {"pid": patient.patient_id, "acc": ""},  # the images' own accession is often what is wrong
                     "uid": study.uid,
                     "selected": True if selected is None else study.uid in selected,
                     "fields": _form_fields(
@@ -131,7 +154,7 @@ def build_view(session: ImportSession, scan: ScanResult, values: dict[str, str],
                 "studies": studies,
             }
         )
-    return {"patients": patients, "sex_choices": SEX_CHOICES}
+    return {"patients": patients, "sex_choices": SEX_CHOICES, "order_sources": order_sources}
 
 
 def _sessions(request: Request):
@@ -162,7 +185,9 @@ def _render(
     # view built here and the page drawn from it agree.
     state = session.state if session is not None else ""
     scan = session.scan if session is not None else None
-    view = build_view(session, scan, values, errors, selected) if scan is not None and state in (READY, DONE) else None
+    config = request.app.state.store.load()
+    sources = [("local", "This workstation's worklist")] + [(r.id, f"{r.name} ({r.ae_title})") for r in config.mwl_remotes()]
+    view = build_view(session, scan, values, errors, selected, sources) if scan is not None and state in (READY, DONE) else None
     context = page(
         request,
         nav="tools",
@@ -257,12 +282,14 @@ async def import_check(request: Request, sid: str) -> HTMLResponse:
     if session is None or session.scan is None:
         return _expired(request)
     values, selected, remote_id, identity_id, new_uids, decompress = _read_form(await request.form())
-    edits, errors = edits_from_form(session.scan, values, new_uids)
+    edits, errors = edits_from_form(session.scan, values, new_uids, session.orders)
     if errors:
         flash, ok = "Some values need a correction. Nothing has been changed.", False
     else:
         count = edits.changed_count()
         flash = f"{count} field{'s' if count != 1 else ''} will change" if count else "No details will change"
+        if edits.orders:
+            flash += f", and {len(edits.orders)} stud{'y is' if len(edits.orders) == 1 else 'ies are'} attached to a worklist order"
         flash += ", and every study, series and image gets a new UID." if new_uids else "."
         flash += " Nothing has been sent."
         ok = True
@@ -280,7 +307,7 @@ async def import_send(request: Request, sid: str) -> HTMLResponse:
         return _expired(request)
     values, selected, remote_id, identity_id, new_uids, decompress = _read_form(await request.form())
     common = dict(values=values, selected=selected, remote_id=remote_id, identity_id=identity_id, new_uids=new_uids, decompress=decompress)
-    edits, errors = edits_from_form(session.scan, values, new_uids)
+    edits, errors = edits_from_form(session.scan, values, new_uids, session.orders)
     if errors:
         return _render(request, session, errors=errors, flash="Some values need a correction. Nothing was sent.", **common)
     config = request.app.state.store.load()
@@ -324,3 +351,56 @@ def import_again(request: Request, sid: str) -> HTMLResponse:
 def import_discard(request: Request, sid: str):
     _sessions(request).discard(sid)
     return RedirectResponse(BASE, status_code=303)
+
+
+def _order_search(request: Request, session: ImportSession, form, index: int) -> tuple[list[tuple[str, WorklistEntry]], str]:
+    """Search the chosen worklist for orders. Returns what was found (each with its token) and a message."""
+    source = str(form.get(f"s{index}_q_source") or "local")
+    query = WorklistQuery(
+        patient_id=str(form.get(f"s{index}_q_pid") or ""),
+        accession_number=str(form.get(f"s{index}_q_acc") or ""),
+        patient_name=str(form.get(f"s{index}_q_name") or ""),
+    )
+    store = request.app.state.store
+    if source == "local":
+        result = query_local(store, query)
+    else:
+        config = store.load()
+        remote = config.get_remote(source)
+        if remote is None or not remote.provides_mwl:
+            return [], "Choose a worklist to search."
+        result = query_remote(config.calling_ae(None), remote, query)
+    if not result.ok:
+        return [], result.summary
+    found = session.remember_orders(result.entries)
+    if not found:
+        return [], "No order matches. Widen the search, for example clear the accession number."
+    return found, f"{len(found)} order{'s' if len(found) != 1 else ''} found" + (f" (the first {len(found)} shown)" if len(result.entries) > len(found) else "")
+
+
+@router.post(BASE + "/{sid}/orders")
+async def import_orders(request: Request, sid: str) -> HTMLResponse:
+    """The order picker of one study: search a worklist and list what matches, as a small fragment."""
+    session = _sessions(request).get(sid)
+    if session is None or session.scan is None:
+        return _expired(request)
+    form = await request.form()
+    try:
+        index = int(str(form.get("idx") or ""))
+    except ValueError:
+        index = -1
+    studies = session.scan.studies()
+    if not 0 <= index < len(studies):
+        return HTMLResponse('<p class="hint">Reload the page and try again.</p>', status_code=400)
+    session.touch()
+    found, message = await run_in_threadpool(_order_search, request, session, form, index)
+    patient = session.scan.patients.get(studies[index].patient_key)
+    chosen = str(form.get(f"s{index}_order") or "")
+    selected = session.orders.get(chosen)
+    offered = [(token, entry, order_note(entry, patient, studies[index]) if patient else "") for token, entry in found]
+    return templates.TemplateResponse(
+        request, "partials/import_orders.html",
+        {"request": request, "href": _href, "index": index, "offered": offered, "message": message,
+         "selected_token": chosen if selected is not None else "", "selected": selected,
+         "selected_note": order_note(selected, patient, studies[index]) if selected is not None and patient else ""},
+    )

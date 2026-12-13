@@ -9,6 +9,7 @@ page can show progress instead of waiting on one long request.
 
 from __future__ import annotations
 
+import hashlib
 import shutil
 import tempfile
 import threading
@@ -30,11 +31,12 @@ from app.dicom_import import (
     scan_folder,
     send_import,
 )
-from app.models import LocalAE, RemoteNode
+from app.models import LocalAE, RemoteNode, WorklistEntry
 from app.run_audit import studies_fingerprint
 
 IDLE_SECONDS = 30 * 60  # what was scanned (patient details) is dropped after half an hour idle
 MAX_SESSIONS = 4
+MAX_ORDERS = 100  # orders shown for one search
 
 SCANNING, READY, SENDING, DONE, FAILED = "scanning", "ready", "sending", "done", "error"
 
@@ -53,6 +55,18 @@ class ImportSession:
     send_target: str = ""
     cancel: threading.Event = field(default_factory=threading.Event)
     touched: float = field(default_factory=time.monotonic)
+    orders: dict[str, WorklistEntry] = field(default_factory=dict)  # worklist orders offered on this page, by token
+
+    def remember_orders(self, entries: list[WorklistEntry]) -> list[tuple[str, WorklistEntry]]:
+        """Keep the orders a search found, so the form can name one by a short token and the send can read it back."""
+        offered = []
+        for entry in entries[:MAX_ORDERS]:
+            token = hashlib.sha1(entry.model_dump_json().encode("utf-8")).hexdigest()[:12]
+            self.orders[token] = entry
+            offered.append((token, entry))
+        while len(self.orders) > MAX_ORDERS * 4:
+            self.orders.pop(next(iter(self.orders)))
+        return offered
 
     @property
     def busy(self) -> bool:
@@ -190,6 +204,8 @@ class ImportSessions:
                 parts.append(f"studies={len(options.study_uids)} id={studies_fingerprint(options.study_uids)}")
             parts.append(f"files={progress.total} stored={progress.stored} failed={progress.failed} not_sent={progress.not_attempted}")
             changes = [f"{edits.changed_count()} field(s) changed"] if edits.changed_count() else []
+            if edits.orders:
+                changes.append(f"{len(edits.orders)} study(ies) attached to a worklist order")
             if edits.new_uids:
                 changes.append("new UIDs")
             if changes:
