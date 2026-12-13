@@ -25,7 +25,7 @@ module.exports = {
         await h.click(p.getByRole('button', { name: 'Run query' })); await p.locator('text=Returned records').waitFor();
       }),
     S('found', "There it is. The PACS now holds a study for that patient, with the same accession number. So the image was not only accepted, it was stored.",
-      async (p, h) => { await h.moveTo(p.locator('td:has-text("ARNPRO^TESTBENCH")').first(), 1100); await h.sleep(1500); await h.moveTo(p.locator('td:has-text("TB0")').first(), 900); await h.sleep(1500); }),
+      async (p, h) => { await h.moveTo(p.locator('td:has-text("ARNPRO^TESTBENCH")').first(), 1100); await h.sleep(1500); await h.moveTo(p.locator('td:has-text("TB")').first(), 900); await h.sleep(1500); }),
     S('sendimage', "Sometimes you need to test against a real order. Send Image to PACS finds a study that already exists, and stores a placeholder image that carries that study's identifiers. Search for the patient, and pick the study.",
       async (p, h) => {
         await h.click(link(p, 'DIMSE')); await h.sleep(500);

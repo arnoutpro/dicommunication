@@ -123,9 +123,10 @@ def on_store(event):
 if __name__ == "__main__":
     ae = AE(ae_title=sys.argv[1])
     ae.add_supported_context(Verification)
-    ae.add_supported_context(StudyRootQueryRetrieveInformationModelFind)
-    ae.add_supported_context(StudyRootQueryRetrieveInformationModelGet)
-    for cx in StoragePresentationContexts:
-        ae.add_supported_context(cx.abstract_syntax, ALL_TRANSFER_SYNTAXES, scp_role=True, scu_role=True)
+    if not os.environ.get("ECHO_ONLY"):  # ECHO_ONLY=1: a node that answers C-ECHO and nothing else (video 1)
+        ae.add_supported_context(StudyRootQueryRetrieveInformationModelFind)
+        ae.add_supported_context(StudyRootQueryRetrieveInformationModelGet)
+        for cx in StoragePresentationContexts:
+            ae.add_supported_context(cx.abstract_syntax, ALL_TRANSFER_SYNTAXES, scp_role=True, scu_role=True)
     ae.start_server(("127.0.0.1", int(sys.argv[2])), block=True, evt_handlers=[
         (evt.EVT_C_FIND, on_find), (evt.EVT_C_GET, on_get), (evt.EVT_C_STORE, on_store)])
