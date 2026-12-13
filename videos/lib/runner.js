@@ -52,7 +52,7 @@ module.exports = async function record({ scenes, durations, outDir, baseUrl, set
   });
   await ctx.addInitScript(cursorJs);
   await ctx.addInitScript(`addEventListener('DOMContentLoaded',()=>{document.body.style.zoom='${ZOOM}'})`);
-  const p = await ctx.newPage();
+  const p = await ctx.newPage(); p.setDefaultTimeout(8000);
   const t0 = Date.now();
   const h = helpers(p);
   if (setup) await setup(p, h, baseUrl);
@@ -61,7 +61,7 @@ module.exports = async function record({ scenes, durations, outDir, baseUrl, set
     const start = (Date.now() - t0) / 1000;
     timeline.push({ id: s.id, start });
     const dur = durations[s.id] || 0;
-    await s.run(p, h, baseUrl);
+    try { await s.run(p, h, baseUrl); } catch (e) { console.error('SCENE FAILED:', s.id, e.message.split('\n').slice(0,3).join(' | ')); await p.screenshot({ path: path.join(outDir, 'fail.png') }); process.exit(1); }
     const elapsed = (Date.now() - t0) / 1000 - start;
     const hold = Math.max(0, dur + (s.tail ?? 0.7) - elapsed);
     await sleep(hold * 1000);
