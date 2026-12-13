@@ -210,30 +210,33 @@ Chapters:
 
 ## 08-import-a-cd-or-folder-with-dicom-import
 
-**Title:** Import a CD, folder or ZIP into your PACS with Dicom Import | Dicommunication
+**Title:** Import a CD or folder into your PACS and attach it to a worklist order | Dicommunication
 
 **Description:**
 
-A patient arrives with a CD from another hospital, or a colleague sends a ZIP file of images. Dicom Import scans the folder or archive, shows what is in it, lets you correct details such as the patient ID, and sends the images to your PACS. The files on disk are never changed.
+A patient arrives with a CD from another hospital, and your department already has an order for them. Dicom Import scans the folder, ZIP or CD, lets you attach the study to a worklist order, and sends the images to your PACS. The PACS then files the study under the order's patient and accession number. The files on disk are never changed.
+
+Attaching a study to an order is new in Dicommunication 0.23.0.
 
 In this video:
+- Add the examination to the local worklist
 - Scan a folder that holds DICOM files
-- Read the summary of patients, studies, series and images
-- Replace an external patient ID with your own
+- Search the worklist and pick the order the study belongs to
 - Preview the change with "Check changes" before anything is sent
 - Choose the destination and the New UIDs option
-- Confirm the result on the PACS with a query
+- Confirm on the PACS that the study carries the order's patient ID and accession number
 
 Part of the Dicommunication tutorial series for radiology IT, PACS administrators and biomedical engineers. Screen recording with synthetic voice-over (British English). All patients in the demo are made up.
 
 Chapters:
 
 0:00 Introduction
-0:18 Scanning the folder
-0:33 What was found
-0:45 Changing the patient ID
-0:56 Checking the change and Destination and New UIDs
-1:15 Sending and Checking the PACS
-1:34 The study is there and Wrap-up
+0:24 The worklist order
+0:44 Scanning the folder
+0:55 What was found and Attach to a worklist order
+1:13 Searching for the order and Picking the order
+1:35 Checking the change and Destination and New UIDs
+1:50 Sending and Checking the PACS
+2:10 The study is there and Wrap-up
 
-#DICOM #PACS #RadiologyIT #DICOMImport #Dicommunication #HealthIT #MedicalImaging
+#DICOM #PACS #RadiologyIT #DICOMImport #Worklist #Dicommunication #HealthIT
