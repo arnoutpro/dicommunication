@@ -7,6 +7,13 @@ from kokoro_onnx import Kokoro
 
 HERE = pathlib.Path(__file__).parent
 MODELS = pathlib.Path(os.environ.get("KOKORO_DIR", "/tmp/claude-0/s/436087868667/scratchpad/tts"))
+LEAD = 3.0  # seconds of silent, still screen before the narration starts
+PRON = [(r"\bP A C S\b", "packs"), (r"\bPACS\b", "packs"), (r"\bDicom(?=\b|tag|munication)", "die-com"), (r"\bDICOM\b", "die-com")]
+def spoken(t):
+    """Spoken spelling: how the voice should say words that are written differently."""
+    for a, b in PRON: t = re.sub(a, b, t)
+    return t
+
 name = sys.argv[1]
 voice = sys.argv[sys.argv.index("--voice") + 1] if "--voice" in sys.argv else "bf_emma"
 speed = 0.95
@@ -39,25 +46,46 @@ tl = json.loads((out / "timeline.json").read_text())
 inputs, filt, labels = [], [], []
 for i, t in enumerate(tl["timeline"]):
     inputs += ["-i", str(aud / f"{t['id']}.wav")]
-    ms = int(t["start"] * 1000)
+    ms = int((t["start"] + LEAD) * 1000)
     filt.append(f"[{i+1}:a]adelay={ms}|{ms}[a{i}]"); labels.append(f"[a{i}]")
 filt.append("".join(labels) + f"amix=inputs={len(labels)}:normalize=0,loudnorm=I=-16:TP=-1.5[aout]")
 final = out / f"{meta['slug']}.mp4"
 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(out / "raw.webm"), *inputs,
-    "-filter_complex", ";".join(filt), "-map", "0:v", "-map", "[aout]",
+    "-filter_complex", f"[0:v]tpad=start_duration={LEAD}:start_mode=clone[v];" + ";".join(filt), "-map", "[v]", "-map", "[aout]",
     "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p", "-r", "30",
     "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", str(final)], check=True)
 
-PRON = [(r"\bP A C S\b", "packs"), (r"\bPACS\b", "packs"), (r"\bDicom(?=\b|tag|munication)", "die-com"), (r"\bDICOM\b", "die-com")]
-def spoken(t):
-    """Spoken spelling: how the voice should say words that are written differently."""
-    for a, b in PRON: t = re.sub(a, b, t)
-    return t
-
 def ts(x):
     h, r = divmod(x, 3600); m, s = divmod(r, 60); return f"{int(h):02}:{int(m):02}:{s:06.3f}".replace(".", ",")
-srt = []
-for i, (s, t) in enumerate(zip(meta["scenes"], tl["timeline"]), 1):
-    srt.append(f"{i}\n{ts(t['start'])} --> {ts(t['start'] + durs[s['id']])}\n{(s.get('cap') or s['say']).replace('P A C S','PACS').replace('fire tab','FHIR tab').replace('seven-zip','7z').replace('C T ','CT ').replace('C T','CT').replace('D I M S E','DIMSE').replace('U I Ds','UIDs').replace('New U I D','New UID').replace('Same U I D','Same UID').replace('P D Fs','PDFs').replace('C T head','CT head').replace('I Ds','IDs').replace('U I Ds','UIDs').replace('patient I D','patient ID').replace('ARNPRO test bench','ARNPRO^TESTBENCH').replace('M R I','MRI').replace('H L 7','HL7').replace('M L L P','MLLP').replace('I P','IP').replace('A E','AE').replace('I T','IT').replace('D I M S E','DIMSE').replace('C-echo','C-ECHO')}\n")
-(out / f"{meta['slug']}.srt").write_text("\n".join(srt))
+def caption_text(s):
+    t = (s.get('cap') or s['say']).replace('P A C S','PACS').replace('fire tab','FHIR tab').replace('seven-zip','7z')
+    for a, b in [('C T ','CT '),('C T','CT'),('D I M S E','DIMSE'),('D I C O M D I R','DICOMDIR'),('U I Ds','UIDs'),('New U I D','New UID'),('Same U I D','Same UID'),
+                 ('P D Fs','PDFs'),('C T head','CT head'),('I Ds','IDs'),('patient I D','patient ID'),('external patient I D','external patient ID'),('ARNPRO test bench','ARNPRO^TESTBENCH'),
+                 ('M R I','MRI'),('M R','MR'),('H L 7','HL7'),('M L L P','MLLP'),('I P','IP'),('A E','AE'),('I T','IT'),('C-echo','C-ECHO'),('C D','CD'),('I D','ID')]:
+        t = t.replace(a, b)
+    return t
+
+def split_cues(text, a, e):
+    """Short cues for YouTube: sentences, long ones broken at commas, at most two lines of about 42 characters."""
+    import textwrap
+    parts = []
+    for sent in re.split(r"(?<=[.!?])\s+", text):
+        cur = ""
+        for w in re.split(r"(?<=,)\s+", sent):
+            if cur and len(cur) + len(w) + 1 > 84: parts.append(cur); cur = w
+            else: cur = (cur + " " + w).strip()
+        if cur: parts.append(cur)
+    tot = sum(map(len, parts)); t = a; dur = e - a - 0.05; cues = []
+    for x in parts:
+        d = dur * len(x) / tot
+        lines = textwrap.wrap(x, 42)
+        if len(lines) > 2: lines = textwrap.wrap(x, len(x) // 2 + 8)
+        cues.append((t, t + d, "\n".join(lines))); t += d
+    return cues
+
+srt = []; n = 0
+for s, t in zip(meta["scenes"], tl["timeline"]):
+    for a, e, txt in split_cues(caption_text(s), t['start'] + LEAD, t['start'] + LEAD + durs[s['id']]):
+        n += 1; srt.append(f"{n}\n{ts(a)} --> {ts(e)}\n{txt}\n")
+(out / f"{meta['slug']}.srt").write_text("\n".join(srt), encoding="utf-8")
 print("done", final, f"{tl['total']:.1f}s")
