@@ -9,18 +9,19 @@ The installer cannot live *inside* this app's webpage. That page is served by th
 ## What the user does
 
 1. Open `dicommunication-<version>-macos-arm64.dmg` and run `Dicommunication.pkg`. It asks for an administrator password. The build is unsigned: if macOS refuses it, right-click the package and choose **Open**, or allow it under System Settings > Privacy & Security.
-2. Open `http://localhost:8080/` on that Mac (or the **Dicommunication** shortcut in Applications). The first visit goes to **Setup**, where you create the first administrator. Or: `sudo dicommunication service create-admin NAME`.
+2. Open `http://localhost:8080/` on that Mac, or the **Dicommunication** icon in Applications (also in Launchpad). The first visit goes to **Setup**, where you create the first administrator. Or: `sudo dicommunication service create-admin NAME`.
 3. Manage the service in Terminal:
 
 ```bash
 sudo dicommunication service status
 sudo dicommunication service network on      # other computers may connect (HTTPS); "off" for this Mac only
 sudo dicommunication service port 8090
+sudo dicommunication service shortcut off    # remove the icon from Applications; "on" puts it back
 sudo dicommunication service create-admin NAME
 sudo dicommunication service uninstall       # asks about the data; --delete-data / --keep-data skip the question
 ```
 
-Unattended: put `{"port": 8090, "listen": "network"}` in `/Library/Application Support/Dicommunication/service.json` first, then `sudo installer -pkg Dicommunication.pkg -target /`. An upgrade keeps whatever port and network option are saved there. Nothing is asked in the installer window; everything is changed afterwards with the commands above.
+Unattended: put `{"port": 8090, "listen": "network", "shortcut": false}` (`shortcut` is optional: leave it out to get the icon) in `/Library/Application Support/Dicommunication/service.json` first, then `sudo installer -pkg Dicommunication.pkg -target /`. An upgrade keeps whatever port and network option are saved there. Nothing is asked in the installer window; everything is changed afterwards with the commands above.
 
 ## What gets installed
 
@@ -32,7 +33,7 @@ Unattended: put `{"port": 8090, "listen": "network"}` in `/Library/Application S
 | Settings, history, app log | `/Library/Application Support/Dicommunication` (mode 0700, owned by the account; can hold patient data) |
 | Service log (rotated by newsyslog, 5 x 5 MB) | `/var/log/dicommunication/service.log` |
 | Installer log | `/var/log/dicommunication-install.log` |
-| Shortcut | `/Applications/Dicommunication.webloc` (opens the browser) |
+| Icon | `/Applications/Dicommunication.app`: a small launcher with the app icon that opens the browser at the saved address. It is the only app in Launchpad that belongs to the service. Remove it with `sudo dicommunication service shortcut off` (kept off through upgrades). Up to 0.23 this was a `.webloc` file without an icon; the installer removes it |
 
 The old drag-to-Applications app (up to 0.12) is removed by the installer's pre-install step (only if it is ours: the bundle identifier is checked) because it would start a second server on the same port. Its settings in `~/.dicommunication` are not carried over: use Configuration > Import / export first.
 

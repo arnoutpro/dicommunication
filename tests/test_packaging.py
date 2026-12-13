@@ -836,3 +836,24 @@ def test_the_macos_smoke_test_upgrades_over_leftovers_of_an_older_build() -> Non
     script = (ROOT / "packaging" / "macos" / "smoke_test.sh").read_text(encoding="utf-8")
     assert "pylibjpeg_libjpeg-2.5.0.dist-info" in script and "left_over_from_an_old_build.txt" in script
     assert script.index("left_over_from_an_old_build.txt") < script.index('step "uninstall"')
+
+
+def test_windows_shortcuts_carry_the_icon_and_are_optional() -> None:
+    """The Start-menu shortcut shows the app icon; the Start menu and desktop shortcuts are two choices on the settings page."""
+    wxs = (ROOT / "packaging" / "windows" / "Dicommunication.wxs").read_text(encoding="utf-8")
+    assert wxs.count('IconFile="[INSTALLFOLDER]dicommunication.exe"') == 2  # Start menu and desktop
+    assert 'Condition="STARTMENUSHORTCUT"' in wxs and 'Condition="DESKTOPSHORTCUT"' in wxs
+    assert 'Property Id="STARTMENUSHORTCUT" Value="1"' in wxs  # on unless unchecked
+    assert 'Property="STARTMENUSHORTCUT"' in wxs and 'Property="DESKTOPSHORTCUT"' in wxs  # both checkboxes
+    assert 'ComponentGroupRef Id="DesktopShortcuts"' in wxs
+
+
+def test_compose_has_a_zimaos_entry_with_an_icon_and_the_web_port() -> None:
+    """ZimaOS shows an app icon that opens the UI when it imports the compose file; plain Compose ignores the block."""
+    yaml = pytest.importorskip("yaml")
+    compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+    casa = compose["x-casaos"]
+    assert casa["main"] in compose["services"]
+    assert casa["port_map"] == "8080" and casa["index"] == "/"
+    assert casa["icon"].startswith("https://") and casa["icon"].endswith("/packaging/icons/icon-flat-white-256.png")
+    assert (ROOT / "packaging" / "icons" / "icon-flat-white-256.png").is_file()

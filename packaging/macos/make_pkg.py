@@ -25,6 +25,7 @@ IDENTIFIER = "pro.arnout.dicommunication"
 PROGRAM_DIR = "usr/local/lib/dicommunication"
 LINK = "usr/local/bin/dicommunication"
 RESOURCES = ("welcome.html", "conclusion.html")
+ICONS = HERE.parent / "icons"
 LICENSE = HERE.parent / "windows" / "License.rtf"
 SCRIPTS = ("preinstall", "postinstall")
 LEGAL_FILES = ("LICENSE", "THIRD-PARTY-NOTICES.txt")  # the licence and the notices of the components, next to the program
@@ -77,6 +78,7 @@ def stage(onedir: Path, staging: Path, version: str, arch: str) -> dict[str, Pat
     shutil.copytree(onedir, payload / PROGRAM_DIR, symlinks=True)
     for name in LEGAL_FILES:
         shutil.copyfile(HERE.parent.parent / name, payload / PROGRAM_DIR / name)
+    shutil.copyfile(ICONS / "app.icns", payload / PROGRAM_DIR / "app.icns")  # the launcher in Applications gets its icon from here
     link = payload / LINK
     link.parent.mkdir(parents=True, exist_ok=True)
     link.symlink_to("../lib/dicommunication/dicommunication")

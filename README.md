@@ -554,6 +554,10 @@ default. To reach it from another machine, restart with DICOMM_HTTP_BIND=0.0.0.0
 
 It also sets `host.docker.internal` so a PACS on the Docker host (typical on a Mac) is reachable from inside the container.
 
+### ZimaOS and CasaOS
+
+`docker-compose.yml` ends with an `x-casaos` block. Import the file as a custom app in ZimaOS (or CasaOS) and Dicommunication gets an icon on the dashboard that opens the web interface, so there is no port number to look up. Plain Docker Compose ignores the block. The UI is still published on `127.0.0.1` by default; set `DICOMM_HTTP_BIND=0.0.0.0` (see below) to reach it from another computer, and put your sign-in in place first.
+
 ### Published image (GHCR)
 
 Pushes to `main` build `ghcr.io/arnoutpro/dicommunication:latest`. After that image exists:
@@ -606,6 +610,8 @@ Python **is** required to *serve* that page and to speak DICOM (FastAPI, pynetdi
 
 There is **one Windows installer**, which installs the Windows service: CI builds `dicommunication-<version>-win64.msi` on `windows-latest` (workflow **Windows MSI**). It installs the program as a Windows service named Dicommunication that starts with Windows, has no window, and is opened in the browser at `http://localhost:<port>/` (`https://` when you tick the network option). Sign-in is always on. The desktop-window installer was dropped after 0.11.2; installing the current MSI over it replaces it, but its settings are not carried over, so export them first (Configuration > Import / export). See [`packaging/windows/README.md`](packaging/windows/README.md) for the wizard, the first administrator, the data folder (`C:\ProgramData\Dicommunication`) and unattended installs.
 
+The installer's settings page has two checkboxes: **Add to the Start menu** (on) and **Add to the desktop** (off). Both shortcuts carry the Dicommunication icon and open the browser at the chosen port. Unattended: `msiexec /i ... STARTMENUSHORTCUT=0 DESKTOPSHORTCUT=1 /qn`.
+
 The MSI is not built when a tag is pushed: start **Actions → Windows MSI → Run workflow** yourself and choose the `v*` tag under "Use workflow from". The run attaches the MSI to the [GitHub Release](https://github.com/arnoutpro/dicommunication/releases). (Versions up to 0.15.7 also published a NuGet package on GitHub Packages; that was dropped, so the Release is the one place to download the installer.)
 
 Uninstalling asks, once, whether to also delete the data folder, because it can hold patient data (see [`SECURITY.md`](SECURITY.md#patient-data-on-disk)); answering No (the default) leaves it in place.
@@ -621,8 +627,8 @@ Same idea as the MSI: the browser does **not** need Python. The installer freeze
 Like the Windows installer, the macOS one installs a **background service**: `dicommunication-<version>-macos-arm64.dmg` holds `Dicommunication.pkg`, which installs the program in `/usr/local/lib/dicommunication` and a launchd service (`pro.arnout.dicommunication`) that starts with the Mac, needs nobody logged in, has no window, and runs as its own hidden account `_dicommunication`. Sign-in is always on. Its data (settings, history, logs, which can hold patient data) lives in `/Library/Application Support/Dicommunication`, readable only by that account.
 
 1. Open the DMG and run `Dicommunication.pkg` (it asks for an administrator password). The build is unsigned, so macOS may refuse it the first time: right-click the package and choose **Open**, or allow it under System Settings > Privacy & Security.
-2. Open `http://localhost:8080/` on that Mac (or the **Dicommunication** shortcut in Applications). The first visit goes to **Setup** to create the first administrator. Or, in Terminal: `sudo dicommunication service create-admin NAME`.
-3. Manage it in Terminal with `sudo dicommunication service status`, `... network on` (let other computers connect, over HTTPS) or `off`, `... port 8090`, and `... uninstall` (keeps the data unless you answer yes or pass `--delete-data`). For an unattended install that should listen on the network or another port, put `{"port": 8090, "listen": "network"}` in `/Library/Application Support/Dicommunication/service.json` before running `sudo installer -pkg Dicommunication.pkg -target /`. An upgrade keeps the port and network option.
+2. Open `http://localhost:8080/` on that Mac, or the **Dicommunication** icon in Applications (it also shows in Launchpad and Spotlight and opens the browser at the right address). The first visit goes to **Setup** to create the first administrator. Or, in Terminal: `sudo dicommunication service create-admin NAME`.
+3. Manage it in Terminal with `sudo dicommunication service status`, `... network on` (let other computers connect, over HTTPS) or `off`, `... port 8090`, `... shortcut off` (removes the icon from Applications; `on` brings it back), and `... uninstall` (keeps the data unless you answer yes or pass `--delete-data`). For an unattended install that should listen on the network or another port, put `{"port": 8090, "listen": "network"}` in `/Library/Application Support/Dicommunication/service.json` before running `sudo installer -pkg Dicommunication.pkg -target /`. An upgrade keeps the port and network option.
 
 The old drag-to-Applications app (up to 0.12) is replaced by this service, and its settings in `~/.dicommunication` are not carried over: export them first (Configuration > Import / export). Unlike the Windows installer, macOS cannot limit the firewall exception to the local subnet; sign-in and HTTPS are what protect the network option, so use the Mac's firewall or network segmentation if you need more.
 

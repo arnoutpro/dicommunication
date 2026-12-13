@@ -6,7 +6,7 @@ The installer package (packaging/macos) puts the program in
 --from-saved --reload``, which is ``configure()`` below. That writes the launchd
 job, prepares the data folder and (re)starts the service. Afterwards an
 administrator manages it with ``sudo dicommunication service ...``
-(``service_main()``): status, network on/off, port, create-admin, uninstall.
+(``service_main()``): status, network on/off, port, shortcut on/off, create-admin, uninstall.
 
 Like the Windows service it runs without a window, starts with the machine, runs
 as its own low-privilege account, always asks for sign-in, and keeps its data in
@@ -47,6 +47,8 @@ LABEL = "pro.arnout.dicommunication"
 SERVICE_USER = "_dicommunication"
 SETTINGS_NAME = "service.json"
 SETUP_LOG_NAME = "service-setup.log"
+ICON_NAME = "app.icns"  # shipped next to the program by packaging/macos/make_pkg.py
+LAUNCHER_ID = "pro.arnout.dicommunication.launcher"
 FIREWALL_TOOL = "/usr/libexec/ApplicationFirewall/socketfilterfw"
 
 Runner = Callable[..., subprocess.CompletedProcess]
@@ -95,7 +97,17 @@ class Layout:
 
     @property
     def shortcut(self) -> Path:
+        """The launcher in Applications: a small app with the icon, so it shows in Launchpad and Spotlight."""
+        return self._p("Applications/Dicommunication.app")
+
+    @property
+    def old_shortcut(self) -> Path:
+        """Up to 0.23 the shortcut was a bare .webloc file without an icon; an upgrade removes it."""
         return self._p("Applications/Dicommunication.webloc")
+
+    @property
+    def icon_source(self) -> Path:
+        return self.program_dir / ICON_NAME
 
     @property
     def settings_file(self) -> Path:
@@ -106,6 +118,7 @@ class Layout:
 class Settings:
     port: int = DEFAULT_PORT
     listen: str = LISTEN_LOCAL
+    shortcut: bool = True  # the icon in Applications; "dicommunication service shortcut off" removes it
 
     @property
     def scheme(self) -> str:
@@ -123,7 +136,7 @@ def load_settings(layout: Layout) -> Settings:
         port = validate_port(raw.get("port", DEFAULT_PORT))
         listen = raw.get("listen", LISTEN_LOCAL)
         listen_host(listen)
-        return Settings(port=port, listen=listen)
+        return Settings(port=port, listen=listen, shortcut=raw.get("shortcut", True) is not False)
     except (OSError, ValueError, AttributeError):
         return Settings()
 
@@ -169,9 +182,55 @@ def render_newsyslog(log_file: Path | str, user: str = SERVICE_USER) -> str:
     return f"# logfilename owner:group mode count size(KB) when flags\n{log_file} {user}:{user} 640 5 5120 * NJ\n"
 
 
-def render_shortcut(settings: Settings) -> bytes:
-    """A .webloc: double-click it in Applications to open the app in the browser."""
-    return plistlib.dumps({"URL": settings.url})
+def render_launcher(settings: Settings) -> bytes:
+    """The program inside the launcher app: open the web interface in the default browser."""
+    return f"#!/bin/sh\nexec /usr/bin/open {_sh_quote(settings.url)}\n".encode()
+
+
+def render_launcher_info() -> bytes:
+    """Info.plist of the launcher app. No Dock icon or menu bar of its own: it only hands the address to the browser."""
+    return plistlib.dumps(
+        {
+            "CFBundleName": "Dicommunication",
+            "CFBundleDisplayName": "Dicommunication",
+            "CFBundleIdentifier": LAUNCHER_ID,
+            "CFBundleExecutable": "Dicommunication",
+            "CFBundleIconFile": "app",
+            "CFBundlePackageType": "APPL",
+            "CFBundleInfoDictionaryVersion": "6.0",
+            "LSUIElement": True,
+            "LSApplicationCategoryType": "public.app-category.medical",
+        }
+    )
+
+
+def write_shortcut(layout: Layout, settings: Settings) -> None:
+    """Put (or, when switched off, take away) the Dicommunication app in Applications.
+
+    The old .webloc of 0.23 and earlier is always removed. A launcher that cannot be written
+    never fails the install: it is a convenience.
+    """
+    for gone in (layout.old_shortcut,):
+        try:
+            gone.unlink()
+        except FileNotFoundError:
+            pass
+    bundle = layout.shortcut
+    shutil.rmtree(bundle, ignore_errors=True)
+    if not settings.shortcut:
+        return
+    (bundle / "Contents" / "MacOS").mkdir(parents=True)
+    (bundle / "Contents" / "Resources").mkdir(parents=True)
+    _write_atomic(bundle / "Contents" / "Info.plist", render_launcher_info(), 0o644)
+    _write_atomic(bundle / "Contents" / "MacOS" / "Dicommunication", render_launcher(settings), 0o755)
+    try:
+        shutil.copyfile(layout.icon_source, bundle / "Contents" / "Resources" / "app.icns")
+    except OSError:
+        pass  # no icon: the launcher still works, with the generic one
+
+
+def _sh_quote(text: str) -> str:
+    return "'" + text.replace("'", "'\\''") + "'"
 
 
 # --- helpers ---------------------------------------------------------------------
@@ -292,6 +351,7 @@ def configure(
     *,
     port: object = None,
     listen: str | None = None,
+    shortcut: bool | None = None,
     from_saved: bool = False,
     reload: bool = False,
     runner: Runner = subprocess.run,
@@ -307,6 +367,7 @@ def configure(
         settings = saved if from_saved else Settings(
             port=validate_port(port) if port is not None else saved.port,
             listen=listen if listen is not None else saved.listen,
+            shortcut=shortcut if shortcut is not None else saved.shortcut,
         )
         listen_host(settings.listen)
         validate_port(settings.port)
@@ -329,7 +390,7 @@ def configure(
     if own is None:
         _log(layout, f"warning: the account {SERVICE_USER} does not exist; folders were left to their current owner")
     try:
-        _write_atomic(layout.settings_file, json.dumps({"port": settings.port, "listen": settings.listen}, indent=2).encode(), 0o600)
+        _write_atomic(layout.settings_file, json.dumps({"port": settings.port, "listen": settings.listen, "shortcut": settings.shortcut}, indent=2).encode(), 0o600)
         fix_ownership(layout.settings_file)
         _write_atomic(layout.plist, render_plist(settings, executable=layout.executable, data_dir=layout.data_dir, log_file=layout.service_log, hostnames=hostnames if hostnames is not None else computer_names()), 0o644)
         if _is_root():
@@ -340,7 +401,7 @@ def configure(
         print(f"Not done: cannot write the service files: {exc}", flush=True)
         return 4
     try:  # a shortcut is a convenience: never fail the install over it
-        _write_atomic(layout.shortcut, render_shortcut(settings), 0o644)
+        write_shortcut(layout, settings)
     except OSError:
         pass
     if settings.listen == LISTEN_NETWORK:
@@ -390,7 +451,8 @@ def uninstall(
 ) -> int:
     """Stop the service and remove what the installer put on the Mac. The data is kept unless ``delete_data``."""
     _run(runner, "launchctl", "bootout", f"system/{LABEL}")
-    for path in (layout.plist, layout.newsyslog, layout.shortcut, layout.command_link):
+    shutil.rmtree(layout.shortcut, ignore_errors=True)
+    for path in (layout.plist, layout.newsyslog, layout.old_shortcut, layout.command_link):
         try:
             path.unlink()
         except FileNotFoundError:
@@ -427,6 +489,8 @@ def service_main(argv: list[str], *, layout: Layout | None = None, runner: Runne
     sub.add_parser("status", help="Show whether the service runs, and its address")
     net = sub.add_parser("network", help="Let other computers connect (on) or this Mac only (off)")
     net.add_argument("state", choices=("on", "off"))
+    cut = sub.add_parser("shortcut", help="Show the Dicommunication icon in Applications (on) or remove it (off)")
+    cut.add_argument("state", choices=("on", "off"))
     prt = sub.add_parser("port", help="Change the web port")
     prt.add_argument("number")
     adm = sub.add_parser("create-admin", help="Create an administrator, or reset that account's password")
@@ -452,6 +516,10 @@ def service_main(argv: list[str], *, layout: Layout | None = None, runner: Runne
         if code == 0:
             print(status(layout, runner), flush=True)
         return code
+    if args.command == "shortcut":
+        if not _need_root("Changing the icon in Applications"):
+            return 1
+        return configure(layout, shortcut=args.state == "on", reload=False, runner=runner)
     if args.command == "port":
         if not _need_root("Changing the port"):
             return 1

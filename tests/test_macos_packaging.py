@@ -55,6 +55,7 @@ def test_the_staged_package_has_the_program_the_link_the_scripts_and_the_resourc
     payload = parts["payload"]
     assert (payload / "usr/local/lib/dicommunication/dicommunication").is_file()
     assert (payload / "usr/local/lib/dicommunication/_internal/lib.so").is_file()
+    assert (payload / "usr/local/lib/dicommunication/app.icns").is_file()  # the launcher in Applications takes its icon from here
     link = payload / "usr/local/bin/dicommunication"
     assert link.is_symlink() and link.resolve() == (payload / "usr/local/lib/dicommunication/dicommunication").resolve()
     for name in ("preinstall", "postinstall"):

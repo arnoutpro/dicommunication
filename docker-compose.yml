@@ -44,3 +44,24 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+
+# ZimaOS and CasaOS read this block when the file is imported: the app then has an icon on the
+# dashboard that opens the web interface, so nobody has to look up the port. Docker Compose
+# ignores it. (Reaching the UI from another computer still needs DICOMM_HTTP_BIND=0.0.0.0.)
+x-casaos:
+  main: dicommunication
+  title:
+    en_us: Dicommunication
+  tagline:
+    en_us: DICOM connectivity and PACS admin toolkit
+  description:
+    en_us: Web tools for PACS administrators and imaging IT, such as C-ECHO, Dicom Router, Dicom Import and a quick viewer.
+  category: Utilities
+  author: Arnout.pro
+  developer: Arnout.pro
+  icon: https://raw.githubusercontent.com/arnoutpro/dicommunication/main/packaging/icons/icon-flat-white-256.png
+  architectures:
+    - amd64
+    - arm64
+  index: /
+  port_map: "8080"
