@@ -28,18 +28,35 @@ def _date(val, pat):
         return (not lo or val >= lo) and (not hi or val <= hi)
     return val == pat
 
+EXTRA = {}  # studies received with C-STORE, keyed by StudyInstanceUID, so a later C-FIND can see them
+
+def on_store(event):
+    ds = event.dataset
+    uid = str(ds.StudyInstanceUID)
+    old = EXTRA.get(uid)
+    mod = str(ds.get("Modality", "OT"))
+    mods = sorted(set((old[4].split("\\") if old else []) + [mod]))
+    EXTRA[uid] = (str(ds.get("PatientName", "")), str(ds.get("PatientID", "")), str(ds.get("PatientBirthDate", "")),
+                  str(ds.get("PatientSex", "")), "\\".join(mods), str(ds.get("StudyDescription", "")),
+                  str(ds.get("StudyDate", "")), str(ds.get("AccessionNumber", "")), uid)
+    return 0x0000
+
+def _all():
+    for i, t in enumerate(STUDIES, 1):
+        yield (*t, f"ACC{1000 + i}", f"1.2.826.0.1.3680043.8.498.{i}")
+    yield from EXTRA.values()
+
 def on_find(event):
     q = event.identifier
-    for i, (nm, pid, dob, sex, mod, desc, date) in enumerate(STUDIES, 1):
-        acc = f"ACC{1000 + i}"
+    for (nm, pid, dob, sex, mod, desc, date, acc, uid) in _all():
         if not (_match(nm, q.get("PatientName")) and _match(pid, q.get("PatientID")) and _match(mod, q.get("ModalitiesInStudy"))
                 and _match(desc, q.get("StudyDescription")) and _match(acc, q.get("AccessionNumber")) and _date(date, q.get("StudyDate"))):
             continue
         ds = Dataset()
         ds.QueryRetrieveLevel = "STUDY"; ds.PatientName = nm; ds.PatientID = pid; ds.PatientBirthDate = dob
         ds.PatientSex = sex; ds.StudyDate = date; ds.StudyTime = "093000"; ds.StudyDescription = desc
-        ds.AccessionNumber = acc; ds.StudyInstanceUID = f"1.2.826.0.1.3680043.8.498.{i}"
-        ds.ModalitiesInStudy = mod; ds.NumberOfStudyRelatedSeries = 2; ds.NumberOfStudyRelatedInstances = 40 * i
+        ds.AccessionNumber = acc; ds.StudyInstanceUID = uid
+        ds.ModalitiesInStudy = mod; ds.NumberOfStudyRelatedSeries = 2; ds.NumberOfStudyRelatedInstances = 1
         yield 0xFF00, ds
 
 ae = AE(ae_title=sys.argv[1])
@@ -47,4 +64,4 @@ ae.add_supported_context(Verification)
 ae.add_supported_context(StudyRootQueryRetrieveInformationModelFind)
 for cx in StoragePresentationContexts: ae.add_supported_context(cx.abstract_syntax)
 ae.start_server(("127.0.0.1", int(sys.argv[2])), block=True,
-                evt_handlers=[(evt.EVT_C_FIND, on_find), (evt.EVT_C_STORE, lambda e: 0x0000)])
+                evt_handlers=[(evt.EVT_C_FIND, on_find), (evt.EVT_C_STORE, on_store)])
