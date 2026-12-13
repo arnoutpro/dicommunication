@@ -1,11 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <title>arnout.pro, flat on white</title>
-  <rect width="1024" height="1024" fill="#ffffff"/>
-  <g transform="translate(512 512) scale(2.1) translate(-256 -256)">
-<defs>
+  <title>Dicommunication</title>
+  <defs>
     <clipPath id="arnoutpro-a"><path fill-rule="evenodd" d="M214.44 56.75 45.45 455 121.21 455 252.4 132.9 315.01 282.25 234.85 282.25 209.44 346.5 341.83 346.5 387.17 455 466.65 455 294.01 56.75Z"/></clipPath>
   </defs>
-  <g clip-path="url(#arnoutpro-a)">
+  <rect x="0.0" y="0.0" width="1024" height="1024" rx="0" fill="#ffffff"/>
+  <g transform="translate(-26.00 -25.63) scale(2.10114)"><g clip-path="url(#arnoutpro-a)">
     <!-- Underlay: each band with a wide stroke of its own colour, so no seam
          between two neighbouring bands can ever show the background. -->
     <g stroke-width="4" stroke-linejoin="round">
@@ -53,6 +52,5 @@
       <path fill="#d56071" d="M265.66 282.25 276.89 324.14 288.13 282.25ZM248.35 97.09 232.23 157.27 236.24 172.55 252.42 132.81 267.74 169.48Z"/>
       <path fill="#78fef7" d="M333.73 294.17 320.18 344.75 341.03 344.75 343.75 347.61 353.25 370.59 353.12 373.52 357.75 384.75 353.79 373.26 353.4 367.5ZM357 204 382 262 383.5 262.75Z"/>
     </g>
-  </g>
-  </g>
+  </g></g>
 </svg>

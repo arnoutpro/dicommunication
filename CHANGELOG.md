@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A flat app icon.** The Windows and macOS icons are now the multicolour A on a flat white tile, without the dark tile, glow and shadow.
+
 - **The installed app has an icon again.** Windows: the Start-menu shortcut now shows the app icon, and the port page of the installer has two checkboxes, *Add to the Start menu* (on) and *Add to the desktop* (off); unattended: `STARTMENUSHORTCUT=0 DESKTOPSHORTCUT=1`. macOS: the shortcut in Applications is now a small *Dicommunication* app with the icon, so it shows in Launchpad and Spotlight; `sudo dicommunication service shortcut off` removes it (and `on` brings it back), the old icon-less `.webloc` is cleaned up on upgrade. ZimaOS and CasaOS: `docker-compose.yml` carries the app metadata (name, icon, web port), so importing it gives a dashboard icon that opens the web interface.
 
 ## 0.23.0
