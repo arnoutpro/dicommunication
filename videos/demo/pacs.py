@@ -23,10 +23,17 @@ STUDIES = [
     ("TEST^ANON", "PT0008", "19800101", "O", "CT", "CT ABDOMEN PELVIS", "20261208", "Dr. D. Bos"),
 ]
 
-def _pixels(seed, n=96):
+def _pixels(seed, n=96, burn=None):
     y, x = np.mgrid[0:n, 0:n]
-    r = np.hypot(x - n / 2 - seed * 3, y - n / 2)
-    return (np.clip(1500 - r * 22, 0, 1500) + x * 3).astype("<u2")
+    r = np.hypot(x - n / 2 - seed * 3 * n / 96, y - n / 2)
+    img = (np.clip(1500 - r * 22 * 96 / n, 0, 1500) + x * 3 * 96 / n).astype("<u2")
+    if burn:  # burned-in annotation, as ultrasound and X-ray systems do: text drawn into the pixels
+        from PIL import Image, ImageDraw, ImageFont
+        layer = Image.new("L", (n, n), 0); d = ImageDraw.Draw(layer)
+        f = ImageFont.load_default(size=13)
+        for i, line in enumerate(burn): d.text((6, 4 + i * 15), line, fill=255, font=f)
+        img = np.where(np.asarray(layer) > 90, 3800, img).astype("<u2")
+    return img
 
 def build():
     """All instances, in memory: list of Datasets."""
@@ -48,15 +55,16 @@ def build():
                 ds.SeriesDescription = f"{desc} series {s}"; ds.SeriesNumber = s; ds.InstanceNumber = n
                 ds.Modality = mod; ds.ReferringPhysicianName = doc.replace("Dr. ", "").replace(" ", "^")
                 ds.InstitutionName = "DEMO HOSPITAL"; ds.StationName = f"{mod}01"; ds.OperatorsName = "OPERATOR^DEMO"
-                ds.Rows = ds.Columns = 96; ds.SamplesPerPixel = 1; ds.PhotometricInterpretation = "MONOCHROME2"
+                big = mod in ("US", "CR", "DX")   # these carry burned-in text, so they are bigger
+                n_px = 256 if big else 96
+                ds.Rows = ds.Columns = n_px; ds.SamplesPerPixel = 1; ds.PhotometricInterpretation = "MONOCHROME2"
                 ds.BitsAllocated = 16; ds.BitsStored = 12; ds.HighBit = 11; ds.PixelRepresentation = 0
-                ds.PixelData = _pixels(n + s).tobytes()
+                ds.PixelData = _pixels(n + s, n_px, (nm.replace("^", " "), f"{pid}   {dob[6:]}-{dob[4:6]}-{dob[:4]}") if big else None).tobytes()
                 out.append(ds)
     return out
 
 import os
 DATA = [] if os.environ.get("EMPTY") else build()
-EXTRA = {}  # studies received with C-STORE (found again by C-FIND, not served)
 
 def _match(val, pat):
     pat = str(pat or "").strip()
@@ -72,9 +80,9 @@ def _date(val, pat):
 def _hit(ds, q):
     for kw in ("PatientName", "PatientID", "AccessionNumber", "StudyDescription", "StudyInstanceUID", "SeriesInstanceUID", "SOPInstanceUID"):
         if kw in q and not _match(ds.get(kw, ""), q.get(kw)): return False
-    if "ModalitiesInStudy" in q and not _match(ds.Modality, q.ModalitiesInStudy): return False
-    if "Modality" in q and not _match(ds.Modality, q.Modality): return False
-    return _date(ds.StudyDate, q.get("StudyDate"))
+    if "ModalitiesInStudy" in q and not _match(ds.get("Modality", ""), q.ModalitiesInStudy): return False
+    if "Modality" in q and not _match(ds.get("Modality", ""), q.Modality): return False
+    return _date(str(ds.get("StudyDate", "")), q.get("StudyDate"))
 
 def on_find(event):
     q = event.identifier; level = str(q.get("QueryRetrieveLevel", "STUDY")).upper()
@@ -86,22 +94,16 @@ def on_find(event):
         seen.add(key)
         r = Dataset(); r.QueryRetrieveLevel = level
         for kw in ("PatientName", "PatientID", "PatientBirthDate", "PatientSex", "StudyDate", "StudyTime", "StudyDescription",
-                   "AccessionNumber", "StudyInstanceUID", "ReferringPhysicianName"): r[kw] = ds[kw]
+                   "AccessionNumber", "StudyInstanceUID", "ReferringPhysicianName"): setattr(r, kw, ds.get(kw, ""))
         sibs = [d for d in DATA if d.StudyInstanceUID == ds.StudyInstanceUID]
-        r.ModalitiesInStudy = ds.Modality
+        r.ModalitiesInStudy = ds.get("Modality", "")
         r.NumberOfStudyRelatedSeries = len({d.SeriesInstanceUID for d in sibs}); r.NumberOfStudyRelatedInstances = len(sibs)
         if level in ("SERIES", "IMAGE"):
-            r.SeriesInstanceUID = ds.SeriesInstanceUID; r.Modality = ds.Modality; r.SeriesNumber = ds.SeriesNumber
-            r.SeriesDescription = ds.SeriesDescription
+            r.SeriesInstanceUID = ds.SeriesInstanceUID; r.Modality = ds.get("Modality", ""); r.SeriesNumber = ds.get("SeriesNumber", 1)
+            r.SeriesDescription = ds.get("SeriesDescription", "")
             r.NumberOfSeriesRelatedInstances = len([d for d in sibs if d.SeriesInstanceUID == ds.SeriesInstanceUID])
-        if level == "IMAGE": r.SOPInstanceUID = ds.SOPInstanceUID; r.InstanceNumber = ds.InstanceNumber
+        if level == "IMAGE": r.SOPInstanceUID = ds.SOPInstanceUID; r.InstanceNumber = ds.get("InstanceNumber", 1)
         yield 0xFF00, r
-    if level == "STUDY":
-        for t in EXTRA.values():
-            if _match(t["PatientName"], q.get("PatientName")) and _date(t["StudyDate"], q.get("StudyDate")):
-                r = Dataset(); r.QueryRetrieveLevel = "STUDY"
-                for k, v in t.items(): setattr(r, k, v)
-                yield 0xFF00, r
 
 def on_get(event):
     q = event.identifier
@@ -113,10 +115,9 @@ def on_get(event):
 
 def on_store(event):
     ds = event.dataset
-    EXTRA[str(ds.StudyInstanceUID)] = dict(PatientName=str(ds.get("PatientName", "")), PatientID=str(ds.get("PatientID", "")),
-        PatientBirthDate=str(ds.get("PatientBirthDate", "")), PatientSex=str(ds.get("PatientSex", "")), ModalitiesInStudy=str(ds.get("Modality", "OT")),
-        StudyDescription=str(ds.get("StudyDescription", "")), StudyDate=str(ds.get("StudyDate", "")),
-        AccessionNumber=str(ds.get("AccessionNumber", "")), StudyInstanceUID=str(ds.StudyInstanceUID))
+    ds.file_meta = event.file_meta
+    uid = str(ds.SOPInstanceUID)
+    DATA[:] = [d for d in DATA if str(d.SOPInstanceUID) != uid] + [ds]   # same UID replaces, as a PACS would
     return 0x0000
 
 if __name__ == "__main__":
