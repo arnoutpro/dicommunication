@@ -16,7 +16,7 @@ def spoken(t):
 
 name = sys.argv[1]
 voice = sys.argv[sys.argv.index("--voice") + 1] if "--voice" in sys.argv else "bf_emma"
-speed = float(os.environ.get("SPEED", 0.95))
+speed = float(os.environ.get("SPEED", 0.865))
 base = os.environ.get("BASE", "http://127.0.0.1:8080")
 
 meta = json.loads(subprocess.check_output(
