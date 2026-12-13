@@ -22,17 +22,17 @@ Part of the Dicommunication tutorial series for radiology IT, PACS administrator
 Chapters:
 
 0:00 Introduction
-0:16 What Dicommunication is
-0:32 The dashboard
-0:48 Nodes
-0:59 DIMSE tools
-1:10 Status board
-1:21 Dicomtag Analytics
-1:41 HL7 tab
-1:54 Studies
-2:12 Dicom Send, Cleaner and Dicom Import
-2:37 Configuration
-2:58 Wrap-up
+0:19 What Dicommunication is
+0:35 The dashboard
+0:51 Nodes
+1:02 DIMSE tools
+1:14 Status board
+1:24 Dicomtag Analytics
+1:35 Reading results and HL7 tab
+1:58 Studies and Router
+2:15 Dicom Send and Dicom Import
+2:32 Node health and Configuration
+2:54 Themes and Wrap-up
 
 #DICOM #PACS #RadiologyIT #HealthIT #Dicommunication #HL7 #MedicalImaging
 
@@ -51,9 +51,10 @@ Part of the Dicommunication tutorial series for radiology IT, PACS administrator
 Chapters:
 
 0:00 Introduction
-0:20 Entering the node details
-0:41 Reading the test report
-1:11 The result
+0:16 The empty node list and Entering the node details
+0:34 Testing the connection and Reading the test report
+0:57 Saving the node and Running the echo
+1:14 The result
 
 #DICOM #PACS #RadiologyIT #HealthIT #Dicommunication #HL7 #MedicalImaging
 
@@ -72,10 +73,12 @@ Part of the Dicommunication tutorial series for radiology IT, PACS administrator
 Chapters:
 
 0:00 Introduction
-0:21 Reading the results
-1:02 Wildcards in names
-1:20 Saving a query
-1:32 Wrap-up
+0:15 Opening the query and Reading the results
+0:37 Advanced settings and Filling in the filters
+0:52 Filtering by modality and Results by modality
+1:05 Wildcards in names
+1:17 Results by name and Saving a query
+1:35 Wrap-up
 
 #DICOM #PACS #RadiologyIT #HealthIT #Dicommunication #HL7 #MedicalImaging
 
@@ -94,12 +97,11 @@ Part of the Dicommunication tutorial series for radiology IT, PACS administrator
 Chapters:
 
 0:00 Introduction
-0:12 Opening C-STORE
-0:22 The store result
-0:41 Verifying with a query
-1:03 Send Image to PACS
-1:17 Describing the image
-1:35 Wrap-up
+0:15 Opening C-STORE and The store result
+0:44 Verifying with a query
+0:58 Finding the test image and Send Image to PACS
+1:20 Describing the image
+1:32 Sending it and Wrap-up
 
 #DICOM #PACS #RadiologyIT #HealthIT #Dicommunication #HL7 #MedicalImaging
 
@@ -118,12 +120,13 @@ Part of the Dicommunication tutorial series for radiology IT, PACS administrator
 Chapters:
 
 0:00 Introduction
-0:21 Selecting it
-0:33 Anonymisation modes
-0:53 Export options
-1:17 Verifying
-1:28 Checking the tags
-1:40 Wrap-up
+0:16 Finding the study and Selecting it
+0:37 Anonymisation modes
+0:56 Export options
+1:07 Running it and The result
+1:20 Verifying
+1:31 Checking the tags
+1:44 Wrap-up
 
 #DICOM #PACS #RadiologyIT #HealthIT #Dicommunication #HL7 #MedicalImaging
 
@@ -142,15 +145,14 @@ Part of the Dicommunication tutorial series for radiology IT, PACS administrator
 Chapters:
 
 0:00 Introduction
-0:12 Opening the Router
-0:22 Creating the rule
-0:36 Scheduling
-0:48 Forwarding options
-1:06 Run history
-1:25 Verifying on the destination
-1:43 The rule folder
-1:54 Status dashboard
-2:05 Wrap-up
+0:15 Opening the Router and Creating the rule
+0:40 Scheduling
+0:52 Forwarding options
+1:06 Saving the rule and Run history
+1:29 Running again and Verifying on the destination
+1:50 Studies arrived and The rule folder
+2:08 Status dashboard
+2:19 Wrap-up
 
 #DICOM #PACS #RadiologyIT #HealthIT #Dicommunication #HL7 #MedicalImaging
 
@@ -169,13 +171,14 @@ Part of the Dicommunication tutorial series for radiology IT, PACS administrator
 Chapters:
 
 0:00 Introduction
-0:29 Choosing the region
-0:44 Drawing the region
-0:54 Where to send the result
-1:18 Reading the details
-1:34 The originals
-1:46 Proof: before and after
-2:13 Wrap-up
+0:17 Finding the study and Selecting images
+0:33 Choosing the region
+0:47 Drawing the region
+0:57 Where to send the result
+1:14 Running the Cleaner and Reading the details
+1:37 The originals
+1:48 Proof: before and after
+2:09 Checking the PACS and Wrap-up
 
 #DICOM #PACS #RadiologyIT #HealthIT #Dicommunication #HL7 #MedicalImaging
 
@@ -194,10 +197,12 @@ Part of the Dicommunication tutorial series for radiology IT, PACS administrator
 Chapters:
 
 0:00 Introduction
-0:15 Archive is empty
-0:39 Important: the AE title
-1:22 Querying the archive again
-1:40 Wrap-up
+0:18 Archive is empty
+0:34 Opening Dicom Send and Important: the AE title
+0:57 Finding studies and Choosing studies
+1:12 Sending and The result
+1:26 Querying the archive again
+1:39 Both studies are there and Wrap-up
 
 #DICOM #PACS #RadiologyIT #HealthIT #Dicommunication #HL7 #MedicalImaging
 
@@ -224,11 +229,11 @@ Part of the Dicommunication tutorial series for radiology IT, PACS administrator
 Chapters:
 
 0:00 Introduction
-0:15 Scanning the folder
-0:31 What was found
-0:42 Changing the patient ID
-0:59 Destination, New UIDs and sending
-1:20 Checking the PACS
-1:37 Wrap-up
+0:18 Scanning the folder
+0:33 What was found
+0:45 Changing the patient ID
+0:56 Checking the change and Destination and New UIDs
+1:15 Sending and Checking the PACS
+1:34 The study is there and Wrap-up
 
 #DICOM #PACS #RadiologyIT #DICOMImport #Dicommunication #HealthIT #MedicalImaging
