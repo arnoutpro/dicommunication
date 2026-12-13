@@ -54,7 +54,7 @@ html,body{margin:0;width:1920px;height:1080px;background:#fff;overflow:hidden;fo
     await p.screenshot({ path: path.join(dir, `f${String(f).padStart(4, '0')}.png`) });
   }
   await b.close();
-  execFileSync('python3', [path.join(__dirname, 'sound.py'), path.join(dir, 'a.wav'), String(DUR)]);
+  execFileSync('python3', [path.join(__dirname, 'sound.py'), path.join(dir, 'a.wav'), String(DUR), process.env.INTRO_SOUND ? 'sound' : 'silent']);
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(dir, 'f%04d.png'), '-i', path.join(dir, 'a.wav'),
     '-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', OUT]);
   console.log('wrote', OUT);

@@ -13,6 +13,7 @@ def chime(f, at, g=.5):
 sig = pad + chime(880, .5, .35) + chime(1318.5, 1.3, .3) + chime(1760, 2.6, .25) + chime(2217, 3.2, .18)
 sig *= np.minimum(1, (dur - t) / .5)
 sig = sig / np.abs(sig).max() * .55
+if len(sys.argv) > 3 and sys.argv[3] == 'silent': sig = sig * 0  # the intro is silent; a silent track keeps it joinable to the videos
 st = np.stack([sig, np.roll(sig, 40)], 1)
 with wave.open(out, 'wb') as w:
     w.setnchannels(2); w.setsampwidth(2); w.setframerate(sr); w.writeframes((st * 32767).astype('<i2').tobytes())
