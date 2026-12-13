@@ -42,7 +42,7 @@ html,body{margin:0;width:1920px;height:1080px;background:#fff;overflow:hidden;fo
 </style>
 <div class=bg></div><div class=grid></div>
 <div class=stage><div class=row>${svg}<div class=text><div class=name>Arnout<span class=pro>.pro</span></div><div class=app>Dicommunication</div></div></div>
-<div class=below><div class=line></div><div class=sub id=sub></div></div></div><div class=fade></div>`;
+<div class=below><div class=sub id=sub></div></div></div><div class=fade></div>`;
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
   await p.setContent(html); await p.evaluate(s => document.getElementById('sub').textContent = s, SUB);
