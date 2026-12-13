@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.23.0
+
+This release lets Dicom Import attach a study to a worklist order.
 
 - **Dicom Import can attach a study to a worklist order.** Each study has an *Attach to a worklist order* section: search this workstation's worklist or a remote node that provides a worklist, pick the order, and the images are sent with the order's patient, accession number and Study Instance UID and a Request Attributes sequence for its procedure. An order for another patient than the one in the images is flagged before sending. Series and image UIDs stay as they are unless *New UIDs* is on; the study then keeps the order's UID.
 
