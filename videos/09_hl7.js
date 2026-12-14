@@ -16,9 +16,9 @@ module.exports = {
       }),
     S('overview', "The Inspect column reads the message. This is a radiology order, an O R M, new order, for a C T head. Below it, the checks. The analyzer tests the structure, the required fields, dates and tables, and adds hints about how orders and accession numbers are usually handled in imaging.",
       async (p, h) => {
-        await h.moveTo(p.locator('text=Radiology / clinical order').first(), 1000); await h.sleep(1800);
-        await h.moveTo(p.locator('text=Control ID').first(), 1000); await h.sleep(1500);
-        await h.moveTo(p.locator('text=No errors or warnings').first(), 1100); await h.sleep(2800);
+        await h.moveTo(p.locator('text=Radiology / clinical order >> visible=true').first(), 1000); await h.sleep(1800);
+        await h.moveTo(p.locator('text=Control ID >> visible=true').first(), 1000); await h.sleep(1500);
+        await h.moveTo(p.locator('text=No errors or warnings >> visible=true').first(), 1100); await h.sleep(2800);
       }),
     S('fields', "Every field is listed with its tag, a description, and its value. Use the filter to find what you need. For example, type P I D, to see the patient fields.",
       async (p, h) => {
@@ -35,7 +35,7 @@ module.exports = {
     S('scrub', "Before you share a message, click Scrub P H I. It replaces the identifying details, and keeps the routing fields. It lists exactly what it changed, so review the result before you pass it on. Undo scrub brings the original back.",
       async (p, h) => {
         await h.click(p.locator('[data-hl7-scrub]')); await h.sleep(1500);
-        await h.moveTo(p.locator('text=Scrubbed PID-3').first(), 1000); await h.sleep(3500);
+        await h.moveTo(p.locator('text=Scrubbed PID-3 >> visible=true').first(), 1000); await h.sleep(3500);
         await h.click(p.getByRole('button', { name: 'Undo scrub' })); await h.sleep(1200);
       }),
     S('ack', "On the right, the A C K builder prepares the reply for this message. Choose the code, accepted, error, or rejected, and add error text if you need it. The reply is a starting point, so check it before you send it anywhere.",
@@ -56,17 +56,17 @@ module.exports = {
       }),
     S('message', "The message is listed one segment per row. Edit a field right here, or use Add segment. Save message keeps it as a draft. And under Adjust before sending, you can rewrite fields such as the date and the message control I D.",
       async (p, h) => {
-        await h.moveTo(p.locator('text=MSH').first(), 1000); await h.sleep(1500);
+        await h.moveTo(p.locator('text=MSH >> visible=true').first(), 1000); await h.sleep(1500);
         await h.moveTo(p.getByRole('button', { name: 'Save message' }), 1000); await h.sleep(1200);
         await h.click(p.locator('summary:has-text("Nothing is rewritten")')); await h.sleep(3000);
       }),
     S('send', "Click Send H L 7.",
       async (p, h) => {
         await h.click(p.getByRole('button', { name: 'Send HL7' }));
-        await p.locator('text=ACK AA').first().waitFor({ timeout: 15000 }); await h.sleep(600);
+        await p.locator('text=ACK AA >> visible=true').first().waitFor({ timeout: 15000 }); await h.sleep(600);
       }),
     S('result', "The receiver answered with an A C K, A A, application accept. So the interface took the message. An A C K only means the message arrived and was accepted. It does not prove that the receiving system, such as the P A C S, has updated its data.",
-      async (p, h) => { await h.moveTo(p.locator('text=ACK AA').first(), 1000); await h.sleep(3500); await h.click(p.locator('summary:has-text("Show details")')); await h.sleep(2500); }),
+      async (p, h) => { await h.moveTo(p.locator('text=ACK AA >> visible=true').first(), 1000); await h.sleep(3500); await h.click(p.locator('summary:has-text("Show details")')); await h.sleep(2500); }),
     S('outro', "That is the H L 7 tab. Read and check a message in the analyzer, and send one with H L 7 send. Thanks for watching.",
       async (p, h) => { await h.sleep(1000); }, { tail: 1.5 }),
   ],
