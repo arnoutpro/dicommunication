@@ -16,7 +16,7 @@ module.exports = {
       }),
     S('overview', "The Inspect column reads the message. This is a radiology order, an O R M, new order, for a C T head. Below it, the checks. The analyzer tests the structure, the required fields, dates and tables, and adds hints about how orders and accession numbers are usually handled in imaging.",
       async (p, h) => {
-        await h.moveTo(p.locator('text=ORM^O01').nth(1), 1000); await h.sleep(1800);
+        await h.moveTo(p.locator('text=Radiology / clinical order').first(), 1000); await h.sleep(1800);
         await h.moveTo(p.locator('text=Control ID').first(), 1000); await h.sleep(1500);
         await h.moveTo(p.locator('text=No errors or warnings').first(), 1100); await h.sleep(2800);
       }),
