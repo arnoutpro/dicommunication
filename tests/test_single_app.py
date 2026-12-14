@@ -1,6 +1,6 @@
 """Phase 1 of the app merge: Dicomtag Analytics, Dicom Anonymizer, Dicom
 Router, and Dicom Pixel Redact used to be separate windows at their own URL
-prefix (/vue, /anonymize, /dicom-router, /cleaner), each hiding the rest of
+prefix (/vue, /anonymize, /dicom-router, /pixel_redact), each hiding the rest of
 the app. They're now reached directly at their plain path inside the one
 Dicommunication window, and show up in its own navigation.
 """
@@ -75,7 +75,7 @@ def test_dicom_router_reachable_at_plain_path(client) -> None:
 
 
 def test_no_shell_prefixes_exist_anymore(client) -> None:
-    for prefix in ("/vue/", "/anonymize/", "/dicom-router/", "/cleaner/"):
+    for prefix in ("/vue/", "/anonymize/", "/dicom-router/", "/pixel_redact/"):
         response = client.get(prefix, follow_redirects=False)
         assert response.status_code == 404
 

@@ -160,7 +160,7 @@ def test_templates_have_no_inline_script_handlers_or_eval() -> None:
     assert offenders == []
 
 
-def test_cleaner_preview_study_uid_is_data_not_code() -> None:
+def test_pixel_redact_preview_study_uid_is_data_not_code() -> None:
     """A PACS-supplied UID lands in hx-vals as JSON data, never as code."""
     import html as html_lib
     import json
@@ -168,7 +168,7 @@ def test_cleaner_preview_study_uid_is_data_not_code() -> None:
     from app.routes._shared import templates
 
     hostile = """1.2"+alert(1)+"3'<x>"""
-    rendered = templates.get_template("partials/cleaner_preview_images.html").render(
+    rendered = templates.get_template("partials/pixel_redact_preview_images.html").render(
         href=lambda p: p, study_uid=hostile, images=[{"SeriesInstanceUID": "1.2.3.4.5.6", "SOPInstanceUID": "7", "InstanceNumber": 1}], error=None
     )
     assert "js:" not in rendered

@@ -1,9 +1,9 @@
 {% if error %}
 <p class="hint fail-text">{{ error }}</p>
 {% else %}
-<div class="cleaner-preview-frame">
+<div class="pixel-redact-preview-frame">
   <canvas
-      data-cleaner-preview-canvas
+      data-pixel-redact-preview-canvas
       data-orig-rows="{{ orig_rows }}"
       data-orig-cols="{{ orig_cols }}"
       data-image-src="data:image/png;base64,{{ png_b64 }}"

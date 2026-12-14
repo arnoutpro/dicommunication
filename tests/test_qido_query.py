@@ -132,12 +132,12 @@ def test_no_content_and_garbage_are_handled(qido) -> None:
     assert found == [] and error.startswith("QIDO-RS:")
 
 
-def test_the_anonymizer_cleaner_and_tag_editor_queries_use_qido_without_dimse(qido) -> None:
-    from app.tools import anonymize, cleaner, tag_editor
+def test_the_anonymizer_pixel_redact_and_tag_editor_queries_use_qido_without_dimse(qido) -> None:
+    from app.tools import anonymize, pixel_redact, tag_editor
 
     server = qido()
     node = _node(server.url)
-    for module in (anonymize, cleaner):
+    for module in (anonymize, pixel_redact):
         rows, error, contexts = module._study_query(LOCAL, node, {"PatientName": "DOE*"})
         assert error is None and contexts == [] and [r["StudyInstanceUID"] for r in rows] == [STUDY, "9.9"]
         assert rows[0]["PatientID"] == "P1"
@@ -149,8 +149,8 @@ def test_the_anonymizer_cleaner_and_tag_editor_queries_use_qido_without_dimse(qi
     assert error is None and rows and "00080050=ACC1" in server.requests[-1]
 
 
-def test_the_cleaner_read_back_checks_over_qido(qido) -> None:
-    from app.tools.cleaner import _read_back
+def test_the_pixel_redact_read_back_checks_over_qido(qido) -> None:
+    from app.tools.pixel_redact import _read_back
 
     ds = Dataset()
     ds.StudyInstanceUID, ds.SeriesInstanceUID = STUDY, SERIES
@@ -159,12 +159,12 @@ def test_the_cleaner_read_back_checks_over_qido(qido) -> None:
         item = Dataset()
         item.StudyInstanceUID, item.SeriesInstanceUID, item.SOPInstanceUID = STUDY, SERIES, f"{SERIES}.{n}"
         sent.append(item)
-    import app.tools.cleaner as cleaner
-    old, cleaner.READ_BACK_RETRY_SECONDS = cleaner.READ_BACK_RETRY_SECONDS, 0
+    import app.tools.pixel_redact as pixel_redact
+    old, pixel_redact.READ_BACK_RETRY_SECONDS = pixel_redact.READ_BACK_RETRY_SECONDS, 0
     try:
         missing, why = _read_back(LOCAL, _node(qido().url), sent)
     finally:
-        cleaner.READ_BACK_RETRY_SECONDS = old
+        pixel_redact.READ_BACK_RETRY_SECONDS = old
     assert why == "" and missing == {f"{SERIES}.4"}
 
 

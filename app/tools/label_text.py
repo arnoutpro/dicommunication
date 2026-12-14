@@ -1,4 +1,4 @@
-"""Smooth text for the Cleaner's optional label, drawn with Pillow's built-in scalable font.
+"""Smooth text for the Pixel Redact's optional label, drawn with Pillow's built-in scalable font.
 
 The label is burned into the black box in the brightest value the pixel data supports. It is drawn
 anti-aliased in normal upper and lower case (any character the font has), sized to the box. If Pillow or

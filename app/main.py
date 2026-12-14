@@ -24,7 +24,7 @@ from app.health_monitor import HealthMonitor
 from app.update_check import UpdateChecker
 from app.node_report import ReportStore
 from app.router_scheduler import RouterScheduler
-from app.routes import anonymize, api, auth_pages, cleaner, config, dicom_import, dicom_send, dicomweb, echo_board, health, lite, logs, misc, route_rules, security_admin, send_image, settings_transfer, testbench, tools, updates, viewer, worklist
+from app.routes import anonymize, api, auth_pages, pixel_redact, config, dicom_import, dicom_send, dicomweb, echo_board, health, lite, logs, misc, route_rules, security_admin, send_image, settings_transfer, testbench, tools, updates, viewer, worklist
 from app.security import SecurityMiddleware
 from app.store import ConfigStore
 
@@ -176,12 +176,12 @@ def create_app(store: ConfigStore | None = None) -> FastAPI:
     app.include_router(worklist.router)
     app.include_router(route_rules.router)
     app.include_router(lite.router)
-    # anonymize.router's and cleaner.router's specific POST /tools/<id>/run
+    # anonymize.router's and pixel_redact.router's specific POST /tools/<id>/run
     # routes must be registered before tools.router's generic
     # POST /tools/{tool_id}/run catch-all, or the catch-all matches first and
     # swallows every request without any of the options these tools need.
     app.include_router(anonymize.router)
-    app.include_router(cleaner.router)
+    app.include_router(pixel_redact.router)
     app.include_router(viewer.router)
     app.include_router(dicom_send.router)
     app.include_router(send_image.router)

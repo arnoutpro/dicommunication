@@ -38,7 +38,7 @@
     <input id="port" name="port" class="w-xs" type="number" min="1" max="65535" required value="{{ editing.port if editing else 11112 }}">
     {% endcall %}
     {% set rm = editing.retrieve_method if editing else 'auto' %}
-    {% call field("Retrieve images with", "retrieve_method", "How this node sends images to this workstation when a tool retrieves studies, series or images (Anonymizer, Cleaner, Dicom Send, Tag Editor, Router, Dicomtag Analytics).", wide=True) %}
+    {% call field("Retrieve images with", "retrieve_method", "How this node sends images to this workstation when a tool retrieves studies, series or images (Anonymizer, Pixel Redact, Dicom Send, Tag Editor, Router, Dicomtag Analytics).", wide=True) %}
     <select id="retrieve_method" name="retrieve_method" class="w-lg">
       <option value="auto" {% if rm == 'auto' %}selected{% endif %}>Auto: try C-GET, fall back to C-MOVE (recommended)</option>
       <option value="c-get" {% if rm == 'c-get' %}selected{% endif %}>C-GET only</option>
@@ -93,14 +93,14 @@
         {% endif %}
         {{ check("Verify certificate", "dicomweb_verify_tls", "dicomweb_verify_tls", (editing.dicomweb_verify_tls if editing else True), "Untick for a server with a self-signed or private certificate.") }}
         {% set qm = editing.query_method if editing else 'c-find' %}
-        {% call field("Find studies with", "query_method", "How the study finders (Anonymizer, Cleaner, Dicom Send, Tag Editor, Send Image, Dicomtag Analytics, Router) query this node.") %}
+        {% call field("Find studies with", "query_method", "How the study finders (Anonymizer, Pixel Redact, Dicom Send, Tag Editor, Send Image, Dicomtag Analytics, Router) query this node.") %}
         <select id="query_method" name="query_method" class="w-md">
           <option value="c-find" {% if qm == 'c-find' %}selected{% endif %}>C-FIND (DICOM)</option>
           <option value="qido-rs" {% if qm == 'qido-rs' %}selected{% endif %}>QIDO-RS (DICOMweb)</option>
         </select>
         {% endcall %}
         {% set sm = editing.store_method if editing else 'c-store' %}
-        {% call field("Store images with", "store_method", "How tools that write images to this node (Cleaner, Dicom Send, Dicom Import, Send Image, Router) send them.") %}
+        {% call field("Store images with", "store_method", "How tools that write images to this node (Pixel Redact, Dicom Send, Dicom Import, Send Image, Router) send them.") %}
         <select id="store_method" name="store_method" class="w-md">
           <option value="c-store" {% if sm == 'c-store' %}selected{% endif %}>C-STORE (DICOM)</option>
           <option value="stow-rs" {% if sm == 'stow-rs' %}selected{% endif %}>STOW-RS (DICOMweb)</option>

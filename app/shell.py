@@ -66,14 +66,14 @@ TAB_ANALYTICS = "analytics"
 TAB_ANONYMIZER = "anonymizer"
 TAB_ROUTER = "router"
 TAB_SEND = "send"
-TAB_CLEANER = "cleaner"
+TAB_PIXEL_REDACT = "pixel-redact"
 TAB_IMPORT = "import"
 TAB_CONFIG = "config"
 
 # The tab row lists the products. Configuration is shared by all of them, so
 # it isn't a tab: it opens from a button in the top bar (DESIGN.md: Help and
 # Config on the right), and its pages still get TAB_CONFIG for their sidebar.
-TAB_ORDER = (TAB_DIMSE, TAB_HL7, TAB_FHIR, TAB_ANALYTICS, TAB_ANONYMIZER, TAB_ROUTER, TAB_SEND, TAB_CLEANER, TAB_IMPORT)
+TAB_ORDER = (TAB_DIMSE, TAB_HL7, TAB_FHIR, TAB_ANALYTICS, TAB_ANONYMIZER, TAB_ROUTER, TAB_SEND, TAB_PIXEL_REDACT, TAB_IMPORT)
 
 TAB_LABELS = {
     TAB_DIMSE: "DIMSE",
@@ -84,7 +84,7 @@ TAB_LABELS = {
     TAB_ANONYMIZER: "Dicom Anonymizer",
     TAB_ROUTER: "Dicom Router",
     TAB_SEND: "Dicom Send",
-    TAB_CLEANER: "Dicom Pixel Redact",
+    TAB_PIXEL_REDACT: "Dicom Pixel Redact",
     TAB_IMPORT: "Dicom Import",
     TAB_CONFIG: "Configuration",
 }
@@ -99,7 +99,7 @@ TAB_HREFS = {
     TAB_ANONYMIZER: "/tools/anonymize",
     TAB_ROUTER: "/router",
     TAB_SEND: "/tools/dicom-send",
-    TAB_CLEANER: "/tools/dicom-pixel-redact",
+    TAB_PIXEL_REDACT: "/tools/dicom-pixel-redact",
     TAB_IMPORT: "/tools/dicom-import",
     TAB_CONFIG: "/config",
 }
@@ -133,7 +133,7 @@ _TOOL_ID_TABS = {
     "fhir-analyzer": TAB_FHIR,
     "c-find-advanced": TAB_ANALYTICS,
     "anonymize": TAB_ANONYMIZER,
-    "dicom-pixel-redact": TAB_CLEANER,
+    "dicom-pixel-redact": TAB_PIXEL_REDACT,
     "dicom-import": TAB_IMPORT,
     "dicom-send": TAB_SEND,
 }

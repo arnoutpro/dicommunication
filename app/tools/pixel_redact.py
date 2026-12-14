@@ -9,7 +9,7 @@ exception: it is the one that lost selections silently when a PACS closed the
 association, so both tools now share anonymize.py's _retrieve_selections (it
 reconnects, and reports every selection that came back empty).
 
-What Cleaner adds on top of retrieve: blacking out one operator-configured
+What Pixel Redact adds on top of retrieve: blacking out one operator-configured
 rectangle in every retrieved image's pixel data (app/tools/redact_engine.py)
 and then C-STOREing the result to a destination node — by default the same
 PACS the study came from. It does not touch other tags the way Anonymizer's
@@ -389,7 +389,7 @@ def _read_back(local: LocalAE, destination: RemoteNode, sent: list[Dataset]) -> 
     return set().union(*pending.values()) if pending else set(), ""
 
 
-class CleanerTool(BaseTool):
+class PixelRedactTool(BaseTool):
     id = "dicom-pixel-redact"
     name = "Dicom Pixel Redact"
     description = (
@@ -398,7 +398,7 @@ class CleanerTool(BaseTool):
         "send the cleaned instances back over C-STORE."
     )
     category = "dimse"
-    template = "cleaner.html"
+    template = "pixel_redact.html"
 
     def run(self, local: LocalAE, remote: RemoteNode | None, options: dict[str, Any] | None = None) -> ToolResult:
         if remote is None:
@@ -669,7 +669,7 @@ class CleanerTool(BaseTool):
             problems = [step.message for step in steps if not step.ok]
             summary = f"Redacted and sent {stored} instance(s) to {destination.name}, but not everything: " + " | ".join(problems) + retrieve_summary(outcomes)
         else:
-            summary = next((s.message for s in steps if not s.ok), "Cleaner run failed")
+            summary = next((s.message for s in steps if not s.ok), "Pixel Redact run failed")
         return ToolResult(
             tool_id=self.id, tool_name=self.name, ok=ok, summary=summary,
             remote_id=remote.id, remote_name=remote.name,
@@ -677,4 +677,4 @@ class CleanerTool(BaseTool):
         )
 
 
-register(CleanerTool())
+register(PixelRedactTool())

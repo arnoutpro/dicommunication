@@ -11,7 +11,7 @@ Roles, lowest to highest:
 
 * ``viewer``    the status dashboard and help only.
 * ``operator``  everything that works with PACS nodes already configured: Analytics,
-                Import, Anonymizer, Cleaner, Dicom Send, Send Image, PDF, Tag Editor, Testbench,
+                Import, Anonymizer, Pixel Redact, Dicom Send, Send Image, PDF, Tag Editor, Testbench,
                 Worklist, HL7, and starting or stopping Router rules.
 * ``admin``     everything, including configuration, users, logs, settings import
                 and export, and any folder or host.

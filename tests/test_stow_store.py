@@ -1,4 +1,4 @@
-"""Store over STOW-RS: Cleaner/Dicom Send, Router, Tag Editor and Dicom Import on a node whose store method is stow-rs."""
+"""Store over STOW-RS: Pixel Redact/Dicom Send, Router, Tag Editor and Dicom Import on a node whose store method is stow-rs."""
 
 from __future__ import annotations
 
@@ -128,9 +128,9 @@ def test_authorization_is_sent_and_missing_one_is_explained(stow) -> None:
     assert stow_datasets(LOCAL, _node(server.url, dicomweb_authorization="Bearer sesame"), _datasets(1)) == (1, "")
 
 
-def test_cleaner_and_router_send_over_stow(stow) -> None:
+def test_pixel_redact_and_router_send_over_stow(stow) -> None:
     from app.router_scheduler import _forward
-    from app.tools.cleaner import _send_back
+    from app.tools.pixel_redact import _send_back
 
     server = stow()
     node = _node(server.url)
