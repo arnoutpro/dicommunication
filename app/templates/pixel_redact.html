@@ -40,20 +40,20 @@
       <h2 class="step-title"><span class="step-num" aria-hidden="true">3</span>Redact region</h2>
     </header>
     <div class="fields">
-      {% call field("X", "cleaner-region-x", "Region in pixels, from the top-left corner.", unit="px") %}
-      <input type="number" id="cleaner-region-x" class="w-xs" name="region_x" min="0" value="0">
+      {% call field("X", "pixel-redact-region-x", "Region in pixels, from the top-left corner.", unit="px") %}
+      <input type="number" id="pixel-redact-region-x" class="w-xs" name="region_x" min="0" value="0">
       {% endcall %}
-      {% call field("Y", "cleaner-region-y", unit="px") %}
-      <input type="number" id="cleaner-region-y" class="w-xs" name="region_y" min="0" value="0">
+      {% call field("Y", "pixel-redact-region-y", unit="px") %}
+      <input type="number" id="pixel-redact-region-y" class="w-xs" name="region_y" min="0" value="0">
       {% endcall %}
-      {% call field("Width", "cleaner-region-width", "0 = full width.", unit="px") %}
-      <input type="number" id="cleaner-region-width" class="w-xs" name="region_width" min="0" value="0">
+      {% call field("Width", "pixel-redact-region-width", "0 = full width.", unit="px") %}
+      <input type="number" id="pixel-redact-region-width" class="w-xs" name="region_width" min="0" value="0">
       {% endcall %}
-      {% call field("Height", "cleaner-region-height", unit="px") %}
-      <input type="number" id="cleaner-region-height" class="w-xs" name="region_height" min="1" value="100">
+      {% call field("Height", "pixel-redact-region-height", unit="px") %}
+      <input type="number" id="pixel-redact-region-height" class="w-xs" name="region_height" min="1" value="100">
       {% endcall %}
-      {% call field("Label", "cleaner-region-label", "Optional text stamped in white across the black box on every image. Dropped automatically if the box is too small to fit one readable character.") %}
-      <input type="text" id="cleaner-region-label" class="w-md" name="region_label" maxlength="60" placeholder="REDACTED" autocomplete="off">
+      {% call field("Label", "pixel-redact-region-label", "Optional text stamped in white across the black box on every image. Dropped automatically if the box is too small to fit one readable character.") %}
+      <input type="text" id="pixel-redact-region-label" class="w-md" name="region_label" maxlength="60" placeholder="REDACTED" autocomplete="off">
       {% endcall %}
       <p class="hint fld-note">One rectangle is blacked out on every retrieved image. The default covers a 100px band across the top, where modalities usually burn in text. Non-image objects (SR, PR…) are skipped and reported as failed, not sent.</p>
     </div>
@@ -65,15 +65,15 @@
         <button type="button" class="button"
                 hx-post="{{ href('/tools/dicom-pixel-redact/preview-images') }}"
                 {# No hx-vals: inside the form, htmx sends remote_id, identity_id and the checked study_uid itself. #}
-                hx-target="#cleaner-preview-picker"
+                hx-target="#pixel-redact-preview-picker"
                 hx-swap="innerHTML"
-                hx-indicator="#cleaner-preview-browse-busy">
+                hx-indicator="#pixel-redact-preview-browse-busy">
           Browse images in first checked study
         </button>
-        <span id="cleaner-preview-browse-busy" class="htmx-indicator hint">Querying…</span>
+        <span id="pixel-redact-preview-browse-busy" class="htmx-indicator hint">Querying…</span>
       </div>
-      <div id="cleaner-preview-picker"></div>
-      <div id="cleaner-preview-canvas-wrap"></div>
+      <div id="pixel-redact-preview-picker"></div>
+      <div id="pixel-redact-preview-canvas-wrap"></div>
     </details>
   </section>
 
@@ -100,9 +100,9 @@
         <p class="hint fld-note" data-hint-for="new">Stored with a fresh SOP Instance UID in the same study and series, so the PACS always accepts it. The unredacted original stays on the archive until you remove it.</p>
         <p class="hint fld-note" data-hint-for="same">Keeps the original UIDs. Whether the PACS replaces the image, rejects it or reports a conflict depends on the PACS, not on this tool.</p>
       </div>
-      {{ check("New Series UID", "cleaner-new-series", "new_series_uid", tip_text="Groups the cleaned images into a brand-new series instead of the original one; all images from the same source series share one new Series UID. Implies a new SOP Instance UID too, regardless of the choice above, since reusing the original one under a different series would be ambiguous.") }}
-      {% call field("Send to", "cleaner-destination") %}
-      <select id="cleaner-destination" class="w-lg" name="destination_remote_id">
+      {{ check("New Series UID", "pixel-redact-new-series", "new_series_uid", tip_text="Groups the cleaned images into a brand-new series instead of the original one; all images from the same source series share one new Series UID. Implies a new SOP Instance UID too, regardless of the choice above, since reusing the original one under a different series would be ambiguous.") }}
+      {% call field("Send to", "pixel-redact-destination") %}
+      <select id="pixel-redact-destination" class="w-lg" name="destination_remote_id">
         <option value="">Same as the source node</option>
         {% for node in config.remotes %}
         <option value="{{ node.id }}">{{ node.name }} — {{ node.ae_title }} @ {{ node.connect_host }}:{{ node.port }}</option>

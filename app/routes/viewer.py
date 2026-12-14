@@ -15,8 +15,8 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, Response
 
 from app.routes._shared import _href, templates
-from app.routes.cleaner import _preview_options, _resolve_local_remote
-from app.tools.cleaner import browse_study_series, retrieve_series, storage_gate
+from app.routes.pixel_redact import _preview_options, _resolve_local_remote
+from app.tools.pixel_redact import browse_study_series, retrieve_series, storage_gate
 from app.tools.dicom_preview import PreviewError
 from app.mwl_scp import STORAGE_INBOX
 from app.sr import MAX_SR_ITEMS, is_structured_report, parse_sr

@@ -17,14 +17,14 @@ from app.dicom_client import capture_pynetdicom_log
 from app.models import LocalAE, RemoteNode, ToolResult, ToolStep
 from app.tools.anonymize import _method_suffix, _retrieve_selections, retrieve_summary
 from app.tools.base import elapsed_ms
-from app.tools.cleaner import MAX_QUERY_RESULTS, CleanerTool, _send_back, _study_query
+from app.tools.pixel_redact import MAX_QUERY_RESULTS, PixelRedactTool, _send_back, _study_query
 from app.retrieve import retrieve_gate
 from app.tools.find_advanced import retrieve_storage_gate_message
 from app.tools.find_keys import validate_study_values
 from app.tools.registry import register
 
 
-class DicomSendTool(CleanerTool):
+class DicomSendTool(PixelRedactTool):
     # Query step, level handling and the result table are Dicom Pixel Redact's, unchanged. Only the run differs.
     id = "dicom-send"
     name = "Dicom Send"

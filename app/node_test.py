@@ -160,7 +160,7 @@ def test_remote(
                 "C-FIND",
                 OK if find_ok else WARN,
                 "Study Root Query (C-FIND) is accepted." if find_ok else
-                "Study Root Query (C-FIND) is not accepted: the Analytics, Anonymizer, Cleaner and Send tools cannot list studies here.",
+                "Study Root Query (C-FIND) is not accepted: the Analytics, Anonymizer, Pixel Redact and Send tools cannot list studies here.",
             )
             if move_ok:
                 result.checks.append(_check_move_destination(assoc, dest_ae))

@@ -1465,8 +1465,8 @@ body.page-logs .main {
   line-height: 1.32;
 }
 
-.cleaner-preview-frame { margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.4rem; }
-.cleaner-preview-frame canvas {
+.pixel-redact-preview-frame { margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.4rem; }
+.pixel-redact-preview-frame canvas {
   max-width: 100%;
   height: auto;
   width: min(100%, 640px);

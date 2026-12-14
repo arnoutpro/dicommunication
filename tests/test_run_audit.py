@@ -62,7 +62,7 @@ def test_the_same_studies_give_the_same_fingerprint_in_any_order() -> None:
     assert a == b and "result=pass" in a
 
 
-def test_a_cleaner_run_names_the_destination_when_it_is_not_the_source() -> None:
+def test_a_pixel_redact_run_names_the_destination_when_it_is_not_the_source() -> None:
     source = RemoteNode(name="PACS", ae_title="A", host="h", port=1)
     other = RemoteNode(name="Archive", ae_title="B", host="h", port=2)
     detail = describe_run(

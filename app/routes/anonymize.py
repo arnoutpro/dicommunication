@@ -18,7 +18,7 @@ from fastapi.responses import HTMLResponse
 from app.fs_dialog import dialogs_available
 from app.models import ToolResult
 from app.routes._shared import execute_tool, page, study_filter_options, study_query_from_form, templates
-from app.routes.cleaner import _resolve_local_remote
+from app.routes.pixel_redact import _resolve_local_remote
 from app.tools import get_tool
 from app.tools.anon_engine import MODE_LABELS, MODES
 from app.tools.anon_tags import tags_by_category

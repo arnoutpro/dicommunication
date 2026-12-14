@@ -14,7 +14,7 @@ from app.main import create_app
 from app.models import LocalAE, RemoteNode
 from app.store import ConfigStore
 from app.tools.dicom_preview import PreviewError, render_preview_png
-from test_cleaner import _free_port, _make_instance, _start_browsable_scp
+from test_pixel_redact import _free_port, _make_instance, _start_browsable_scp
 
 STUDY = "1.2.826.0.1.3680043.8.498.71"
 SERIES = "1.2.826.0.1.3680043.8.498.72"

@@ -235,7 +235,7 @@ The full list is in [CHANGELOG.md](CHANGELOG.md).
 
 The full list is in [CHANGELOG.md](CHANGELOG.md).
 
-**The Cleaner and the Anonymizer check their own output**
+**The Pixel Redact and the Anonymizer check their own output**
 
 - **Dicom Pixel Redact: Verify.** After the rectangle is blacked out, each cleaned image is read again and the region must really be black (or hold only the label), with Burned-In Annotation set to NO. An image that fails is not sent and the run fails.
 - **Dicom Pixel Redact: Read back.** After the C-STORE the destination is asked, with an Image-level C-FIND, which of the stored images it lists. A PACS that accepted images it does not list makes the run a **Fail**. A PACS that cannot answer that query gets a note that the storage is not confirmed, which is not a failure.
@@ -244,12 +244,12 @@ The full list is in [CHANGELOG.md](CHANGELOG.md).
 
 **One audit entry for each run**
 
-- A run of the Anonymizer, Cleaner, Tag Editor (push and seed), Dicom Send, Send Image to PACS, PDF to DICOM, **Dicom Router** (scheduled, Start and Run now) or **Dicom Import** now writes its own entry in the [audit log](#security): the node, mode and counts, whether it passed (with the failing steps), who started it, and a short fingerprint of the studies. Never a patient name, ID, study UID or error text.
+- A run of the Anonymizer, Pixel Redact, Tag Editor (push and seed), Dicom Send, Send Image to PACS, PDF to DICOM, **Dicom Router** (scheduled, Start and Run now) or **Dicom Import** now writes its own entry in the [audit log](#security): the node, mode and counts, whether it passed (with the failing steps), who started it, and a short fingerprint of the studies. Never a patient name, ID, study UID or error text.
 
 **DICOMweb checks**
 
 - A new tool, [DICOMweb checks](#dicomweb-checks-toolsdicomweb): reachability and certificate, QIDO-RS, WADO-RS and, only when you tick it, a STOW-RS test instance.
-- A remote node can have a [DICOMweb URL](#dicomweb-on-a-saved-node). Per node you can then retrieve with **WADO-RS**, find studies with **QIDO-RS** and store with **STOW-RS** instead of C-GET/C-MOVE, C-FIND and C-STORE, in the Anonymizer, Cleaner, Dicom Send, Tag Editor, Dicomtag Analytics, Router and Dicom Import. The node's Authorization value is never shown again or exported, and Test connection runs the DICOMweb checks too.
+- A remote node can have a [DICOMweb URL](#dicomweb-on-a-saved-node). Per node you can then retrieve with **WADO-RS**, find studies with **QIDO-RS** and store with **STOW-RS** instead of C-GET/C-MOVE, C-FIND and C-STORE, in the Anonymizer, Pixel Redact, Dicom Send, Tag Editor, Dicomtag Analytics, Router and Dicom Import. The node's Authorization value is never shown again or exported, and Test connection runs the DICOMweb checks too.
 
 ## What's new in 0.17
 
@@ -259,9 +259,9 @@ The full list is in [CHANGELOG.md](CHANGELOG.md).
 
 - **Images can now be retrieved with C-GET**, where the PACS sends them back on the same connection: nothing to register on the PACS and no connection back to this computer, so it also works through NAT and firewalls.
 - **Per remote node**, under Configuration, *Retrieve images with*: **Auto** (default) tries C-GET and falls back to C-MOVE, **C-GET only**, or **C-MOVE only**. The form explains the difference.
-- **Accept C-STORE is only needed for C-MOVE** now. The Anonymizer, Cleaner, Dicom Send, Tag Editor, Dicom Router, the quick viewer and Retrieve report text all use the new setting, and the result says which method delivered. Tested against a pynetdicom PACS, not yet against a commercial one.
+- **Accept C-STORE is only needed for C-MOVE** now. The Anonymizer, Pixel Redact, Dicom Send, Tag Editor, Dicom Router, the quick viewer and Retrieve report text all use the new setting, and the result says which method delivered. Tested against a pynetdicom PACS, not yet against a commercial one.
 
-**A smoother Cleaner label and Known gaps (0.17.5)**
+**A smoother Pixel Redact label and Known gaps (0.17.5)**
 
 - **The Dicom Pixel Redact's label is drawn smoothly.** The optional text stamped on the black box is now anti-aliased, in normal upper and lower case, and sized to fit the box.
 - **A *Known gaps* section** in this README says plainly what is not built or not proven yet.
@@ -273,7 +273,7 @@ The full list is in [CHANGELOG.md](CHANGELOG.md).
 **Test connection and clearer results (0.17.1)**
 
 - **Test connection** on Configuration, Remote DICOM nodes (on the form before you save, and per saved node): checks the association, C-ECHO, C-FIND, C-GET and the C-MOVE destination, and says what *Retrieve images with* will do for that node. Nothing is stored or retrieved.
-- **The result and the log say which method retrieved the images**, and why Auto fell back to C-MOVE when it did (Anonymizer, Cleaner and Dicom Send).
+- **The result and the log say which method retrieved the images**, and why Auto fell back to C-MOVE when it did (Anonymizer, Pixel Redact and Dicom Send).
 
 ## What's new in 0.16
 
@@ -283,7 +283,7 @@ The full list is in [CHANGELOG.md](CHANGELOG.md).
 
 - **Dicom Import reads `.ami` files**: one file that packs a whole series of DICOM files. It is recognised by its content, whatever its name, and every DICOM file inside is scanned, previewed and sent; nothing is unpacked to disk.
 - **A refusal with 0xA700 comes with advice**: some PACS answer "refused: out of resources" for images they already hold; the result page says so and points at the New UIDs option.
-- **The GPL-3.0 JPEG decoder is replaced** by `python-gdcm` and Pillow (permissive licences). **12-bit JPEG Extended can no longer be decoded**, which affects the quick viewer, the Cleaner and Dicom Import's decompression. The installers and the image grow by about 50 MB; the Docker image now builds on Python 3.12.
+- **The GPL-3.0 JPEG decoder is replaced** by `python-gdcm` and Pillow (permissive licences). **12-bit JPEG Extended can no longer be decoded**, which affects the quick viewer, the Pixel Redact and Dicom Import's decompression. The installers and the image grow by about 50 MB; the Docker image now builds on Python 3.12.
 - **A licence and a list of third-party software**: the [Dicommunication Licence](LICENSE) (free to use, source available) and [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), which the installers and the image carry.
 - **Dicomtag Analytics** shows DICOM dates and times as dates and times in the table and the exports.
 
@@ -350,7 +350,7 @@ The full list is in [CHANGELOG.md](CHANGELOG.md).
 - **A new, flatter look.** Square corners and thin lines everywhere, 13 px type in the system font, plain blue on neutral greys, no icon tiles or striped rows. The sidebar is a tree with a solid colour on the selected row. Configuration moved from the top bar to the bottom of the left menu. The area where data is shown is one flat surface in every theme (white in the light theme).
 - **Forms with the label on the left and the box beside it**, as wide as its content, with the explanation in a `?` tooltip instead of grey paragraphs, and advanced options folded away. Every tool and configuration page uses it. Dicomtag Analytics is now one flat table (Return, Field, Match value) with a Study Date period menu, a Modalities dropdown and a shortcuts menu instead of rows of buttons.
 - **Dicom Anonymizer: see and pick the series.** Under each study, "Show series" lists its series (number, modality, description, images); only the ticked ones are anonymized. New export options: *All files in one folder* or *a subfolder per series*, and study and series folders named by their **description** (off by default, because a description can contain identifying text).
-- **Nothing is lost silently when a PACS drops the connection.** Some PACS close the association after a few retrieves (seen with C-MOVE). The Anonymizer and the Cleaner now reconnect, list every series with how many images came back, and report a run with anything missing as a **Fail** that names what is missing.
+- **Nothing is lost silently when a PACS drops the connection.** Some PACS close the association after a few retrieves (seen with C-MOVE). The Anonymizer and the Pixel Redact now reconnect, list every series with how many images came back, and report a run with anything missing as a **Fail** that names what is missing.
 - **Status dashboard (`/lite`) with history charts.** One bar chart per rule (and per status value) of exams per day for the last 7, 14 or 30 days, from counts the Router now keeps per study date. A dashed mark means no check that day. No patient data is stored.
 - **Searching with wildcards in the Vue style.** `%123%` finds every Patient ID that contains 123; it is sent to the PACS as the DICOM wildcard `*123*`. `*` and `?` work as before.
 - **Folder buttons say why they do nothing.** In the service editions there is no desktop, so the folder dialog cannot open there: the button is greyed and a line says to type the path.
@@ -422,14 +422,14 @@ It **does**:
 - Send Verification (C-ECHO), a tiny Secondary Capture (C-STORE), Encapsulated PDF Storage (PDF to DICOM), Study Root Query/Retrieve C-FIND at Study, Series, or Image level, and Modality Worklist C-FIND
 - Check a DICOMweb endpoint: QIDO-RS, WADO-RS and, on request, STOW-RS (DICOMweb checks)
 - Optionally serve a local web worklist as an MWL SCP on the listen port
-- Optionally accept C-STORE on that same port, so it can receive what a PACS moves to it (only needed for C-MOVE; with C-GET the images come back on the same connection): Structured Reports for Dicomtag Analytics (the Content Sequence is parsed, no language model), and the images that the Anonymizer, Cleaner and Router retrieve
+- Optionally accept C-STORE on that same port, so it can receive what a PACS moves to it (only needed for C-MOVE; with C-GET the images come back on the same connection): Structured Reports for Dicomtag Analytics (the Content Sequence is parsed, no language model), and the images that the Anonymizer, Pixel Redact and Router retrieve
 - Retrieve studies, series and images with C-GET or C-MOVE (per remote node: Auto tries C-GET and falls back to C-MOVE, or force one; C-GET needs no set-up on the PACS and no inbound connection, C-MOVE goes to this workstation's own Storage SCP, which must be enabled and registered on the PACS as a destination; **Test connection** shows what a node supports), then anonymize them and write files to a folder or ZIP (Dicom Anonymizer), black out a rectangle and send them back (Dicom Pixel Redact), forward them to other nodes on a schedule (Dicom Router), or copy chosen studies from one registered archive to another once (Dicom Send)
 - Watch a folder for PDFs or DICOM files and send what lands there to a PACS, on a schedule (Dicom Router)
 - Scan a folder, ZIP or 7z file of DICOM files and send them to a PACS, with optional edits applied on the way (Dicom Import)
 - Send an HL7 v2 message over TCP (MLLP by default) to a host:port
 - Analyze an HL7 v2 message in the browser: segments and fields, checks, scrub, compare with its ACK, build the reply (HL7 Analyzer)
 - Analyze a FHIR resource or Bundle (JSON or XML) in the browser: elements, references, checks, scrub, compare, build an OperationOutcome (FHIR Analyzer)
-- Check its own work: the Cleaner reads its redaction back and asks the PACS to list what it stored, the Anonymizer searches its export for what it was meant to remove
+- Check its own work: the Pixel Redact reads its redaction back and asks the PACS to list what it stored, the Anonymizer searches its export for what it was meant to remove
 - Ask for a sign-in, with roles, over HTTPS, and keep an audit log with one entry for each run, when it can be reached from other computers ([Security](#security))
 
 It **does not**:
@@ -457,7 +457,7 @@ What is not built yet, or not proven yet, in rough order of how much it matters 
 - **C-GET proposes 127 of the 204 storage SOP Classes** (the DICOM limit is 128 presentation contexts per association, one is the GET itself). An object of a class that is not proposed fails on a C-GET; C-MOVE and the Auto fallback still work. Choosing the contexts from the study's modalities would remove this.
 - **Not supported:** Patient Root MOVE and GET, Storage Commitment, Modality Performed Procedure Step, Unified Procedure Step, Print, and DICOMweb beyond what a [node's DICOMweb URL](#dicomweb-on-a-saved-node) gives (QIDO-RS queries, WADO-RS retrieve and STOW-RS store in the tools listed there; no DICOMweb in the C-STORE tool or PDF to DICOM, no WADO-URI or rendered images). There is no Q/R SCP: the tool queries and retrieves, it does not answer queries.
 
-- **The checks have limits.** The Anonymizer's check does not look at pixels (burned-in text is the Cleaner's job) and does not delete a file that fails it. The Cleaner's read back proves the PACS lists the image, not that the pixels it holds are clean, and it cannot tell whether the originals were removed. The DICOMweb checks and the QIDO-RS, WADO-RS and STOW-RS methods have only been run against small test servers, not a real DICOMweb PACS.
+- **The checks have limits.** The Anonymizer's check does not look at pixels (burned-in text is the Pixel Redact's job) and does not delete a file that fails it. The Pixel Redact's read back proves the PACS lists the image, not that the pixels it holds are clean, and it cannot tell whether the originals were removed. The DICOMweb checks and the QIDO-RS, WADO-RS and STOW-RS methods have only been run against small test servers, not a real DICOMweb PACS.
 
 **HL7 and FHIR**
 
@@ -749,7 +749,7 @@ The file paths are only stored on this computer: they are not part of an exporte
 
 ### Retrieve with C-GET or C-MOVE
 
-The Anonymizer, Cleaner, Dicom Send, Tag Editor, Dicom Router, the quick viewer in Dicomtag Analytics and Retrieve report text all ask a PACS for images. DICOM has two ways to do that, and each remote node has a setting for it, **Retrieve images with** (Configuration > Remote DICOM nodes):
+The Anonymizer, Pixel Redact, Dicom Send, Tag Editor, Dicom Router, the quick viewer in Dicomtag Analytics and Retrieve report text all ask a PACS for images. DICOM has two ways to do that, and each remote node has a setting for it, **Retrieve images with** (Configuration > Remote DICOM nodes):
 
 | | C-GET | C-MOVE |
 | --- | --- | --- |
@@ -762,7 +762,7 @@ The Anonymizer, Cleaner, Dicom Send, Tag Editor, Dicom Router, the quick viewer 
 - **Auto** (default) tries C-GET first. If the PACS does not support it, or answers with an error and sends nothing, it falls back to C-MOVE, but only when Accept C-STORE is on and the Storage SCP listens, and it remembers for 10 minutes which method worked for that node.
 - **C-GET only** and **C-MOVE only** force one method, with no fallback. Choose C-MOVE only when you know the PACS has no C-GET and want to skip the attempt, or C-GET only when you want a failed C-GET reported instead of retried.
 - **Limits.** A C-GET association offers the first 127 of the 204 storage SOP classes (DICOM allows 128 presentation contexts per association) and only uncompressed or deflated transfer syntaxes, the same as the Storage SCP offers for C-MOVE.
-- **Where you see the method.** The Anonymizer, Cleaner and Dicom Send summary line ends with *Retrieved with C-GET.* (or C-MOVE) and says why Auto fell back when it did. The step in a tool result is called **Retrieve**. The Logs page records the method and any fallback.
+- **Where you see the method.** The Anonymizer, Pixel Redact and Dicom Send summary line ends with *Retrieved with C-GET.* (or C-MOVE) and says why Auto fell back when it did. The step in a tool result is called **Retrieve**. The Logs page records the method and any fallback.
 - **Test connection** shows what a node supports before you rely on it (see above).
 - **How well it is tested.** C-GET and the Auto fallback were tested against a pynetdicom test PACS, and the fallback to C-MOVE against one real PACS that does not support C-GET. The C-GET success path has not been verified against a commercial PACS, so run Test connection on yours.
 
@@ -899,7 +899,7 @@ Each retrieved instance's pixel data (PyDicom + numpy) has one operator-configur
 
 **What the result tells you.** The cleaned images are written back to a PACS, so a gap matters. If the PACS closes the association part-way, a selection that got nothing is retried once on a new association, and the result lists every series (or image) with how many images came back. If anything is missing, or an image could not be redacted, the run is shown as a **Fail** that says how many instances were sent and what was not, instead of a plain success.
 
-**Verify, Read back and Originals.** After the redaction the result lists a **Verify** step: each cleaned image is read again, the region must be black (or hold only the label as the Cleaner draws it) and Burned-In Annotation must be NO. An image that fails is not sent. After the C-STORE a **Read back** step asks the destination, with an Image-level C-FIND (once more after two seconds if some are missing), which of the stored images it lists; a PACS that accepted images it does not list makes the run a **Fail**, and one that cannot answer the query gives a note that the storage is not confirmed. When the cleaned copies go back to the same PACS under new UIDs an **Originals** note says the originals with the burned-in text are still there; the tool does not remove them.
+**Verify, Read back and Originals.** After the redaction the result lists a **Verify** step: each cleaned image is read again, the region must be black (or hold only the label as the Pixel Redact draws it) and Burned-In Annotation must be NO. An image that fails is not sent. After the C-STORE a **Read back** step asks the destination, with an Image-level C-FIND (once more after two seconds if some are missing), which of the stored images it lists; a PACS that accepted images it does not list makes the run a **Fail**, and one that cannot answer the query gives a note that the storage is not confirmed. When the cleaned copies go back to the same PACS under new UIDs an **Originals** note says the originals with the burned-in text are still there; the tool does not remove them.
 
 Typing coordinates blind is optional — **Pick the region on an image** (then **Browse images in first checked study**) retrieves one image from the first checked study and renders it (a plain min-max stretch, not a diagnostic display) so you can drag a rectangle on the actual image instead; the drag is translated back to full-resolution pixel coordinates and fills in the X/Y/Width/Height fields above.
 
@@ -937,9 +937,9 @@ The result says what is wrong in plain words: authentication needed (401/403), a
 
 On Configuration, Remote nodes, *DICOMweb (optional)* takes the node's base URL, an optional Authorization value (kept in the data folder, never shown again or exported; empty keeps it) and *Verify certificate*. Three per-node choices then switch a method from DIMSE to DICOMweb:
 
-- **Retrieve images with: WADO-RS only.** Study, series and image retrieves for Anonymizer, Cleaner, Dicom Send, Tag Editor and Router. Never part of Auto, and Accept C-STORE is not needed.
-- **Find studies with: QIDO-RS.** The study queries of Anonymizer, Cleaner (and its read back), Dicom Send, Tag Editor, Dicomtag Analytics, the C-FIND tool, Send Image (its patient search lists the distinct patients of the matching studies, as QIDO-RS has no patient level) and Router. Matching is the server's own. A result list is fetched page by page.
-- **Store images with: STOW-RS.** Cleaner and Dicom Send, Router, Tag Editor push, Dicom Import and Send Image, in batches of up to 50 instances.
+- **Retrieve images with: WADO-RS only.** Study, series and image retrieves for Anonymizer, Pixel Redact, Dicom Send, Tag Editor and Router. Never part of Auto, and Accept C-STORE is not needed.
+- **Find studies with: QIDO-RS.** The study queries of Anonymizer, Pixel Redact (and its read back), Dicom Send, Tag Editor, Dicomtag Analytics, the C-FIND tool, Send Image (its patient search lists the distinct patients of the matching studies, as QIDO-RS has no patient level) and Router. Matching is the server's own. A result list is fetched page by page.
+- **Store images with: STOW-RS.** Pixel Redact and Dicom Send, Router, Tag Editor push, Dicom Import and Send Image, in batches of up to 50 instances.
 
 **Test connection** runs the DICOMweb checks as well. The C-STORE tool and PDF to DICOM remain DIMSE.
 
@@ -1113,7 +1113,7 @@ Same operations as the UI. `GET /health` returns `{"status":"ok","version":"..."
 | GET | `/lite/api/history?days=7` | Exams per day per rule for the charts; `days` is 7, 14 or 30 |
 | GET/POST/DELETE | `/api/hl7/messages`, `/api/hl7/messages/{id}` | Saved HL7 v2 drafts |
 
-Tool ids: `ping`, `c-echo`, `c-store`, `pdf-store`, `c-find`, `c-find-advanced`, `mwl-find`, `hl7-send`, `tag-editor`. The Anonymizer, Cleaner, Dicom Send, Import and Send Image (`anonymize`, `dicom-pixel-redact`, `dicom-send`, `dicom-import`, `send-image`) are registered tools too, but they are built around their pages; use the UI for those. `hl7-send` does not need `remote_id`; pass `options.host`, `options.port`, and `options.message`. `pdf-store` takes `options.patient_name`, `options.patient_id`, plus `options.pdfs` (`filename` + `content_b64`), `options.zip_b64`, or `options.directory`, and `options.send` (default true). `c-find-advanced` takes `options.level` (`STUDY`, `SERIES`, `IMAGE`), `options.values` (DICOM keywords to match), and optional `options.return_keys`. At `STUDY`, `StudyDate` is required.
+Tool ids: `ping`, `c-echo`, `c-store`, `pdf-store`, `c-find`, `c-find-advanced`, `mwl-find`, `hl7-send`, `tag-editor`. The Anonymizer, Pixel Redact, Dicom Send, Import and Send Image (`anonymize`, `dicom-pixel-redact`, `dicom-send`, `dicom-import`, `send-image`) are registered tools too, but they are built around their pages; use the UI for those. `hl7-send` does not need `remote_id`; pass `options.host`, `options.port`, and `options.message`. `pdf-store` takes `options.patient_name`, `options.patient_id`, plus `options.pdfs` (`filename` + `content_b64`), `options.zip_b64`, or `options.directory`, and `options.send` (default true). `c-find-advanced` takes `options.level` (`STUDY`, `SERIES`, `IMAGE`), `options.values` (DICOM keywords to match), and optional `options.return_keys`. At `STUDY`, `StudyDate` is required.
 
 Run a tool as a virtual AE:
 
@@ -1192,7 +1192,7 @@ pip install -r requirements-dev.txt
 make test
 ```
 
-C-ECHO, C-STORE, PDF to DICOM, Study Root C-FIND (including Dicomtag Analytics at Series/Image), C-GET and C-MOVE retrieve (Anonymizer, Cleaner, Dicom Send, Router, including the Auto fallback and a PACS that drops the association; against test PACS built on pynetdicom), the Router's folder rules (PDF and DICOM, including archives) against a simulated PACS and MWL tests start in-process SCPs. PING uses loopback ICMP and a local TCP listener. The DICOMweb checks run against a small HTTP server on the same machine, and the Cleaner's and Anonymizer's checks against test PACS and written files. HL7 send uses a loopback MLLP listener. Identity tests check that a virtual AE is the calling AE Title and the worklist station filter.
+C-ECHO, C-STORE, PDF to DICOM, Study Root C-FIND (including Dicomtag Analytics at Series/Image), C-GET and C-MOVE retrieve (Anonymizer, Pixel Redact, Dicom Send, Router, including the Auto fallback and a PACS that drops the association; against test PACS built on pynetdicom), the Router's folder rules (PDF and DICOM, including archives) against a simulated PACS and MWL tests start in-process SCPs. PING uses loopback ICMP and a local TCP listener. The DICOMweb checks run against a small HTTP server on the same machine, and the Pixel Redact's and Anonymizer's checks against test PACS and written files. HL7 send uses a loopback MLLP listener. Identity tests check that a virtual AE is the calling AE Title and the worklist station filter.
 
 ## Security
 
@@ -1202,10 +1202,10 @@ This is a trusted-network admin tool, not something to publish on the internet. 
 
 - **Sign-in.** On one computer with no account the app opens without a login. It asks for a sign-in as soon as an account exists or the app can be reached from another computer (`--host 0.0.0.0`, `DICOMM_HTTP_BIND`, the installers' network option), and **always** in the Windows and macOS service editions. Accounts have a role: **viewer** (the status dashboard and the C-ECHO board), **operator** (runs the tools, limited to saved nodes and the folders an administrator lists) and **administrator** (everything, including configuration, users and the audit log). Passwords are at least 12 characters, stored only as Argon2id hashes; five wrong attempts lock a name or address for five minutes; a session ends after 30 minutes idle. The first administrator is created at `/setup` on the computer itself, or with `--create-admin` (see [SECURITY.md](SECURITY.md)).
 - **HTTPS** is served automatically when the app listens beyond its own computer, with a certificate the app makes for itself; Configuration > Security shows its fingerprint and offers it for download. DICOM can optionally use [TLS](#dicom-tls-optional); HL7 to the PACS is still sent in the clear.
-- **Audit log.** Who signed in, changed or ran what, never patient data, in a chain that shows when a line was edited or removed. Besides the request that started a run, each run of the Anonymizer, Cleaner, Tag Editor, Dicom Send, Send Image, PDF to DICOM, DICOMweb (the test instance only), Dicom Router and Dicom Import writes its own entry: node, mode and counts, the result with the failing steps, who started it (`(scheduler)` for a scheduled Router run) and a short hash of the studies so entries about the same studies can be matched. No patient name, ID, study UID, file name or error text.
+- **Audit log.** Who signed in, changed or ran what, never patient data, in a chain that shows when a line was edited or removed. Besides the request that started a run, each run of the Anonymizer, Pixel Redact, Tag Editor, Dicom Send, Send Image, PDF to DICOM, DICOMweb (the test instance only), Dicom Router and Dicom Import writes its own entry: node, mode and counts, the result with the failing steps, who started it (`(scheduler)` for a scheduled Router run) and a short hash of the studies so entries about the same studies can be matched. No patient name, ID, study UID, file name or error text.
 - **Patient data kept on disk is limited.** The Router history holds counts only; rows a tool fetched are emptied after 30 minutes and old history is deleted after 30 days (both adjustable under Configuration > Security). Nothing is encrypted at rest: put the data folder on an encrypted volume. The data directory can still hold patient identifiers (for example in `results.json` and in what the Anonymizer exports), see [SECURITY.md](SECURITY.md#patient-data-on-disk).
 - **Other websites cannot use it.** A page open in another tab of your browser can neither drive the app (cross-site request forgery) nor read it (DNS rebinding), every page carries a strict Content-Security-Policy, and the app only answers to `localhost` and IP addresses unless you add a host name to `DICOMM_ALLOWED_HOSTS`. What the 0.5.1 security review found and fixed: [`SECURITY.md`](SECURITY.md#security-review-051-september-2026).
-- **Be careful what you point it at.** Do not point it at production archives unless you intend to send the test C-STORE instance (`ARNPRO^TESTBENCH`) or the documents you import. The Router (including its folder rules, which move files inside the watch folder), Dicom Send, the Cleaner and the Tag Editor move, copy or change real studies on a real PACS. HL7 send transmits whatever you paste. PDF to DICOM reads uploaded files, ZIP contents and, for an administrator, any path on the computer.
+- **Be careful what you point it at.** Do not point it at production archives unless you intend to send the test C-STORE instance (`ARNPRO^TESTBENCH`) or the documents you import. The Router (including its folder rules, which move files inside the watch folder), Dicom Send, the Pixel Redact and the Tag Editor move, copy or change real studies on a real PACS. HL7 send transmits whatever you paste. PDF to DICOM reads uploaded files, ZIP contents and, for an administrator, any path on the computer.
 
 ## Troubleshooting
 
@@ -1219,7 +1219,7 @@ This is a trusted-network admin tool, not something to publish on the internet. 
 | List SR reports returns zero series | Those studies have no series with modality SR, or Vue omitted Modality on Series C-FIND. |
 | Retrieve report text returns one report from a long list | Vue accepted one retrieve (C-MOVE) per association. Retrieve now opens a new association per report. The buttons show the row count; the summary is Retrieved N of M. Clicking a result row does not limit retrieve to that exam. |
 | Retrieve report text: Move Destination unknown | The node was retrieved with C-MOVE, and Vue does not list this Local AE Title as a C-MOVE destination. Enable Accept C-STORE on Local DICOM AE and register that AE at this host:port, or leave *Retrieve images with* on Auto so C-GET is tried first. |
-| Anonymizer or Cleaner: some series are missing, and the run says Fail | The PACS closed the association or refused those series. The C-MOVE step lists every series with how many images came back and the reason (for example `C-MOVE status 0xC000`, or no response). A dropped association is retried once on its own; if a series still comes back empty, check the PACS log, and that this Local AE is registered as a C-MOVE destination if the result says the images came by C-MOVE. |
+| Anonymizer or Pixel Redact: some series are missing, and the run says Fail | The PACS closed the association or refused those series. The C-MOVE step lists every series with how many images came back and the reason (for example `C-MOVE status 0xC000`, or no response). A dropped association is retried once on its own; if a series still comes back empty, check the PACS log, and that this Local AE is registered as a C-MOVE destination if the result says the images came by C-MOVE. |
 | Anonymizer, Import or PDF to DICOM: the **…** / Browse button is greyed out | The app runs as a background service (Windows or macOS) with no desktop, so it cannot open a folder dialog. Type the path of a folder on the computer the app runs on. The service account must be allowed to read it (and, for the Anonymizer, write to the output folder). |
 | Dicom Send: "Two remote nodes are needed", or "Choose the archive to send to" | It copies between two registered nodes (Configuration > Remote nodes), and the destination must differ from the source. |
 | Dicom Send: the send fails, saying the archive must know the calling AE Title | The destination rejected the association. Register this workstation's calling AE Title (the one under *Present as*, by default the Local DICOM AE Title) as a known AE on the *Send to* archive, with this computer's address and port, and allow it to store. Or present as an AE Title the archive already knows (*Present as* > *Type an AE Title…*). |
@@ -1272,7 +1272,7 @@ Each component stays under its own licence; the links lead to it. The licence is
 | [pylibjpeg](https://github.com/pydicom/pylibjpeg) and [pylibjpeg-openjpeg](https://github.com/pydicom/pylibjpeg-openjpeg) | Decoding of compressed images (JPEG 2000) | The pydicom project | MIT |
 | [python-gdcm](https://github.com/tfmoraes/python-gdcm) | Decoding of JPEG, JPEG Lossless and JPEG-LS images (GDCM, Grassroots DICOM). 12-bit JPEG Extended is not decoded | The GDCM project; the wheels by Thiago Franco de Moraes | Apache-2.0 (as the package declares; GDCM itself is under a BSD-style licence) |
 | [Pillow](https://python-pillow.org/) | Decoding of baseline JPEG images | The Pillow contributors | MIT-CMU (HPND) |
-| [NumPy](https://numpy.org/) | Pixel arrays for the Cleaner and the image previews | The NumPy developers | BSD-3-Clause (and others for bundled parts) |
+| [NumPy](https://numpy.org/) | Pixel arrays for the Pixel Redact and the image previews | The NumPy developers | BSD-3-Clause (and others for bundled parts) |
 | [FastAPI](https://fastapi.tiangolo.com/) | The web application and the JSON API | Sebastián Ramírez and contributors | MIT |
 | [Starlette](https://www.starlette.io/) and [Uvicorn](https://www.uvicorn.org/) | The web toolkit and the server under FastAPI | Encode and contributors | BSD-3-Clause |
 | [Pydantic](https://docs.pydantic.dev/) | The settings and data models | Samuel Colvin and contributors | MIT |

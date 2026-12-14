@@ -8,7 +8,7 @@ from pynetdicom import AE, evt
 from app.main import create_app
 from app.models import LocalAE, RemoteNode
 from app.store import ConfigStore
-from test_cleaner import _free_port, _make_instance, _start_find_move_store_scp
+from test_pixel_redact import _free_port, _make_instance, _start_find_move_store_scp
 
 STUDY = "1.2.826.0.1.3680043.8.498.41223344"
 SERIES = "1.2.826.0.1.3680043.8.498.41223345"
@@ -145,7 +145,7 @@ def test_match_values_are_validated_and_sent_as_one_value(tmp_path) -> None:
     assert block[0x18].value == "*fall*"
 
 
-def test_the_anonymizer_and_the_cleaner_got_the_extra_study_filters(client, store, remote) -> None:
+def test_the_anonymizer_and_the_pixel_redact_got_the_extra_study_filters(client, store, remote) -> None:
     for path in ("/tools/anonymize", "/tools/dicom-pixel-redact"):
         page = client.get(path).text
         for name in ("study_description", "referring_physician", "body_part", "patient_class", "study_reason"):
