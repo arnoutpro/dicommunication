@@ -294,7 +294,7 @@ Chapters:
 
 **Description:**
 
-FHIR is the web-based standard that newer healthcare systems use to exchange data. In imaging you meet it in orders (ServiceRequest), studies (ImagingStudy) and results (DiagnosticReport). The FHIR tab in Dicommunication holds the FHIR Analyzer, which reads and checks a resource or bundle. Nothing you paste is uploaded; it runs in your browser.
+FHIR (Fast Healthcare Interoperability Resources, pronounced "fire") is the web-based standard that newer healthcare systems use to exchange data. In imaging you meet it in orders (ServiceRequest), studies (ImagingStudy) and results (DiagnosticReport). The FHIR tab in Dicommunication holds the FHIR Analyzer, which reads and checks a resource or bundle. Nothing you paste is uploaded; it runs in your browser.
 
 In this video:
 - Load a sample ServiceRequest (an imaging order) in the FHIR Analyzer
@@ -310,13 +310,13 @@ Part of the Dicommunication tutorial series for radiology IT, PACS administrator
 Chapters:
 
 0:00 Introduction
-0:27 The FHIR Analyzer
-0:42 Loading a sample and Reading the resource
-1:06 Filtering the paths
-1:18 The structure tree and Scrubbing patient data
-1:39 Bundles
-1:50 Converting XML to JSON
-2:04 The OperationOutcome builder
-2:19 Export and Wrap-up
+0:32 The FHIR Analyzer
+0:46 Loading a sample and Reading the resource
+1:10 Filtering the paths
+1:22 The structure tree and Scrubbing patient data
+1:44 Bundles
+1:55 Converting XML to JSON
+2:08 The OperationOutcome builder
+2:23 Export and Wrap-up
 
 #FHIR #HL7 #DICOM #PACS #RadiologyIT #HealthIT #Dicommunication #Interoperability

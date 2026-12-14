@@ -11,7 +11,7 @@ module.exports = {
   slug: '10-read-and-check-fhir-resources',
   title: 'Dicommunication: read, check and scrub FHIR resources',
   scenes: [
-    S('intro', "FHIR is the web-based way that newer healthcare systems exchange data. An imaging order is a Service Request. A study is an Imaging Study. The result is a Diagnostic Report. The FHIR tab holds one tool, the FHIR Analyzer, which reads and checks them.",
+    S('intro', "FHIR stands for Fast Healthcare Interoperability Resources, and it is pronounced FIRE. It is the web-based way that newer healthcare systems exchange data. An imaging order is a Service Request. A study is an Imaging Study. The result is a Diagnostic Report. The FHIR tab holds one tool, the FHIR Analyzer, which reads and checks them.",
       async (p, h) => { await p.goto(process.env.BASE + '/'); await h.sleep(2500); await h.glide(900, 400, 1500); }),
     S('open', "Open the FHIR tab. The analyzer starts empty. Paste a FHIR R 4 resource or bundle, as J S O N or as X M L. Or load a sample. Everything runs in your browser. Nothing is uploaded.",
       async (p, h) => {

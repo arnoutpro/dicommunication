@@ -8,7 +8,7 @@ from kokoro_onnx import Kokoro
 HERE = pathlib.Path(__file__).parent
 MODELS = pathlib.Path(os.environ.get("KOKORO_DIR", "/tmp/claude-0/s/436087868667/scratchpad/tts"))
 LEAD = 3.0  # seconds of silent, still screen before the narration starts
-PRON = [(r"\bP A C S\b", "packs"), (r"\bPACS\b", "packs"), (r"\bDicom(?=\b|tag|munication)", "die-com"), (r"\bDICOM\b", "die-com")]
+PRON = [(r"\bP A C S\b", "packs"), (r"\bPACS\b", "packs"), (r"\bDicom(?=\b|tag|munication)", "die-com"), (r"\bDICOM\b", "die-com"), (r"\bFHIR\b", "fire")]
 def spoken(t):
     """Spoken spelling: how the voice should say words that are written differently."""
     for a, b in PRON: t = re.sub(a, b, t)
