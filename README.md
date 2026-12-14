@@ -176,6 +176,10 @@ The screenshots follow your GitHub theme (light or dark). They come from a demo 
   <img alt="Worklist: query a DMWL or serve a local worklist" src="docs/screenshots/0.14/light/worklist.png">
 </picture>
 
+## What's new in 0.25.0
+
+- **Dicom Cleaner is now Dicom Pixel Redact.** The page moves from `/tools/dicom-cleaner` to `/tools/dicom-pixel-redact`, and its tool id to `dicom-pixel-redact`. The old URLs redirect, and results already saved are re-labelled when the app starts. Lines already in `audit.log` keep the old path, because the log is never edited; filter on both paths when searching it.
+
 ## What's new in 0.24.0
 
 - **The installed app has an icon again.** Windows: the Start-menu shortcut shows the app icon, and the installer has two checkboxes, *Add to the Start menu* (on) and *Add to the desktop* (off). macOS: the shortcut in Applications is a small *Dicommunication* app with the icon, so it shows in Launchpad and Spotlight (`sudo dicommunication service shortcut off` removes it). ZimaOS and CasaOS: importing `docker-compose.yml` gives a dashboard icon that opens the web interface.
@@ -366,6 +370,7 @@ Earlier highlights, each with its details in the changelog:
 ## Contents
 
 - [Screenshots](#screenshots)
+- [What's new in 0.25.0](#whats-new-in-0250)
 - [What's new in 0.24.0](#whats-new-in-0240)
 - [What's new in 0.23.0](#whats-new-in-0230)
 - [What's new in 0.22.1](#whats-new-in-0221)
