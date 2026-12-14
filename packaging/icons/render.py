@@ -1,4 +1,4 @@
-"""Rasterize the icon designs into Windows .ico and macOS .icns.
+"""Rasterize the icon designs into Windows .ico, macOS .icns and the PNGs.
 
 Sources, all vector, next to this file (compose.py writes the last three):
   icon-macos.svg    macOS sizes from 64 px up (Apple's tile grid)
@@ -105,6 +105,11 @@ def main(argv: list[str] | None = None) -> int:
     (out / "app-1024.png").write_bytes(png("macos", 1024))
     write_ico(out / "app.ico", [(size, png("windows", size)) for size in ICO_SIZES])
     write_icns(out / "app.icns", [(kind.encode("ascii"), png("macos", size)) for kind, size in ICNS_PNG])
+
+    flat = src / "icon-flat-white.svg"  # the ZimaOS / CasaOS dashboard icon
+    if flat.is_file():
+        (out / "icon-flat-white-1024.png").write_bytes(render_png(flat, 1024))
+        (out / "icon-flat-white-256.png").write_bytes(render_png(flat, 256))
 
     for name in ("app.ico", "app.icns", "app-1024.png"):
         print(f"Wrote {out / name}", flush=True)

@@ -37,7 +37,7 @@ It installs the same program, but as a Windows service named **Dicommunication**
 **What the user does**
 
 1. Run the MSI. After the folder page the wizard asks for the **port** (default 8080) and whether **other computers on the same network may connect** (off by default).
-2. Open **Dicommunication** from the Start menu, or go to `http://localhost:<port>/` (`https://` when the network option is ticked).
+2. Open **Dicommunication** from the Start menu or the desktop icon (two checkboxes on the port page: Start menu on, desktop off; unattended `STARTMENUSHORTCUT=0 DESKTOPSHORTCUT=1`), or go to `http://localhost:<port>/` (`https://` when the network option is ticked).
 3. Create the first administrator before anyone signs in (sign-in is always on in this edition, also without the network option): the first visit to the page on the server itself goes to *Setup*, or run, as an administrator, `dicommunication.exe --create-admin NAME --password-file C:\path\password.txt --service-data` and delete the file.
 
 Unattended: `msiexec /i dicommunication-<version>-win64.msi /qn PORT=8090 ALLOWNETWORK=1` (leave `ALLOWNETWORK` out for this computer only). To change the port later, run the MSI again with the new value.

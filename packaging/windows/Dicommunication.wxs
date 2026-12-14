@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <?ifndef ProductVersion ?>
-<?define ProductVersion = "0.23.0" ?>
+<?define ProductVersion = "0.24.0" ?>
 <?endif?>
 <!--
   Dicommunication, Windows service.
@@ -54,6 +54,7 @@
     <StandardDirectory Id="ProgramMenuFolder">
       <Directory Id="ApplicationProgramsFolder" Name="Arnout.pro" />
     </StandardDirectory>
+    <StandardDirectory Id="DesktopFolder" />
 
     <!--
       The two questions the installer asks. Both are public (upper case) and
@@ -64,6 +65,13 @@
       <RegistrySearch Id="PreviousPort" Root="HKLM" Key="Software\Arnout.pro\Dicommunication\Service"
                       Name="Port" Type="raw" Bitness="always64" />
     </Property>
+    <!--
+      The shortcuts are optional: STARTMENUSHORTCUT (on unless told otherwise) and
+      DESKTOPSHORTCUT (off), both on the settings page and both usable unattended:
+      msiexec /i ... STARTMENUSHORTCUT=0 DESKTOPSHORTCUT=1 /qn
+    -->
+    <Property Id="STARTMENUSHORTCUT" Value="1" Secure="yes" />
+    <Property Id="DESKTOPSHORTCUT" Secure="yes" />
     <!-- The Start-menu shortcut opens https when other computers may connect (the app then serves HTTPS), else http. -->
     <Property Id="SHORTCUTSCHEME" Value="http" />
     <SetProperty Id="SHORTCUTSCHEME" Value="https" Before="CostFinalize" Sequence="both" Condition="ALLOWNETWORK" />
@@ -125,14 +133,27 @@
       </Component>
     </ComponentGroup>
 
-    <!-- "Open Dicommunication" in the Start menu: the browser, at the chosen port. -->
+    <!-- "Dicommunication" in the Start menu and, if asked for, on the desktop: the browser at the chosen
+         port, with the app icon (the one inside dicommunication.exe, see packaging/icons). -->
     <ComponentGroup Id="Shortcuts" Directory="ApplicationProgramsFolder">
-      <Component Id="OpenInBrowserShortcut" Guid="e7d41b36-9a58-4c2f-b0e3-5f81a6c9d274" Bitness="always64">
+      <Component Id="OpenInBrowserShortcut" Guid="e7d41b36-9a58-4c2f-b0e3-5f81a6c9d274" Bitness="always64"
+                 Condition="STARTMENUSHORTCUT">
         <util:InternetShortcut Id="OpenDicommunication" Name="Dicommunication"
-                               Target="[SHORTCUTSCHEME]://localhost:[PORT]/" Type="url" />
+                               Target="[SHORTCUTSCHEME]://localhost:[PORT]/" Type="url"
+                               IconFile="[INSTALLFOLDER]dicommunication.exe" IconIndex="0" />
         <RemoveFolder Id="RemoveApplicationProgramsFolder" On="uninstall" />
         <RegistryValue Root="HKLM" Key="Software\Arnout.pro\Dicommunication\Service"
                        Name="Shortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+    <ComponentGroup Id="DesktopShortcuts" Directory="DesktopFolder">
+      <Component Id="OpenInBrowserDesktopShortcut" Guid="3b9d6f24-c1a8-4e07-8f52-7d0a4e6b9c18" Bitness="always64"
+                 Condition="DESKTOPSHORTCUT">
+        <util:InternetShortcut Id="OpenDicommunicationDesktop" Name="Dicommunication"
+                               Target="[SHORTCUTSCHEME]://localhost:[PORT]/" Type="url"
+                               IconFile="[INSTALLFOLDER]dicommunication.exe" IconIndex="0" />
+        <RegistryValue Root="HKLM" Key="Software\Arnout.pro\Dicommunication\Service"
+                       Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </ComponentGroup>
 
@@ -141,6 +162,7 @@
       <ComponentGroupRef Id="AppFiles" />
       <ComponentGroupRef Id="ServiceHost" />
       <ComponentGroupRef Id="Shortcuts" />
+      <ComponentGroupRef Id="DesktopShortcuts" />
       <ComponentGroupRef Id="FirewallRule" />
     </Feature>
 
@@ -181,7 +203,7 @@
         <Control Id="Title" Type="Text" X="15" Y="6" Width="340" Height="15" Transparent="yes" NoPrefix="yes"
                  Text="{\WixUI_Font_Title}Port and network settings" />
         <Control Id="Description" Type="Text" X="25" Y="23" Width="340" Height="15" Transparent="yes" NoPrefix="yes"
-                 Text="Dicommunication runs in the background and opens in your web browser." />
+                 Text="Dicommunication runs in the background and opens in your web browser, from an icon." />
         <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
 
         <Control Id="PortLabel" Type="Text" X="20" Y="62" Width="330" Height="16" NoPrefix="yes"
@@ -190,10 +212,17 @@
         <Control Id="PortHint" Type="Text" X="100" Y="82" Width="250" Height="16" NoPrefix="yes"
                  Text="You will open localhost:[PORT] in a browser." />
 
-        <Control Id="NetworkCheck" Type="CheckBox" X="20" Y="120" Width="330" Height="18"
+        <Control Id="StartMenuCheck" Type="CheckBox" X="20" Y="108" Width="160" Height="18"
+                 Property="STARTMENUSHORTCUT" CheckBoxValue="1"
+                 Text="Add to the Start menu" />
+        <Control Id="DesktopCheck" Type="CheckBox" X="190" Y="108" Width="160" Height="18"
+                 Property="DESKTOPSHORTCUT" CheckBoxValue="1"
+                 Text="Add to the desktop" />
+
+        <Control Id="NetworkCheck" Type="CheckBox" X="20" Y="136" Width="330" Height="18"
                  Property="ALLOWNETWORK" CheckBoxValue="1"
                  Text="Allow other computers on the same network to connect" />
-        <Control Id="NetworkWarning" Type="Text" X="38" Y="140" Width="312" Height="88" NoPrefix="yes"
+        <Control Id="NetworkWarning" Type="Text" X="38" Y="156" Width="312" Height="74" NoPrefix="yes"
                  Text="Leave this off unless you need it. When on: everyone must sign in, traffic is encrypted (HTTPS; the browser warns once about the certificate the app makes itself), and the Windows Firewall lets in only your own subnet. Create the first administrator in a browser on this computer." />
 
         <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />

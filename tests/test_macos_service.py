@@ -101,8 +101,8 @@ def test_a_bad_port_or_listen_value_is_refused() -> None:
 
 
 def test_the_shortcut_opens_https_only_for_the_network_option() -> None:
-    assert plistlib.loads(ms.render_shortcut(ms.Settings(port=8090)))["URL"] == "http://localhost:8090/"
-    assert plistlib.loads(ms.render_shortcut(ms.Settings(port=8080, listen="network")))["URL"] == "https://localhost:8080/"
+    assert "open 'http://localhost:8090/'" in ms.render_launcher(ms.Settings(port=8090)).decode()
+    assert "open 'https://localhost:8080/'" in ms.render_launcher(ms.Settings(port=8080, listen="network")).decode()
 
 
 def test_the_log_rotation_line_has_the_fields_newsyslog_expects() -> None:
@@ -117,9 +117,9 @@ def test_a_first_install_uses_the_defaults_and_writes_everything(layout) -> None
     runner = FakeRunner()
     assert ms.configure(layout, runner=runner, from_saved=True, hostnames=[]) == 0
     assert plist_of(layout)["ProgramArguments"][-4:] == ["--host", "127.0.0.1", "--port", "8080"]
-    assert json.loads(layout.settings_file.read_text()) == {"port": 8080, "listen": "local"}
+    assert json.loads(layout.settings_file.read_text()) == {"port": 8080, "listen": "local", "shortcut": True}
     assert (layout.data_dir / "logs").is_dir() and layout.log_dir.is_dir()
-    assert layout.newsyslog.is_file() and plistlib.loads(layout.shortcut.read_bytes())["URL"] == "http://localhost:8080/"
+    assert layout.newsyslog.is_file() and "http://localhost:8080/" in (layout.shortcut / "Contents/MacOS/Dicommunication").read_text()
     if POSIX:
         assert oct(layout.data_dir.stat().st_mode & 0o777) == "0o700"  # patient data: owner only
         assert oct(layout.plist.stat().st_mode & 0o777) == "0o644"
@@ -220,9 +220,49 @@ def test_changing_only_the_port_keeps_the_network_option(layout) -> None:
     assert ms.load_settings(layout) == ms.Settings(port=8099, listen="network")
 
 
-def test_the_shortcut_is_optional(layout, monkeypatch) -> None:
-    monkeypatch.setattr(ms, "render_shortcut", lambda settings: (_ for _ in ()).throw(OSError("no /Applications")))
+def test_the_shortcut_never_fails_the_install(layout, monkeypatch) -> None:
+    monkeypatch.setattr(ms, "write_shortcut", lambda *_a: (_ for _ in ()).throw(OSError("no /Applications")))
     assert ms.configure(layout, runner=FakeRunner(), hostnames=[]) == 0  # a missing shortcut never fails the install
+
+
+def test_the_shortcut_is_an_app_with_the_icon(layout) -> None:
+    layout.program_dir.mkdir(parents=True)
+    layout.icon_source.write_bytes(b"icns-bytes")
+    ms.configure(layout, runner=FakeRunner(), hostnames=[])
+    app = layout.shortcut
+    info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    assert info["CFBundleExecutable"] == "Dicommunication" and info["CFBundleIconFile"] == "app" and info["CFBundlePackageType"] == "APPL"
+    assert (app / "Contents/Resources/app.icns").read_bytes() == b"icns-bytes"
+    launcher = app / "Contents/MacOS/Dicommunication"
+    assert launcher.read_text().startswith("#!/bin/sh")
+    if POSIX:
+        assert launcher.stat().st_mode & 0o111  # executable
+
+
+def test_an_upgrade_replaces_the_old_webloc(layout) -> None:
+    layout.old_shortcut.parent.mkdir(parents=True)
+    layout.old_shortcut.write_text("old")
+    ms.configure(layout, runner=FakeRunner(), hostnames=[])
+    assert not layout.old_shortcut.exists() and layout.shortcut.is_dir()
+
+
+def test_the_shortcut_can_be_switched_off_and_on_and_stays_so(layout) -> None:
+    ms.configure(layout, runner=FakeRunner(), hostnames=[])
+    ms.configure(layout, shortcut=False, runner=FakeRunner(), hostnames=[])
+    assert not layout.shortcut.exists() and ms.load_settings(layout).shortcut is False
+    ms.configure(layout, port="8099", runner=FakeRunner(), hostnames=[])  # an upgrade or port change keeps the choice
+    assert not layout.shortcut.exists()
+    ms.configure(layout, shortcut=True, runner=FakeRunner(), hostnames=[])
+    assert layout.shortcut.is_dir() and "8099" in (layout.shortcut / "Contents/MacOS/Dicommunication").read_text()
+
+
+def test_the_service_command_switches_the_shortcut(layout, monkeypatch) -> None:
+    ms.configure(layout, runner=FakeRunner(), hostnames=[])
+    monkeypatch.setattr(ms, "_is_root", lambda: True)
+    assert ms.service_main(["shortcut", "off"], layout=layout, runner=FakeRunner()) == 0
+    assert not layout.shortcut.exists()
+    assert ms.service_main(["shortcut", "on"], layout=layout, runner=FakeRunner()) == 0
+    assert layout.shortcut.is_dir()
 
 
 # --- status and uninstall ----------------------------------------------------------
