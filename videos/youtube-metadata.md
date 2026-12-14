@@ -278,18 +278,18 @@ Chapters:
 0:45 Reading the message
 1:03 Filtering the fields
 1:14 Structure and As FHIR
-1:26 Scrubbing patient data
-1:42 The ACK builder
+1:25 Scrubbing patient data
+1:41 The ACK builder
 1:56 Open in HL7 send and Destination and framing
 2:16 Sending to Philips IS Link
 2:51 The message editor and Adjust before sending
 3:16 New Message Control ID (MSH-10)
-3:42 Change existing order (ORC-1)
-4:35 Reason for Study (OBR-31)
-5:09 Set exam status (OBR-25 and ORC-5)
-5:41 Choosing the options and Sending
-5:51 Reading the ACK
-6:12 Wrap-up
+3:47 Change existing order (ORC-1)
+4:47 Reason for Study (OBR-31)
+5:28 Set exam status (OBR-25 and ORC-5)
+6:01 Choosing the options and Sending
+6:11 Reading the ACK
+6:32 Wrap-up
 
 #HL7 #DICOM #PACS #RadiologyIT #HealthIT #Dicommunication #Interoperability
 
@@ -328,3 +328,34 @@ Chapters:
 2:23 Export and Wrap-up
 
 #FHIR #HL7 #DICOM #PACS #RadiologyIT #HealthIT #Dicommunication #Interoperability
+
+---
+
+## 11-how-hl7-reaches-vue-pacs-through-is-link
+
+**Title:** How an HL7 message reaches Vue PACS through Philips IS Link | Dicommunication
+
+**Description:**
+
+What really happens when you send an HL7 order to a Philips Vue PACS? This video follows a message step by step with animated sequence diagrams: the IS Link listener, the ACK, the queue and the order in Vue. It builds on the HL7 send video.
+
+In this video:
+- The path of an order: listener, ACK (MSH-3), queue and Vue, and why the ACK arrives before anything is applied
+- Where to look when an order is missing: Queues and Notifications in IS Link
+- Why you must not send to the Control Port
+- Why a resend with the same Message Control ID (MSH-10) is ignored as a duplicate
+- What ORC-1 does: NW, SC, CA and XO
+- Why an update replaces the whole segment, and what that does to fields you leave empty
+
+Part of the Dicommunication tutorial series for radiology IT, PACS administrators and biomedical engineers. Screen recording with synthetic voice-over (British English). All patients and messages in the demo are made up.
+
+Chapters:
+
+0:00 Introduction
+0:25 The path of an order into Vue
+1:25 Why a resend is ignored (MSH-10)
+2:09 What ORC-1 tells Vue to do
+2:43 An update replaces the whole segment
+3:15 Wrap-up
+
+#HL7 #PACS #Philips #ISLink #RadiologyIT #HealthIT #Dicommunication #Interoperability
