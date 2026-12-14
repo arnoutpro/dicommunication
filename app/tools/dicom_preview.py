@@ -1,6 +1,6 @@
 """Render one DICOM instance's pixel data as a small preview PNG.
 
-Used by Dicom Cleaner's region picker so an operator can drag a rectangle
+Used by Dicom Pixel Redact's region picker so an operator can drag a rectangle
 on the actual image instead of typing pixel coordinates blind. This is a
 region-picking aid, not a diagnostic viewer: normalization is a plain
 min-max stretch (with pydicom's VOI LUT applied first when present for a

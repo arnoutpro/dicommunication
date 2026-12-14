@@ -2,7 +2,7 @@
 
 Everything that used to be five separate windows sharing one process —
 Dicommunication itself, Dicomtag Analytics, Dicom Anonymizer, Dicom Router,
-and Dicom Cleaner (and now Dicom Import) — is now reachable from the single main window's own
+and Dicom Pixel Redact (and now Dicom Import) — is now reachable from the single main window's own
 navigation. There's exactly one Start-menu shortcut / .app bundle / uvicorn
 process; every tool page lives at its plain path (``/tools/<id>``, or
 ``/router`` for Dicom Router, which isn't a `BaseTool`).
@@ -84,7 +84,7 @@ TAB_LABELS = {
     TAB_ANONYMIZER: "Dicom Anonymizer",
     TAB_ROUTER: "Dicom Router",
     TAB_SEND: "Dicom Send",
-    TAB_CLEANER: "Dicom Cleaner",
+    TAB_CLEANER: "Dicom Pixel Redact",
     TAB_IMPORT: "Dicom Import",
     TAB_CONFIG: "Configuration",
 }

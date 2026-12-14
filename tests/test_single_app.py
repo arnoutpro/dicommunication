@@ -1,5 +1,5 @@
 """Phase 1 of the app merge: Dicomtag Analytics, Dicom Anonymizer, Dicom
-Router, and Dicom Cleaner used to be separate windows at their own URL
+Router, and Dicom Pixel Redact used to be separate windows at their own URL
 prefix (/vue, /anonymize, /dicom-router, /cleaner), each hiding the rest of
 the app. They're now reached directly at their plain path inside the one
 Dicommunication window, and show up in its own navigation.
@@ -43,7 +43,7 @@ def test_home_page_lists_every_product(client) -> None:
     assert PRODUCT_ANALYTICS in body
     assert "Dicom Anonymizer" in body
     assert "Dicom Router" in body
-    assert "Dicom Cleaner" in body
+    assert "Dicom Pixel Redact" in body
     assert 'href="/tools/c-find-advanced"' in body
     assert 'href="/tools/anonymize"' in body
     assert 'href="/tools/dicom-cleaner"' in body
@@ -65,7 +65,7 @@ def test_dicom_anonymizer_reachable_at_plain_path(client) -> None:
 def test_dicom_cleaner_reachable_at_plain_path(client) -> None:
     page = client.get("/tools/dicom-cleaner")
     assert page.status_code == 200
-    assert "Dicom Cleaner" in page.text
+    assert "Dicom Pixel Redact" in page.text
 
 
 def test_dicom_router_reachable_at_plain_path(client) -> None:

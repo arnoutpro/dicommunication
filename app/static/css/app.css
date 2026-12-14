@@ -661,7 +661,7 @@ td .badge + .muted.small { margin-left: 0.35rem; }
 .panel-head .muted { font-size: var(--text-sm); }
 .panel-head a:hover { color: var(--accent-hover); }
 
-/* Step-by-step pages (Dicom Anonymizer, Dicom Cleaner). The order is real,
+/* Step-by-step pages (Dicom Anonymizer, Dicom Pixel Redact). The order is real,
    so the steps are numbered (DESIGN.md allows numbers only where it is).
    Later steps show as dimmed one-liners until a query returns studies. */
 .step-flow { display: flex; flex-direction: column; gap: 0.55rem; margin-bottom: 0.55rem; }

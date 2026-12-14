@@ -30,7 +30,7 @@ RUN_ACTIONS: dict[str, set[str] | None] = {
 }
 _LABELS = {
     "anonymize": "Dicom Anonymizer",
-    "dicom-cleaner": "Dicom Cleaner",
+    "dicom-cleaner": "Dicom Pixel Redact",
     "tag-editor": "Tag Editor",
     "dicom-send": "Send DICOM",
     "send-image": "Send Image to PACS",

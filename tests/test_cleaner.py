@@ -89,7 +89,7 @@ def test_cleaner_has_its_own_tab(client) -> None:
     response = client.get("/tools/dicom-cleaner")
     assert response.status_code == 200
     body = response.text
-    assert "Dicom Cleaner" in body
+    assert "Dicom Pixel Redact" in body
     assert 'class="tab-item active"' in body
     # Testbench etc. live under the Dicommunication tab, not this one.
     assert "Testbench" not in body

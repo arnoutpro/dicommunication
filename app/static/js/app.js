@@ -724,7 +724,7 @@ function initAnonymizeForm(scope) {
   });
 }
 
-// Study table on Dicom Anonymizer / Dicom Cleaner: a select-all box, a live
+// Study table on Dicom Anonymizer / Dicom Pixel Redact: a select-all box, a live
 // "N of M selected" line, and a run button that says what it will do
 // ("Anonymize 2 studies") and stays disabled until something is checked.
 function initStudyPick(scope) {

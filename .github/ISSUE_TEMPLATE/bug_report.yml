@@ -18,7 +18,7 @@ body:
         - Dicom Anonymizer
         - Dicom Router
         - Dicom Send
-        - Dicom Cleaner
+        - Dicom Pixel Redact
         - Dicom Import
         - Configuration, sign-in or users
         - Installer (Windows MSI or macOS DMG)

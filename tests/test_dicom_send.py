@@ -103,7 +103,7 @@ def test_send_needs_two_registered_nodes(client, store, remote) -> None:
 def test_dicom_send_has_its_own_tab_and_the_dashboard_does_not_list_it_twice(client) -> None:
     body = client.get("/tools/dicom-send").text
     assert '<a href="/tools/dicom-send" class="tab-item active">' in body and "</svg>Dicom Send</a>" in body
-    assert body.index("</svg>Dicom Router</a>") < body.index("</svg>Dicom Send</a>") < body.index("</svg>Dicom Cleaner</a>")
+    assert body.index("</svg>Dicom Router</a>") < body.index("</svg>Dicom Send</a>") < body.index("</svg>Dicom Pixel Redact</a>")
 
 
 def test_the_find_form_is_the_analytics_one_at_study_level(client, store, remote) -> None:

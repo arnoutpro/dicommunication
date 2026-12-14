@@ -27,7 +27,7 @@ body:
         - Dicom Anonymizer
         - Dicom Router
         - Dicom Send
-        - Dicom Cleaner
+        - Dicom Pixel Redact
         - Dicom Import
         - Analyzers (HL7, FHIR, DICOM Tag Compare)
         - Installers or Docker

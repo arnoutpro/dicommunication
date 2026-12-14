@@ -1,4 +1,4 @@
-"""Dicom Cleaner page and run route.
+"""Dicom Pixel Redact page and run route.
 
 Reached at ``/tools/dicom-cleaner``, same as any other tool page. Same
 combined-form shape as Dicom Anonymizer: "query" runs the Study-level

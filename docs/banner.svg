@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" role="img" aria-labelledby="bannerTitle bannerDesc">
   <title id="bannerTitle">Dicommunication</title>
-  <desc id="bannerDesc">Dicommunication: a low-code DICOM connectivity and PACS admin toolkit for PACS administrators, imaging IT and biomedical engineers. Seven products in one app: the test tools, Dicomtag Analytics, Dicom Anonymizer, Dicom Router, Dicom Send, Dicom Cleaner and Dicom Import. Runs on Windows, macOS and Docker.</desc>
+  <desc id="bannerDesc">Dicommunication: a low-code DICOM connectivity and PACS admin toolkit for PACS administrators, imaging IT and biomedical engineers. Seven products in one app: the test tools, Dicomtag Analytics, Dicom Anonymizer, Dicom Router, Dicom Send, Dicom Pixel Redact and Dicom Import. Runs on Windows, macOS and Docker.</desc>
   <!-- The look of the app itself (DESIGN.md, "In Dicommunication"): flat, square corners, 1px lines, no shadow, glow or gradient,
        the system UI font, a plain blue on neutral greys. The right panel is the app's own tool switcher. -->
   <rect x="0" y="0" width="1200" height="320" fill="#f1f3f6"/>
@@ -43,7 +43,7 @@
   <text x="646" y="213" font-family="'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="400" fill="#1a2027">Dicom Send</text>
   <text x="826" y="213" font-family="'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5a6573">Copy studies between archives</text>
   <g transform="translate(618,232) scale(0.667)" stroke="#0b5cad" stroke-width="2.2" fill="none" stroke-linecap="square" stroke-linejoin="miter"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></g>
-  <text x="646" y="245" font-family="'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="400" fill="#1a2027">Dicom Cleaner</text>
+  <text x="646" y="245" font-family="'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="400" fill="#1a2027">Dicom Pixel Redact</text>
   <text x="826" y="245" font-family="'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5a6573">Redact burned-in pixel data</text>
   <g transform="translate(618,264) scale(0.667)" stroke="#0b5cad" stroke-width="2.2" fill="none" stroke-linecap="square" stroke-linejoin="miter"><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></g>
   <text x="646" y="277" font-family="'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="400" fill="#1a2027">Dicom Import</text>

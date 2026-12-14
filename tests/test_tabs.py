@@ -93,7 +93,7 @@ def test_anonymizer_tab_active_and_isolated(client) -> None:
 def test_cleaner_tab_active_and_isolated(client) -> None:
     body = client.get("/tools/dicom-cleaner").text
     assert '<a href="/tools/dicom-cleaner" class="tab-item active">' in body
-    assert "</svg>Dicom Cleaner</a>" in body
+    assert "</svg>Dicom Pixel Redact</a>" in body
     assert "Configured nodes" not in body
     assert "Test a node" not in body
 
@@ -103,7 +103,7 @@ def test_import_tab_is_last_below_the_cleaner_and_isolated(client) -> None:
     body = client.get("/tools/dicom-import").text
     assert '<a href="/tools/dicom-import" class="tab-item active">' in body
     assert "</svg>Dicom Import</a>" in body
-    assert body.index("</svg>Dicom Cleaner</a>") < body.index("</svg>Dicom Import</a>")
+    assert body.index("</svg>Dicom Pixel Redact</a>") < body.index("</svg>Dicom Import</a>")
     assert "Configured nodes" not in body
     assert "Test a node" not in body
 

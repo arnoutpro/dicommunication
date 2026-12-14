@@ -85,7 +85,7 @@ def test_burned_in_originals_are_mentioned(tmp_path) -> None:
     fp.add(ds)
     out = AnonBatch().anonymize(ds, "nuke")
     ok, message = describe(verify_files(_write(tmp_path, out), fp), "nuke")
-    assert ok and "Dicom Cleaner" in message
+    assert ok and "Dicom Pixel Redact" in message
 
 
 def test_an_unreadable_file_fails_the_check(tmp_path) -> None:

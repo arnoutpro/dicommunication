@@ -114,7 +114,7 @@ def page(request: Request, **extra: object) -> dict:
 
 
 def study_query_from_form(form: Any) -> dict[str, Any]:
-    """The Study-level query fields shared by Dicom Anonymizer and Dicom Cleaner.
+    """The Study-level query fields shared by Dicom Anonymizer and Dicom Pixel Redact.
 
     Returned as the user typed them, so the page can put them back into the
     form after a query or a run instead of clearing them.

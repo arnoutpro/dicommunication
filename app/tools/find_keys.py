@@ -1469,7 +1469,7 @@ def normalize_value(keyword: str, value: str) -> str:
     return text
 
 
-# Extra Study-level filters of Dicom Anonymizer, Dicom Cleaner and Dicom Send: form field -> (keyword, label).
+# Extra Study-level filters of Dicom Anonymizer, Dicom Pixel Redact and Dicom Send: form field -> (keyword, label).
 # None of them is a column of the result table. The body part, patient class and reason are Vue private tags.
 STUDY_FILTERS: dict[str, tuple[str, str]] = {
     "study_description": ("StudyDescription", "Study Description"),
