@@ -1,10 +1,10 @@
-{# What happened while the viewer fetched a series: associations, the C-MOVE answer, what arrived. #}
+{# What happened while the viewer fetched a series: associations, the C-GET or C-MOVE answer, what arrived. #}
 <details class="viewer-details"{% if open_details %} open{% endif %}>
   <summary>Retrieve details</summary>
   <dl class="viewer-facts">
     <dt>This computer</dt><dd>calling AE <code>{{ details.calling_ae }}</code>, listening on <code>{{ details.listener }}</code></dd>
     <dt>PACS</dt><dd>{{ details.remote }}</dd>
-    <dt>C-MOVE destination</dt><dd><code>{{ details.dest_ae }}</code> (only used when the images come by C-MOVE: the PACS must know this AE and where it listens)</dd>
+    {% if details.via_move %}<dt>C-MOVE destination</dt><dd><code>{{ details.dest_ae }}</code> (only used when the images come by C-MOVE: the PACS must know this AE and where it listens)</dd>{% endif %}
   </dl>
   {% if details.refused and details.clean %}
   <p class="hint">What you asked for arrived in full. The PACS also offered {{ details.refused | length }} SOP Class{{ "es" if details.refused | length != 1 }} this computer does not accept (listed below). That is normal: a PACS offers every class it can send, and none of them was needed here.</p>
@@ -13,7 +13,7 @@
   {% endif %}
 
   {% if details.moves %}
-  <h4>C-MOVE answer</h4>
+  <h4>{{ details.answer_title }}</h4>
   <div class="table-wrap">
     <table class="context-table">
       <thead><tr><th>Request</th><th>Status</th><th>Done</th><th>Failed</th><th>Warning</th><th>Left</th><th>Arrived here</th></tr></thead>
@@ -51,7 +51,7 @@
     </table>
   </div>
   {% endfor %}
-  {% elif details.moves %}
+  {% elif details.moves and details.via_move %}
   <p class="hint">The PACS made no association to this computer while the series was moved, so nothing could be stored here. Check the C-MOVE destination: the PACS needs this AE Title registered with this computer's address and listen port.</p>
   {% endif %}
 
