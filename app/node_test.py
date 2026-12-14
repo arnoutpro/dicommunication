@@ -26,7 +26,7 @@ from pynetdicom.sop_class import (
 
 from app.dicom_client import associate, associate_get, reject_reason
 from app.models import LocalAE, RemoteNode
-from app.retrieve import C_GET, C_MOVE, METHOD_LABELS, WADO, remote_method
+from app.retrieve import AE_NOT_ALLOWED_HINT, C_GET, C_MOVE, METHOD_LABELS, WADO, remote_method
 
 OK, WARN, FAIL, INFO = "ok", "warn", "fail", "info"
 TEST_TIMEOUT_SECONDS = 6.0
@@ -84,7 +84,7 @@ def _check_move_destination(assoc, dest_ae: str) -> NodeCheck:
             _probe_identifier(), dest_ae, StudyRootQueryRetrieveInformationModelMove
         ):
             if not status:
-                return NodeCheck(name, WARN, "The node gave no answer to a C-MOVE request (timeout or abort).")
+                return NodeCheck(name, WARN, f"The node gave no answer to a C-MOVE request (timeout or abort). {AE_NOT_ALLOWED_HINT}")
             code = int(status.Status)
             if code in (0xFF00, 0xFF01):
                 continue
@@ -109,7 +109,7 @@ def _check_move_destination(assoc, dest_ae: str) -> NodeCheck:
             )
     except Exception as exc:  # noqa: BLE001
         return NodeCheck(name, WARN, f"The C-MOVE request failed: {type(exc).__name__}: {exc}")
-    return NodeCheck(name, WARN, "The node gave no answer to a C-MOVE request.")
+    return NodeCheck(name, WARN, f"The node gave no answer to a C-MOVE request. {AE_NOT_ALLOWED_HINT}")
 
 
 def test_remote(

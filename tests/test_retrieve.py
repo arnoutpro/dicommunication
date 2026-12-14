@@ -396,3 +396,28 @@ def test_test_button_works_from_the_form_and_for_a_saved_node(client, store) -> 
         assert "Reachable" in again.text and "saved" in again.text
         assert "node-test-result-list" in client.get("/config/remotes").text
     assert len(store.load().remotes) == 1  # testing a form stored nothing
+
+
+class _SilentAssoc:
+    """An association whose C-GET/C-MOVE gets no usable answer, as when a PACS drops an unknown AE."""
+
+    def send_c_get(self, *args, **kwargs):
+        yield Dataset(), None
+
+    send_c_move = send_c_get
+
+
+def test_a_silent_pacs_gets_the_unknown_ae_hint_on_retrieve() -> None:
+    retriever = object.__new__(Retriever)
+    retriever._assoc = _SilentAssoc()
+    retriever.dest_ae = "DICOMM"
+    result = retriever._send(C_GET, Dataset())
+    assert result.lost
+    assert "DicomModalities" in result.error
+
+
+def test_a_silent_pacs_gets_the_unknown_ae_hint_in_the_node_test() -> None:
+    from app.node_test import _check_move_destination
+
+    check = _check_move_destination(_SilentAssoc(), "DICOMM")
+    assert "DicomModalities" in check.message
