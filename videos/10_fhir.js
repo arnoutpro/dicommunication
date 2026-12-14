@@ -53,7 +53,7 @@ module.exports = {
     S('xml', "Some systems send X M L. Load the X M L sample, and click Format. The analyzer converts it to J S O N, and changes nothing else.",
       async (p, h) => {
         await loadSample(p, h, 'Patient — FHIR XML'); await h.sleep(1800);
-        await h.click(p.getByRole('button', { name: 'Format' })); await h.sleep(3000);
+        await h.click(p.locator('[data-fhir-format]')); await h.sleep(3000);
       }),
     S('outcome', "On the right, the Operation Outcome builder prepares the reply for a resource. Choose the severity and the code, and add diagnostics, and the path of the element it is about. The reply is a stub, so check it before you send it anywhere.",
       async (p, h) => {
