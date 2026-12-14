@@ -1115,7 +1115,7 @@ Typical Orthanc DICOM port is `4242`. From Docker on a Mac, host is `host.docker
 
 If the association is rejected entirely, the calling AE is not in Orthanc’s allow-list, or host/port/called AE are wrong.
 
-A recorded run against Orthanc 1.12.11 (C-ECHO, C-FIND, C-GET, QIDO-RS, WADO-RS and STOW-RS, with the raw output) is in the [Orthanc test report](docs/test-reports/2026-12-14-orthanc-1.12.11.md); [`orthanc_check.py`](docs/test-reports/orthanc_check.py) repeats it against your own Orthanc. It also shows what an unknown calling AE looks like: the association is accepted, but C-GET and C-MOVE get no answer until the AE is in `DicomModalities`.
+A recorded run against Orthanc 1.12.11 (C-ECHO, C-FIND, C-GET, QIDO-RS, WADO-RS and STOW-RS, with the raw output) is in the [Orthanc test report](docs/test-reports/2026-12-14-orthanc-1.12.11.md); [`orthanc_check.py`](docs/test-reports/orthanc_check.py) repeats it against your own Orthanc. [Part 2](docs/test-reports/2026-12-14-orthanc-1.12.11-tools.md) runs the tools (Anonymizer, Pixel Redact, Dicom Send, Import, Router and the rest) against the same server, with [`orthanc_tools_check.py`](docs/test-reports/orthanc_tools_check.py). It also shows what an unknown calling AE looks like: the association is accepted, but C-GET and C-MOVE get no answer until the AE is in `DicomModalities`.
 
 ## JSON API
 
