@@ -1,6 +1,6 @@
 """Dicom Send page and run route.
 
-Reached at ``/tools/dicom-send``. Same combined-form shape as Dicom Cleaner: "query" runs the
+Reached at ``/tools/dicom-send``. Same combined-form shape as Dicom Pixel Redact: "query" runs the
 Study-level C-FIND on the source archive and re-renders the page with a checkable study table;
 "run" reads the checked studies plus the destination from the same page and does the retrieve
 and the send.

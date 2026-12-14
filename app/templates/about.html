@@ -56,11 +56,11 @@
           <td>Keep an archive of clinical images (retrieved images are held in memory for a run; the Anonymizer writes where you tell it)</td>
         </tr>
         <tr>
-          <td>Send Verification (C-ECHO), a tiny Secondary Capture (C-STORE), Encapsulated PDF Storage (PDF to DICOM), Study Root Query/Retrieve C-FIND (Study / Series / Image), and Modality Worklist C-FIND</td>
-          <td>Speak DICOM TLS (DICOM and HL7 traffic to the PACS is not encrypted)</td>
+          <td>Send Verification (C-ECHO), a tiny Secondary Capture (C-STORE), Encapsulated PDF Storage (PDF to DICOM), Study Root Query/Retrieve C-FIND (Study / Series / Image), and Modality Worklist C-FIND, optionally over DICOM TLS (off by default, set for each remote node and for the listener)</td>
+          <td>Encrypt HL7 (HL7 messages to the PACS are sent in the clear), or encrypt DICOM unless you switch DICOM TLS on</td>
         </tr>
         <tr>
-          <td>Optionally serve a local web worklist as an MWL SCP, and optionally accept C-STORE (what a PACS moves here by C-MOVE for Analytics, the Anonymizer, the Cleaner, Dicom Send, the Router and the Tag Editor; not needed when a node is retrieved with C-GET), on the listen port</td>
+          <td>Optionally serve a local web worklist as an MWL SCP, and optionally accept C-STORE (what a PACS moves here by C-MOVE for Analytics, the Anonymizer, the Pixel Redact, Dicom Send, the Router and the Tag Editor; not needed when a node is retrieved with C-GET), on the listen port</td>
           <td>Parse, validate, or map HL7 fields — paste a message and send it</td>
         </tr>
         <tr>

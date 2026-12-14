@@ -1,7 +1,7 @@
 """Dicom Send: find studies on one archive and send them to another registered archive.
 
 The one-off counterpart of a Dicom Router rule that queries a PACS and forwards what it finds.
-The same plumbing as Dicom Cleaner, without the pixel edit: a Study-level C-FIND on the source,
+The same plumbing as Dicom Pixel Redact, without the pixel edit: a Study-level C-FIND on the source,
 then each checked study (or its series or images) is C-MOVEd to this workstation's Storage SCP
 and C-STOREd to the destination with its own UIDs, so the destination gets an identical copy.
 The images only pass through memory; nothing is written to disk, and nothing about the patients
@@ -17,15 +17,15 @@ from app.dicom_client import capture_pynetdicom_log
 from app.models import LocalAE, RemoteNode, ToolResult, ToolStep
 from app.tools.anonymize import _method_suffix, _retrieve_selections, retrieve_summary
 from app.tools.base import elapsed_ms
-from app.tools.cleaner import MAX_QUERY_RESULTS, CleanerTool, _send_back, _study_query
+from app.tools.pixel_redact import MAX_QUERY_RESULTS, PixelRedactTool, _send_back, _study_query
 from app.retrieve import retrieve_gate
 from app.tools.find_advanced import retrieve_storage_gate_message
 from app.tools.find_keys import validate_study_values
 from app.tools.registry import register
 
 
-class DicomSendTool(CleanerTool):
-    # Query step, level handling and the result table are Dicom Cleaner's, unchanged. Only the run differs.
+class DicomSendTool(PixelRedactTool):
+    # Query step, level handling and the result table are Dicom Pixel Redact's, unchanged. Only the run differs.
     id = "dicom-send"
     name = "Dicom Send"
     description = (

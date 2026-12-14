@@ -1,6 +1,6 @@
-"""Dicom Cleaner page and run route.
+"""Dicom Pixel Redact page and run route.
 
-Reached at ``/tools/dicom-cleaner``, same as any other tool page. Same
+Reached at ``/tools/dicom-pixel-redact``, same as any other tool page. Same
 combined-form shape as Dicom Anonymizer: "query" runs the Study-level
 C-FIND and re-renders the page with a checkable study table; "run" reads
 the checked studies plus the redact region / UID mode / destination from
@@ -13,13 +13,13 @@ import base64
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.fs_dialog import dialogs_available
 from app.models import LocalAE, RemoteNode, ToolResult
 from app.routes._shared import _href, execute_tool, page, study_filter_options, study_query_from_form, templates
 from app.tools import get_tool
-from app.tools.cleaner import (
+from app.tools.pixel_redact import (
     LEVELS,
     UID_MODES,
     browse_study_images,
@@ -66,7 +66,7 @@ def _preview_options(request: Request) -> dict:
     }
 
 
-def _cleaner_page(
+def _pixel_redact_page(
     request: Request,
     *,
     result: ToolResult | None = None,
@@ -80,12 +80,12 @@ def _cleaner_page(
 ) -> HTMLResponse:
     return templates.TemplateResponse(
         request,
-        "cleaner.html",
+        "pixel_redact.html",
         page(
             request,
             nav=nav,
-            tool=get_tool("dicom-cleaner"),
-            tool_id="dicom-cleaner",
+            tool=get_tool("dicom-pixel-redact"),
+            tool_id="dicom-pixel-redact",
             result=result,
             level=level if level in LEVELS else "STUDY",
             action=action,
@@ -98,8 +98,19 @@ def _cleaner_page(
     )
 
 
-@router.post("/tools/dicom-cleaner/run")
-async def cleaner_run(request: Request) -> HTMLResponse:
+@router.api_route("/tools/dicom-cleaner", methods=["GET", "HEAD"])
+@router.api_route("/tools/dicom-cleaner/{rest:path}", methods=["GET", "HEAD", "POST"])
+async def legacy_pixel_redact_url(request: Request, rest: str = "") -> RedirectResponse:
+    """Dicom Pixel Redact used to live at /tools/dicom-cleaner. 308 keeps the
+    method (and so a POSTed form) intact for old bookmarks and open pages."""
+    target = "/tools/dicom-pixel-redact" + (f"/{rest}" if rest else "")
+    if request.url.query:
+        target += "?" + request.url.query
+    return RedirectResponse(target, status_code=308)
+
+
+@router.post("/tools/dicom-pixel-redact/run")
+async def pixel_redact_run(request: Request) -> HTMLResponse:
     form = await request.form()
     remote_id = str(form.get("remote_id") or "")
     identity_id = str(form.get("identity_id") or "")
@@ -131,23 +142,23 @@ async def cleaner_run(request: Request) -> HTMLResponse:
         options.update(study_filter_options(query))
 
     try:
-        result = execute_tool(request, "dicom-cleaner", remote_id or None, options, identity_id or None)
+        result = execute_tool(request, "dicom-pixel-redact", remote_id or None, options, identity_id or None)
     except HTTPException as exc:
         failure = ToolResult(
-            tool_id="dicom-cleaner", tool_name=get_tool("dicom-cleaner").name, ok=False, summary=str(exc.detail),
+            tool_id="dicom-pixel-redact", tool_name=get_tool("dicom-pixel-redact").name, ok=False, summary=str(exc.detail),
         )
-        return _cleaner_page(
+        return _pixel_redact_page(
             request, result=failure, level=level, action=action, status_code=exc.status_code,
             remote_id=remote_id, identity_id=identity_id, query=query,
         )
-    return _cleaner_page(
+    return _pixel_redact_page(
         request, result=result, level=level, action=action,
         remote_id=remote_id, identity_id=identity_id, query=query,
     )
 
 
-@router.post("/tools/dicom-cleaner/preview-images")
-async def cleaner_preview_images(request: Request) -> HTMLResponse:
+@router.post("/tools/dicom-pixel-redact/preview-images")
+async def pixel_redact_preview_images(request: Request) -> HTMLResponse:
     """List the images in the first checked study, for the region picker."""
     form = await request.form()
     remote_id = str(form.get("remote_id") or "")
@@ -156,13 +167,13 @@ async def cleaner_preview_images(request: Request) -> HTMLResponse:
 
     if not study_uid:
         return templates.TemplateResponse(
-            request, "partials/cleaner_preview_images.html", _partial_context(request, error="Check a study above first.")
+            request, "partials/pixel_redact_preview_images.html", _partial_context(request, error="Check a study above first.")
         )
 
     resolved = _resolve_local_remote(request, remote_id, identity_id)
     if isinstance(resolved, str):
         return templates.TemplateResponse(
-            request, "partials/cleaner_preview_images.html", _partial_context(request, error=resolved)
+            request, "partials/pixel_redact_preview_images.html", _partial_context(request, error=resolved)
         )
     local, remote = resolved
 
@@ -170,12 +181,12 @@ async def cleaner_preview_images(request: Request) -> HTMLResponse:
     if not rows:
         return templates.TemplateResponse(
             request,
-            "partials/cleaner_preview_images.html",
+            "partials/pixel_redact_preview_images.html",
             _partial_context(request, error=error or "No images found for this study."),
         )
     return templates.TemplateResponse(
         request,
-        "partials/cleaner_preview_images.html",
+        "partials/pixel_redact_preview_images.html",
         _partial_context(
             request,
             images=rows,
@@ -186,8 +197,8 @@ async def cleaner_preview_images(request: Request) -> HTMLResponse:
     )
 
 
-@router.post("/tools/dicom-cleaner/preview-image")
-async def cleaner_preview_image(request: Request) -> HTMLResponse:
+@router.post("/tools/dicom-pixel-redact/preview-image")
+async def pixel_redact_preview_image(request: Request) -> HTMLResponse:
     """Retrieve one instance and render it as a PNG for the region picker."""
     form = await request.form()
     remote_id = str(form.get("remote_id") or "")
@@ -197,13 +208,13 @@ async def cleaner_preview_image(request: Request) -> HTMLResponse:
 
     if not (study_uid and series_uid and sop_uid):
         return templates.TemplateResponse(
-            request, "partials/cleaner_preview_canvas.html", _partial_context(request, error="Pick an image first.")
+            request, "partials/pixel_redact_preview_canvas.html", _partial_context(request, error="Pick an image first.")
         )
 
     resolved = _resolve_local_remote(request, remote_id, identity_id)
     if isinstance(resolved, str):
         return templates.TemplateResponse(
-            request, "partials/cleaner_preview_canvas.html", _partial_context(request, error=resolved)
+            request, "partials/pixel_redact_preview_canvas.html", _partial_context(request, error=resolved)
         )
     local, remote = resolved
 
@@ -211,7 +222,7 @@ async def cleaner_preview_image(request: Request) -> HTMLResponse:
     blocked, move_ready = storage_gate(local, options, remote)
     if blocked:
         return templates.TemplateResponse(
-            request, "partials/cleaner_preview_canvas.html", {"request": request, "error": blocked}
+            request, "partials/pixel_redact_preview_canvas.html", {"request": request, "error": blocked}
         )
 
     dest_ae = str(options.get("_listen_ae") or local.ae_title)
@@ -219,7 +230,7 @@ async def cleaner_preview_image(request: Request) -> HTMLResponse:
     if ds is None:
         return templates.TemplateResponse(
             request,
-            "partials/cleaner_preview_canvas.html",
+            "partials/pixel_redact_preview_canvas.html",
             {"request": request, "error": error or "Could not retrieve that image."},
         )
 
@@ -227,12 +238,12 @@ async def cleaner_preview_image(request: Request) -> HTMLResponse:
         png_bytes, orig_rows, orig_cols, png_rows, png_cols = render_preview_png(ds)
     except PreviewError as exc:
         return templates.TemplateResponse(
-            request, "partials/cleaner_preview_canvas.html", {"request": request, "error": str(exc)}
+            request, "partials/pixel_redact_preview_canvas.html", {"request": request, "error": str(exc)}
         )
 
     return templates.TemplateResponse(
         request,
-        "partials/cleaner_preview_canvas.html",
+        "partials/pixel_redact_preview_canvas.html",
         {
             "request": request,
             "png_b64": base64.b64encode(png_bytes).decode("ascii"),

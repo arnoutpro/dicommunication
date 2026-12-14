@@ -41,7 +41,7 @@ def test_compressed_pixel_data_decodes(name: str, label: str) -> None:
 
 
 def test_decompress_makes_the_object_uncompressed() -> None:
-    """The Cleaner, the quick viewer and Dicom Import call Dataset.decompress()."""
+    """The Pixel Redact, the quick viewer and Dicom Import call Dataset.decompress()."""
     path = get_testdata_file("SC_rgb_jpeg_gdcm.dcm", download=False)
     if path is None:
         pytest.skip("SC_rgb_jpeg_gdcm.dcm is not part of this pydicom")

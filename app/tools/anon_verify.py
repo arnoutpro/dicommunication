@@ -13,7 +13,7 @@ What it looks for, taken from the datasets before they are anonymized:
   * every original Study, Series, SOP Instance and Frame of Reference UID, as a
     whole value.
 
-Pixel data is not read: burned-in text is the Dicom Cleaner's job. The report
+Pixel data is not read: burned-in text is the Dicom Pixel Redact's job. The report
 only says when the originals were flagged as having it.
 
 The report names the tag and keyword that still holds a value, never the
@@ -146,7 +146,7 @@ def verify_files(paths: Iterable[Path], fp: Fingerprint) -> VerifyReport:
 def describe(report: VerifyReport, mode: str) -> tuple[bool, str]:
     """(ok, message) for the Verify step. Custom mode keeps what you did not change, so there it is a note, not a failure."""
     tail = (
-        " The originals are flagged as having burned-in annotation: the pixels were not changed, use Dicom Cleaner for those."
+        " The originals are flagged as having burned-in annotation: the pixels were not changed, use Dicom Pixel Redact for those."
         if report.burned_in else ""
     )
     if report.unreadable:

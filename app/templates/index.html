@@ -127,6 +127,44 @@
     {% endif %}
   </section>
 
+  {% if dash.exam_settings %}
+  <section class="panel">
+    <header class="panel-head">
+      <h2>Exams per day{% if dash.exams %} <span class="muted">last {{ dash.exams.days }} days, {{ dash.exam_settings.practice_code }}</span>{% endif %}</h2>
+      <a href="{{ href('/config/modality-history') }}">Settings</a>
+    </header>
+    {% if dash.exams %}
+    {% set e = dash.exams %}
+    <svg class="dash-chart" viewBox="0 0 {{ e.width }} {{ e.height }}" role="img" aria-label="Exams per day by modality over the last {{ e.days }} days">
+      {% for t in e.y_ticks %}
+      <line class="grid" x1="{{ e.left }}" x2="{{ e.right }}" y1="{{ t.y }}" y2="{{ t.y }}"></line>
+      <text class="axis" x="{{ e.left - 6 }}" y="{{ t.y + 4 }}" text-anchor="end">{{ t.label }}</text>
+      {% endfor %}
+      {% for t in e.x_ticks %}
+      <text class="axis" x="{{ t.x }}" y="{{ e.height - 8 }}" text-anchor="{{ t.anchor }}">{{ t.label }}</text>
+      {% endfor %}
+      {% for b in e.bars %}{% for s in b.segments %}
+      <rect class="bar c{{ s.color }}" x="{{ b.x }}" y="{{ s.y }}" width="{{ b.w }}" height="{{ s.h }}"><title>{{ s.title }}</title></rect>
+      {% endfor %}{% endfor %}
+    </svg>
+    <ul class="dash-legend">
+      {% for l in e.legend %}<li><span class="sw c{{ l.color }}" aria-hidden="true"></span>{{ l.name }} <span class="muted">{{ l.total }}</span></li>{% endfor %}
+    </ul>
+    {% else %}
+    <div class="empty">
+      {% if dash.exam_settings.enabled %}
+      <strong>No exams counted yet</strong>
+      <p>The first pass runs shortly. Each new study of {{ dash.exam_settings.practice_code }} is added to its day and modality.</p>
+      {% else %}
+      <strong>Exams per day is off</strong>
+      <p>Switch it on to see how many exams each modality did per day, for one department.</p>
+      <a class="button compact" href="{{ href('/config/modality-history') }}">Switch on Exams per day</a>
+      {% endif %}
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
   <div class="dash-stack">
   <section class="panel">
     <header class="panel-head"><h2>Node status</h2></header>

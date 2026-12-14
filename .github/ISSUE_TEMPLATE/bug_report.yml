@@ -18,7 +18,7 @@ body:
         - Dicom Anonymizer
         - Dicom Router
         - Dicom Send
-        - Dicom Cleaner
+        - Dicom Pixel Redact
         - Dicom Import
         - Configuration, sign-in or users
         - Installer (Windows MSI or macOS DMG)
@@ -30,7 +30,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Shown under About in the top bar, for example 0.24.0.
+      description: Shown under About in the top bar, for example 0.25.1.
     validations:
       required: true
   - type: dropdown

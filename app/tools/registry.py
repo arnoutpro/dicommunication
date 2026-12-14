@@ -14,7 +14,7 @@ BUILTIN_TOOL_MODULES = (
     "anon_verify",
     "anon_tags",
     "anonymize",
-    "cleaner",
+    "pixel_redact",
     "dicom_compare",
     "dicom_import",
     "dicom_send",
@@ -91,7 +91,7 @@ TOOL_ORDER = (
     "tag-editor",
     "dicom-compare",
     "anonymize",
-    "dicom-cleaner",
+    "dicom-pixel-redact",
 )
 
 

@@ -85,11 +85,11 @@ def _make_instance(
 # ---------------------------------------------------------------------------
 
 
-def test_cleaner_has_its_own_tab(client) -> None:
-    response = client.get("/tools/dicom-cleaner")
+def test_pixel_redact_has_its_own_tab(client) -> None:
+    response = client.get("/tools/dicom-pixel-redact")
     assert response.status_code == 200
     body = response.text
-    assert "Dicom Cleaner" in body
+    assert "Dicom Pixel Redact" in body
     assert 'class="tab-item active"' in body
     # Testbench etc. live under the Dicommunication tab, not this one.
     assert "Testbench" not in body
@@ -302,7 +302,7 @@ def _start_find_move_store_scp(
     return server, received
 
 
-def test_cleaner_query_then_run_redacts_and_sends_back(tmp_path) -> None:
+def test_pixel_redact_query_then_run_redacts_and_sends_back(tmp_path) -> None:
     find_port = _free_port()
     local_port = _free_port()
     study_uid = "1.2.826.0.1.3680043.8.498.31223344"
@@ -320,7 +320,7 @@ def test_cleaner_query_then_run_redacts_and_sends_back(tmp_path) -> None:
     try:
         with TestClient(app) as client:
             query = client.post(
-                "/tools/dicom-cleaner/run",
+                "/tools/dicom-pixel-redact/run",
                 data={"action": "query", "remote_id": remote.id, "study_date": "2026-01-01"},
             )
             assert query.status_code == 200
@@ -328,7 +328,7 @@ def test_cleaner_query_then_run_redacts_and_sends_back(tmp_path) -> None:
             assert 'name="study_date" value="2026-01-01"' in query.text
 
             run = client.post(
-                "/tools/dicom-cleaner/run",
+                "/tools/dicom-pixel-redact/run",
                 data={
                     "action": "run",
                     "remote_id": remote.id,
@@ -359,7 +359,7 @@ def test_cleaner_query_then_run_redacts_and_sends_back(tmp_path) -> None:
         server.shutdown()
 
 
-def test_cleaner_run_same_uid_mode_keeps_original_sop_instance_uid(tmp_path) -> None:
+def test_pixel_redact_run_same_uid_mode_keeps_original_sop_instance_uid(tmp_path) -> None:
     find_port = _free_port()
     local_port = _free_port()
     study_uid = "1.2.826.0.1.3680043.8.498.41223344"
@@ -377,7 +377,7 @@ def test_cleaner_run_same_uid_mode_keeps_original_sop_instance_uid(tmp_path) -> 
     try:
         with TestClient(app) as client:
             run = client.post(
-                "/tools/dicom-cleaner/run",
+                "/tools/dicom-pixel-redact/run",
                 data={
                     "action": "run",
                     "remote_id": remote.id,
@@ -399,7 +399,7 @@ def test_cleaner_run_same_uid_mode_keeps_original_sop_instance_uid(tmp_path) -> 
         server.shutdown()
 
 
-def test_cleaner_run_with_new_series_uid_groups_same_source_series_together(tmp_path) -> None:
+def test_pixel_redact_run_with_new_series_uid_groups_same_source_series_together(tmp_path) -> None:
     find_port = _free_port()
     local_port = _free_port()
     study_uid = "1.2.826.0.1.3680043.8.498.51223344"
@@ -460,7 +460,7 @@ def test_cleaner_run_with_new_series_uid_groups_same_source_series_together(tmp_
     try:
         with TestClient(app) as client:
             run = client.post(
-                "/tools/dicom-cleaner/run",
+                "/tools/dicom-pixel-redact/run",
                 data={
                     "action": "run",
                     "remote_id": remote.id,
@@ -493,7 +493,7 @@ def test_cleaner_run_with_new_series_uid_groups_same_source_series_together(tmp_
         server.shutdown()
 
 
-def test_cleaner_region_label_reaches_the_sent_image(tmp_path) -> None:
+def test_pixel_redact_region_label_reaches_the_sent_image(tmp_path) -> None:
     find_port = _free_port()
     local_port = _free_port()
     study_uid = "1.2.826.0.1.3680043.8.498.61223344"
@@ -511,7 +511,7 @@ def test_cleaner_region_label_reaches_the_sent_image(tmp_path) -> None:
     try:
         with TestClient(app) as client:
             run = client.post(
-                "/tools/dicom-cleaner/run",
+                "/tools/dicom-pixel-redact/run",
                 data={
                     "action": "run",
                     "remote_id": remote.id,
@@ -539,10 +539,10 @@ def test_cleaner_region_label_reaches_the_sent_image(tmp_path) -> None:
         server.shutdown()
 
 
-def test_cleaner_run_requires_study_selection() -> None:
-    from app.tools.cleaner import CleanerTool
+def test_pixel_redact_run_requires_study_selection() -> None:
+    from app.tools.pixel_redact import PixelRedactTool
 
-    tool = CleanerTool()
+    tool = PixelRedactTool()
     local = LocalAE(ae_title="DICOMM")
     remote = RemoteNode(name="pacs", ae_title="QR_SCP", host="127.0.0.1", port=104)
 
@@ -663,7 +663,7 @@ def _start_browsable_scp(find_port: int, storage_port: int, study_uid: str, inst
     return server, received
 
 
-def test_cleaner_preview_images_requires_a_checked_study(tmp_path) -> None:
+def test_pixel_redact_preview_images_requires_a_checked_study(tmp_path) -> None:
     store = ConfigStore(tmp_path / "config")
     store.save_local(LocalAE(ae_title="DICOMM", host="127.0.0.1", port=_free_port(), storage_scp_enabled=True))
     remote = RemoteNode(name="pacs", ae_title="QR_SCP", host="127.0.0.1", port=_free_port())
@@ -671,14 +671,14 @@ def test_cleaner_preview_images_requires_a_checked_study(tmp_path) -> None:
     app = create_app(store)
     with TestClient(app) as client:
         response = client.post(
-            "/tools/dicom-cleaner/preview-images",
+            "/tools/dicom-pixel-redact/preview-images",
             data={"remote_id": remote.id},
         )
         assert response.status_code == 200
         assert "Check a study" in response.text
 
 
-def test_cleaner_preview_browse_then_load_image(tmp_path) -> None:
+def test_pixel_redact_preview_browse_then_load_image(tmp_path) -> None:
     find_port = _free_port()
     local_port = _free_port()
     study_uid = "1.2.826.0.1.3680043.8.498.51223344"
@@ -696,7 +696,7 @@ def test_cleaner_preview_browse_then_load_image(tmp_path) -> None:
     try:
         with TestClient(app) as client:
             images = client.post(
-                "/tools/dicom-cleaner/preview-images",
+                "/tools/dicom-pixel-redact/preview-images",
                 data={"remote_id": remote.id, "study_uid": [study_uid]},
             )
             assert images.status_code == 200
@@ -704,7 +704,7 @@ def test_cleaner_preview_browse_then_load_image(tmp_path) -> None:
             assert "Load image" in images.text
 
             preview = client.post(
-                "/tools/dicom-cleaner/preview-image",
+                "/tools/dicom-pixel-redact/preview-image",
                 data={
                     "remote_id": remote.id,
                     "study_uid": study_uid,
@@ -712,7 +712,7 @@ def test_cleaner_preview_browse_then_load_image(tmp_path) -> None:
                 },
             )
             assert preview.status_code == 200
-            assert "data-cleaner-preview-canvas" in preview.text
+            assert "data-pixel-redact-preview-canvas" in preview.text
             assert 'data-orig-rows="8"' in preview.text
             assert 'data-orig-cols="6"' in preview.text
             assert "data:image/png;base64," in preview.text
@@ -720,7 +720,7 @@ def test_cleaner_preview_browse_then_load_image(tmp_path) -> None:
         server.shutdown()
 
 
-def test_cleaner_preview_image_requires_a_picked_image(tmp_path) -> None:
+def test_pixel_redact_preview_image_requires_a_picked_image(tmp_path) -> None:
     store = ConfigStore(tmp_path / "config")
     store.save_local(LocalAE(ae_title="DICOMM", host="127.0.0.1", port=_free_port(), storage_scp_enabled=True))
     remote = RemoteNode(name="pacs", ae_title="QR_SCP", host="127.0.0.1", port=_free_port())
@@ -728,7 +728,7 @@ def test_cleaner_preview_image_requires_a_picked_image(tmp_path) -> None:
     app = create_app(store)
     with TestClient(app) as client:
         response = client.post(
-            "/tools/dicom-cleaner/preview-image",
+            "/tools/dicom-pixel-redact/preview-image",
             data={"remote_id": remote.id, "study_uid": "1.2.3"},
         )
         assert response.status_code == 200
@@ -741,7 +741,7 @@ def test_retrieve_many_survives_association_dropped_before_first_move(monkeypatc
     pynetdicom's send_c_move raises RuntimeError in exactly that case.
     """
     from app.tools import anonymize as anonymize_module  # the retrieve is shared with the Anonymizer
-    from app.tools import cleaner as cleaner_module
+    from app.tools import pixel_redact as pixel_redact_module
 
     class _FakeAssoc:
         is_established = True
@@ -765,7 +765,7 @@ def test_retrieve_many_survives_association_dropped_before_first_move(monkeypatc
 
     local = LocalAE(ae_title="DICOMM")
     remote = RemoteNode(name="pacs", ae_title="QR_SCP", host="127.0.0.1", port=104, retrieve_method="c-move")
-    datasets, error, _contexts = cleaner_module._retrieve_many(local, remote, [{"study_uid": "1.2.3"}], "DICOMM")
+    datasets, error, _contexts = pixel_redact_module._retrieve_many(local, remote, [{"study_uid": "1.2.3"}], "DICOMM")
     assert datasets == []
     assert error is not None and "RuntimeError" in error
 
@@ -839,7 +839,7 @@ def _clean_series_run(tmp_path, per_association: int, refuse: set[str]):
     try:
         with TestClient(create_app(store)) as client:
             run = client.post(
-                "/tools/dicom-cleaner/run",
+                "/tools/dicom-pixel-redact/run",
                 data={
                     "action": "run", "remote_id": remote.id, "level": "SERIES", "study_uid": [_CLEAN_STUDY],
                     "region_x": "0", "region_y": "0", "region_width": "0", "region_height": "3",
@@ -866,9 +866,9 @@ def test_a_series_the_pacs_refuses_is_named_and_the_run_is_not_called_a_success(
 
 
 def _run_with_image_find(tmp_path, image_find: str, monkeypatch) -> str:
-    from app.tools import cleaner as cleaner_module
+    from app.tools import pixel_redact as pixel_redact_module
 
-    monkeypatch.setattr(cleaner_module, "READ_BACK_RETRY_SECONDS", 0)
+    monkeypatch.setattr(pixel_redact_module, "READ_BACK_RETRY_SECONDS", 0)
     find_port, local_port = _free_port(), _free_port()
     study_uid = "1.2.826.0.1.3680043.8.498.41223344"
     instance = _make_instance(study_uid, "1.2.826.0.1.3680043.8.498.41223345", "1.2.826.0.1.3680043.8.498.41223346", rows=8, cols=6, samples_per_pixel=1)
@@ -880,7 +880,7 @@ def _run_with_image_find(tmp_path, image_find: str, monkeypatch) -> str:
     try:
         with TestClient(create_app(store)) as client:
             return client.post(
-                "/tools/dicom-cleaner/run",
+                "/tools/dicom-pixel-redact/run",
                 data={
                     "action": "run", "remote_id": remote.id, "level": "STUDY", "study_uid": [study_uid],
                     "region_height": "3", "uid_mode": "new", "destination_remote_id": remote.id,
@@ -901,3 +901,27 @@ def test_read_back_says_so_when_it_could_not_check(tmp_path, monkeypatch) -> Non
     text = _run_with_image_find(tmp_path, "fail", monkeypatch)
     assert "Could not check that the 1 stored instance(s)" in text and "not confirmed" in text
     assert "Redacted and sent 1 instance(s)" in text and "but not everything" not in text
+
+
+def test_legacy_dicom_cleaner_url_redirects(client) -> None:
+    got = client.get("/tools/dicom-cleaner?x=1", follow_redirects=False)
+    assert got.status_code == 308
+    assert got.headers["location"] == "/tools/dicom-pixel-redact?x=1"
+    posted = client.post("/tools/dicom-cleaner/run", follow_redirects=False)
+    assert posted.status_code == 308
+    assert posted.headers["location"] == "/tools/dicom-pixel-redact/run"
+
+
+def test_saved_results_migrate_to_new_tool_id(tmp_path) -> None:
+    import json
+
+    from app.store import ConfigStore
+
+    (tmp_path / "results.json").write_text(json.dumps([
+        {"id": "a", "tool_id": "dicom-cleaner", "tool_name": "Dicom Cleaner", "ok": True, "summary": "x"},
+        {"id": "b", "tool_id": "c-echo", "tool_name": "C-ECHO", "ok": True, "summary": "y"},
+    ]))
+    store = ConfigStore(tmp_path)
+    ids = {r.id: (r.tool_id, r.tool_name) for r in store.list_results()}
+    assert ids["a"] == ("dicom-pixel-redact", "Dicom Pixel Redact")
+    assert ids["b"] == ("c-echo", "C-ECHO")

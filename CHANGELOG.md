@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.25.1
+
+This release adds the Exams per day chart to the dashboard and corrects the TLS line on the About page.
+
+- **Exams per day on the dashboard.** A stacked bar chart of the exams of one department per day and modality, for example radiology (Practice Settings Code `24_01`). A saved Analytics query picks the studies; the code is read from one image of each new study, because the Vue PACS ignores it in a C-FIND. Off by default, set up under *Configuration > Exams per day*. Only counts are kept.
+
+- **About page: the TLS line is right again.** The "It does not" column said the app does not speak DICOM TLS and that DICOM traffic is not encrypted. That has been wrong since 0.19, when optional DICOM TLS was added. It now says HL7 is sent in the clear and that DICOM is encrypted only when DICOM TLS is switched on.
+
+## 0.25.0
+
+This release renames Dicom Cleaner to Dicom Pixel Redact.
+
+- **Dicom Cleaner is now Dicom Pixel Redact.** The tool, its tab, the docs and the banner use the new name. The page moves from `/tools/dicom-cleaner` to `/tools/dicom-pixel-redact` and its tool id from `dicom-cleaner` to `dicom-pixel-redact`. The old URLs redirect (308, so a posted form still arrives), and results already saved are re-labelled when the app starts. Lines already written to `audit.log` keep the old path, because the log is a hash chain and is never edited; filter on both paths when searching it. The `cleaner` source files, templates, classes and CSS ids are renamed to match. Entries below keep the name they were released under.
+
 ## 0.24.0
 
 This release gives the installed app an icon on Windows, macOS and ZimaOS, in a new flat design.

@@ -120,6 +120,25 @@ class ConfigStore:
         self._max_route_runs = 500
         # Set by the app: how many minutes patient details may be kept (0 = not at all).
         self.retention_provider: Callable[[], int] | None = None
+        self._migrate_legacy_tool_ids()
+
+    def _migrate_legacy_tool_ids(self) -> None:
+        """Dicom Cleaner became Dicom Pixel Redact: re-label the saved results.
+
+        Only results.json is rewritten. audit.log is a hash chain that must not
+        be edited; its old lines keep the old URL, which is the truth at the time.
+        """
+        with self._lock:
+            raw = self._load_results_unlocked()
+            changed = False
+            for item in raw:
+                if isinstance(item, dict) and item.get("tool_id") == "dicom-cleaner":
+                    item["tool_id"] = "dicom-pixel-redact"
+                    if item.get("tool_name") == "Dicom Cleaner":
+                        item["tool_name"] = "Dicom Pixel Redact"
+                    changed = True
+            if changed:
+                self._write_json(self.results_path, raw)
 
     def load(self) -> AppConfig:
         with self._lock:

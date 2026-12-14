@@ -724,7 +724,7 @@ function initAnonymizeForm(scope) {
   });
 }
 
-// Study table on Dicom Anonymizer / Dicom Cleaner: a select-all box, a live
+// Study table on Dicom Anonymizer / Dicom Pixel Redact: a select-all box, a live
 // "N of M selected" line, and a run button that says what it will do
 // ("Anonymize 2 studies") and stays disabled until something is checked.
 function initStudyPick(scope) {
@@ -792,20 +792,20 @@ function initChoiceHints(scope) {
 
 function initCleanerPreview(scope) {
   const root = scope instanceof Element ? scope : document;
-  const canvas = root.matches?.("[data-cleaner-preview-canvas]")
+  const canvas = root.matches?.("[data-pixel-redact-preview-canvas]")
     ? root
-    : root.querySelector?.("[data-cleaner-preview-canvas]");
-  if (!(canvas instanceof HTMLCanvasElement) || canvas.dataset.cleanerPreviewBound === "1") {
+    : root.querySelector?.("[data-pixel-redact-preview-canvas]");
+  if (!(canvas instanceof HTMLCanvasElement) || canvas.dataset.pixel_redactPreviewBound === "1") {
     return;
   }
-  canvas.dataset.cleanerPreviewBound = "1";
+  canvas.dataset.pixel_redactPreviewBound = "1";
 
   const form = canvas.closest("form");
-  const xInput = form?.querySelector("#cleaner-region-x");
-  const yInput = form?.querySelector("#cleaner-region-y");
-  const wInput = form?.querySelector("#cleaner-region-width");
-  const hInput = form?.querySelector("#cleaner-region-height");
-  const labelInput = form?.querySelector("#cleaner-region-label");
+  const xInput = form?.querySelector("#pixel-redact-region-x");
+  const yInput = form?.querySelector("#pixel-redact-region-y");
+  const wInput = form?.querySelector("#pixel-redact-region-width");
+  const hInput = form?.querySelector("#pixel-redact-region-height");
+  const labelInput = form?.querySelector("#pixel-redact-region-label");
   if (!(xInput instanceof HTMLInputElement) || !(yInput instanceof HTMLInputElement)
       || !(wInput instanceof HTMLInputElement) || !(hInput instanceof HTMLInputElement)) {
     return;
@@ -2536,7 +2536,7 @@ function bindFindAdvanced(root) {
           applyDatePreset(target, preset.getAttribute("data-date-preset"));
         }
         // stopPropagation below means the page-wide modality-more-toggle
-        // listener (bound on document, for Dicom Anonymizer/Cleaner's plain
+        // listener (bound on document, for Dicom Anonymizer/Pixel Redact's plain
         // modality field) never sees these clicks, so it's handled here too.
         const moreToggle = event.target.closest("[data-find-modality-more-toggle]");
         if (moreToggle) {
@@ -2934,7 +2934,7 @@ document.addEventListener("click", (event) => {
 
 // Generic "+N more" modality chip toggle, used on Dicomtag Analytics (where
 // find-advanced's own delegated listener already handles and stops it before
-// it ever reaches here) and on Dicom Anonymizer/Cleaner's plain checkbox
+// it ever reaches here) and on Dicom Anonymizer/Pixel Redact's plain checkbox
 // modality field, which has no such listener of its own.
 document.addEventListener("click", (event) => {
   const moreToggle = event.target.closest("[data-find-modality-more-toggle]");

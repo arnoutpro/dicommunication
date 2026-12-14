@@ -9,7 +9,7 @@ from __future__ import annotations
 from app.shell import (
     TAB_ANALYTICS,
     TAB_ANONYMIZER,
-    TAB_CLEANER,
+    TAB_PIXEL_REDACT,
     TAB_CONFIG,
     TAB_DIMSE,
     TAB_FHIR,
@@ -35,7 +35,7 @@ def test_active_tab_maps_nav_and_tool_id() -> None:
     assert active_tab("tools", "fhir-analyzer") == TAB_FHIR
     assert active_tab("tools", "c-find-advanced") == TAB_ANALYTICS
     assert active_tab("tools", "anonymize") == TAB_ANONYMIZER
-    assert active_tab("tools", "dicom-cleaner") == TAB_CLEANER
+    assert active_tab("tools", "dicom-pixel-redact") == TAB_PIXEL_REDACT
     assert active_tab("tools", "dicom-import") == TAB_IMPORT
     assert active_tab("router") == TAB_ROUTER
     assert active_tab("config") == TAB_CONFIG
@@ -90,20 +90,20 @@ def test_anonymizer_tab_active_and_isolated(client) -> None:
     assert "Test a node" not in body
 
 
-def test_cleaner_tab_active_and_isolated(client) -> None:
-    body = client.get("/tools/dicom-cleaner").text
-    assert '<a href="/tools/dicom-cleaner" class="tab-item active">' in body
-    assert "</svg>Dicom Cleaner</a>" in body
+def test_pixel_redact_tab_active_and_isolated(client) -> None:
+    body = client.get("/tools/dicom-pixel-redact").text
+    assert '<a href="/tools/dicom-pixel-redact" class="tab-item active">' in body
+    assert "</svg>Dicom Pixel Redact</a>" in body
     assert "Configured nodes" not in body
     assert "Test a node" not in body
 
 
-def test_import_tab_is_last_below_the_cleaner_and_isolated(client) -> None:
-    assert TAB_ORDER[-2:] == (TAB_CLEANER, TAB_IMPORT)
+def test_import_tab_is_last_below_the_pixel_redact_and_isolated(client) -> None:
+    assert TAB_ORDER[-2:] == (TAB_PIXEL_REDACT, TAB_IMPORT)
     body = client.get("/tools/dicom-import").text
     assert '<a href="/tools/dicom-import" class="tab-item active">' in body
     assert "</svg>Dicom Import</a>" in body
-    assert body.index("</svg>Dicom Cleaner</a>") < body.index("</svg>Dicom Import</a>")
+    assert body.index("</svg>Dicom Pixel Redact</a>") < body.index("</svg>Dicom Import</a>")
     assert "Configured nodes" not in body
     assert "Test a node" not in body
 
@@ -130,7 +130,7 @@ def test_config_tab_active_and_holds_logs(client) -> None:
 def test_configuration_not_duplicated_on_every_product_tab(client) -> None:
     # Phase 1 showed "Configured nodes" and Logs on every single page.
     # Phase 2 moves them to the Configuration tab only.
-    for path in ("/tools/c-find-advanced", "/tools/anonymize", "/tools/dicom-cleaner", "/router"):
+    for path in ("/tools/c-find-advanced", "/tools/anonymize", "/tools/dicom-pixel-redact", "/router"):
         body = client.get(path).text
         assert "Configured nodes" not in body, path
 
@@ -139,10 +139,10 @@ def test_dimse_tab_sidebar_has_test_tools_but_not_promoted_products(client) -> N
     body = client.get("/testbench").text
     assert "Testbench" in body and "Worklist" in body
     assert "C-ECHO board" in client.get("/").text  # the overview pages sit behind the logo
-    # Dicomtag Analytics/Anonymizer/Cleaner are promoted to their own tabs —
+    # Dicomtag Analytics/Anonymizer/Pixel Redact are promoted to their own tabs —
     # each href appears exactly once, as that tab's own link in the tab
     # row, not a second time in the Dicommunication tab's tool list.
     assert body.count('href="/tools/c-find-advanced"') == 1
     assert body.count('href="/tools/anonymize"') == 1
-    assert body.count('href="/tools/dicom-cleaner"') == 1
+    assert body.count('href="/tools/dicom-pixel-redact"') == 1
     assert body.count('href="/tools/dicom-import"') == 1  # its own tab, not also in the DIMSE list

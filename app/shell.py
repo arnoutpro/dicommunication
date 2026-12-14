@@ -2,7 +2,7 @@
 
 Everything that used to be five separate windows sharing one process —
 Dicommunication itself, Dicomtag Analytics, Dicom Anonymizer, Dicom Router,
-and Dicom Cleaner (and now Dicom Import) — is now reachable from the single main window's own
+and Dicom Pixel Redact (and now Dicom Import) — is now reachable from the single main window's own
 navigation. There's exactly one Start-menu shortcut / .app bundle / uvicorn
 process; every tool page lives at its plain path (``/tools/<id>``, or
 ``/router`` for Dicom Router, which isn't a `BaseTool`).
@@ -28,7 +28,7 @@ PROFILES = (
     "vue-analytics",
     "dicom-anonymizer",
     "dicom-router",
-    "dicom-cleaner",
+    "dicom-pixel-redact",
 )
 
 LEGACY_ANALYTICS_NAMES = frozenset(
@@ -66,14 +66,14 @@ TAB_ANALYTICS = "analytics"
 TAB_ANONYMIZER = "anonymizer"
 TAB_ROUTER = "router"
 TAB_SEND = "send"
-TAB_CLEANER = "cleaner"
+TAB_PIXEL_REDACT = "pixel-redact"
 TAB_IMPORT = "import"
 TAB_CONFIG = "config"
 
 # The tab row lists the products. Configuration is shared by all of them, so
 # it isn't a tab: it opens from a button in the top bar (DESIGN.md: Help and
 # Config on the right), and its pages still get TAB_CONFIG for their sidebar.
-TAB_ORDER = (TAB_DIMSE, TAB_HL7, TAB_FHIR, TAB_ANALYTICS, TAB_ANONYMIZER, TAB_ROUTER, TAB_SEND, TAB_CLEANER, TAB_IMPORT)
+TAB_ORDER = (TAB_DIMSE, TAB_HL7, TAB_FHIR, TAB_ANALYTICS, TAB_ANONYMIZER, TAB_ROUTER, TAB_SEND, TAB_PIXEL_REDACT, TAB_IMPORT)
 
 TAB_LABELS = {
     TAB_DIMSE: "DIMSE",
@@ -84,7 +84,7 @@ TAB_LABELS = {
     TAB_ANONYMIZER: "Dicom Anonymizer",
     TAB_ROUTER: "Dicom Router",
     TAB_SEND: "Dicom Send",
-    TAB_CLEANER: "Dicom Cleaner",
+    TAB_PIXEL_REDACT: "Dicom Pixel Redact",
     TAB_IMPORT: "Dicom Import",
     TAB_CONFIG: "Configuration",
 }
@@ -99,7 +99,7 @@ TAB_HREFS = {
     TAB_ANONYMIZER: "/tools/anonymize",
     TAB_ROUTER: "/router",
     TAB_SEND: "/tools/dicom-send",
-    TAB_CLEANER: "/tools/dicom-cleaner",
+    TAB_PIXEL_REDACT: "/tools/dicom-pixel-redact",
     TAB_IMPORT: "/tools/dicom-import",
     TAB_CONFIG: "/config",
 }
@@ -108,7 +108,7 @@ TAB_HREFS = {
 # now, so the Dicommunication tab's own Test tools list (and its "registered
 # tools" summary on the dashboard) no longer lists them — each has its own
 # tab-level home instead. Dicom Import has its own tab as well.
-PROMOTED_TAB_TOOL_IDS = frozenset({"c-find-advanced", "anonymize", "dicom-cleaner", "dicom-import", "dicom-send"})
+PROMOTED_TAB_TOOL_IDS = frozenset({"c-find-advanced", "anonymize", "dicom-pixel-redact", "dicom-import", "dicom-send"})
 
 _CONFIG_NAV_VALUES = frozenset(
     {
@@ -119,7 +119,7 @@ _CONFIG_NAV_VALUES = frozenset(
         "config-transfer",
         "config-users",
         "config-security",
-        "config-health", "config-updates",
+        "config-health", "config-modality-history", "config-updates",
         "config-audit",
         "logs",
     }
@@ -133,7 +133,7 @@ _TOOL_ID_TABS = {
     "fhir-analyzer": TAB_FHIR,
     "c-find-advanced": TAB_ANALYTICS,
     "anonymize": TAB_ANONYMIZER,
-    "dicom-cleaner": TAB_CLEANER,
+    "dicom-pixel-redact": TAB_PIXEL_REDACT,
     "dicom-import": TAB_IMPORT,
     "dicom-send": TAB_SEND,
 }

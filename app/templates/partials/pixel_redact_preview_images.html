@@ -4,7 +4,7 @@
 <div class="form-grid">
   <label>
     Image
-    <select name="image" data-cleaner-preview-select>
+    <select name="image" data-pixel-redact-preview-select>
       {% for row in images %}
       <option value="{{ row.SeriesInstanceUID }}|{{ row.SOPInstanceUID }}">
         Series {{ row.SeriesInstanceUID[-6:] }} · instance {{ row.InstanceNumber or "?" }}
@@ -14,15 +14,15 @@
   </label>
   <div class="form-actions">
     <button type="button" class="button"
-            hx-post="{{ href('/tools/dicom-cleaner/preview-image') }}"
-            hx-include="[data-cleaner-preview-select]"
+            hx-post="{{ href('/tools/dicom-pixel-redact/preview-image') }}"
+            hx-include="[data-pixel-redact-preview-select]"
             hx-vals='{{ {"study_uid": study_uid} | tojson }}'
-            hx-target="#cleaner-preview-canvas-wrap"
+            hx-target="#pixel-redact-preview-canvas-wrap"
             hx-swap="innerHTML"
-            hx-indicator="#cleaner-preview-busy">
+            hx-indicator="#pixel-redact-preview-busy">
       Load image
     </button>
-    <span id="cleaner-preview-busy" class="htmx-indicator hint">Retrieving…</span>
+    <span id="pixel-redact-preview-busy" class="htmx-indicator hint">Retrieving…</span>
   </div>
 </div>
 {% endif %}
