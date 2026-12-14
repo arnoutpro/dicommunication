@@ -901,3 +901,12 @@ def test_read_back_says_so_when_it_could_not_check(tmp_path, monkeypatch) -> Non
     text = _run_with_image_find(tmp_path, "fail", monkeypatch)
     assert "Could not check that the 1 stored instance(s)" in text and "not confirmed" in text
     assert "Redacted and sent 1 instance(s)" in text and "but not everything" not in text
+
+
+def test_legacy_dicom_cleaner_url_redirects(client) -> None:
+    got = client.get("/tools/dicom-cleaner?x=1", follow_redirects=False)
+    assert got.status_code == 308
+    assert got.headers["location"] == "/tools/dicom-pixel-redact?x=1"
+    posted = client.post("/tools/dicom-cleaner/run", follow_redirects=False)
+    assert posted.status_code == 308
+    assert posted.headers["location"] == "/tools/dicom-pixel-redact/run"

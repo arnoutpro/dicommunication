@@ -13,7 +13,7 @@ import base64
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.fs_dialog import dialogs_available
 from app.models import LocalAE, RemoteNode, ToolResult
@@ -96,6 +96,17 @@ def _cleaner_page(
         ),
         status_code=status_code,
     )
+
+
+@router.api_route("/tools/dicom-cleaner", methods=["GET", "HEAD"])
+@router.api_route("/tools/dicom-cleaner/{rest:path}", methods=["GET", "HEAD", "POST"])
+async def legacy_cleaner_url(request: Request, rest: str = "") -> RedirectResponse:
+    """Dicom Pixel Redact used to live at /tools/dicom-cleaner. 308 keeps the
+    method (and so a POSTed form) intact for old bookmarks and open pages."""
+    target = "/tools/dicom-pixel-redact" + (f"/{rest}" if rest else "")
+    if request.url.query:
+        target += "?" + request.url.query
+    return RedirectResponse(target, status_code=308)
 
 
 @router.post("/tools/dicom-pixel-redact/run")
