@@ -54,6 +54,13 @@ STATUS_HINTS = {
     0xFE00: "The retrieve was cancelled.",
 }
 
+# Some PACS (Orthanc among them) answer a C-GET or C-MOVE from an AE Title they do not know by dropping the
+# association, which looks the same as a timeout. Say so, because the fix is on the PACS.
+AE_NOT_ALLOWED_HINT = (
+    "A PACS that does not recognise this workstation's AE Title can also cause this by dropping the connection: "
+    "check that the calling AE Title and address are registered on the PACS (Orthanc: DicomModalities)."
+)
+
 # What Auto learned about a remote, so a PACS without C-GET is not probed again for every selection.
 DETECT_TTL_SECONDS = 600.0
 _detected: dict[tuple[str, int, str], tuple[str, float]] = {}
@@ -285,7 +292,7 @@ class Retriever:
             label = METHOD_LABELS[method]
             for status, response_identifier in responses:
                 if not status:
-                    result.error = f"No {label} response (timeout, abort, or invalid PDU)."
+                    result.error = f"No {label} response (timeout, abort, or invalid PDU). {AE_NOT_ALLOWED_HINT}"
                     result.lost = True
                     break
                 code = int(status.Status)
