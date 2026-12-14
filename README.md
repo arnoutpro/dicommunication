@@ -449,7 +449,7 @@ What is not built yet, or not proven yet, in rough order of how much it matters 
 
 - **DICOM TLS is new and untested against real systems.** It is optional ([see below](#dicom-tls-optional)) and has only been tried against test servers. HL7 over MLLP is still sent in the clear.
 - **Unsigned installers.** The Windows MSI and the macOS DMG are not code-signed, so SmartScreen and Gatekeeper warn the first time.
-- **Not proven against many real systems.** C-GET is tested against a pynetdicom test server and against one PACS that has no C-GET (the fallback to C-MOVE worked), but **not yet against a PACS that offers C-GET**. The HL7 options for Philips IS Link are on the [To verify](#to-verify) list. A table of what has been tried on which vendor is still to be written.
+- **Not proven against many real systems.** C-GET is tested against a pynetdicom test server, against one PACS that has no C-GET (the fallback to C-MOVE worked) and against Orthanc 1.12.11, which does offer it ([test report](docs/test-reports/2026-12-14-orthanc-1.12.11.md)); other vendors that offer C-GET are still untried. The HL7 options for Philips IS Link are on the [To verify](#to-verify) list. A table of what has been tried on which vendor is still to be written.
 
 **DICOM**
 
@@ -457,7 +457,7 @@ What is not built yet, or not proven yet, in rough order of how much it matters 
 - **C-GET proposes 127 of the 204 storage SOP Classes** (the DICOM limit is 128 presentation contexts per association, one is the GET itself). An object of a class that is not proposed fails on a C-GET; C-MOVE and the Auto fallback still work. Choosing the contexts from the study's modalities would remove this.
 - **Not supported:** Patient Root MOVE and GET, Storage Commitment, Modality Performed Procedure Step, Unified Procedure Step, Print, and DICOMweb beyond what a [node's DICOMweb URL](#dicomweb-on-a-saved-node) gives (QIDO-RS queries, WADO-RS retrieve and STOW-RS store in the tools listed there; no DICOMweb in the C-STORE tool or PDF to DICOM, no WADO-URI or rendered images). There is no Q/R SCP: the tool queries and retrieves, it does not answer queries.
 
-- **The checks have limits.** The Anonymizer's check does not look at pixels (burned-in text is the Cleaner's job) and does not delete a file that fails it. The Cleaner's read back proves the PACS lists the image, not that the pixels it holds are clean, and it cannot tell whether the originals were removed. The DICOMweb checks and the QIDO-RS, WADO-RS and STOW-RS methods have only been run against small test servers, not a real DICOMweb PACS.
+- **The checks have limits.** The Anonymizer's check does not look at pixels (burned-in text is the Cleaner's job) and does not delete a file that fails it. The Cleaner's read back proves the PACS lists the image, not that the pixels it holds are clean, and it cannot tell whether the originals were removed. The DICOMweb checks and the QIDO-RS, WADO-RS and STOW-RS methods have been run against small test servers and, for one real server, against Orthanc 1.12.11 ([test report](docs/test-reports/2026-12-14-orthanc-1.12.11.md)); other DICOMweb PACS are untried.
 
 **HL7 and FHIR**
 
@@ -1090,6 +1090,8 @@ Typical Orthanc DICOM port is `4242`. From Docker on a Mac, host is `host.docker
 5. MWL C-FIND passes only if the Orthanc **worklist plugin** (or equivalent) is enabled and that SOP Class is offered. Otherwise the Testbench shows MWL rejected and a “not an MWL SCP” message. That is expected, not a bug in this tool.
 
 If the association is rejected entirely, the calling AE is not in Orthanc’s allow-list, or host/port/called AE are wrong.
+
+A recorded run against Orthanc 1.12.11 (C-ECHO, C-FIND, C-GET, QIDO-RS, WADO-RS and STOW-RS, with the raw output) is in the [Orthanc test report](docs/test-reports/2026-12-14-orthanc-1.12.11.md); [`orthanc_check.py`](docs/test-reports/orthanc_check.py) repeats it against your own Orthanc. It also shows what an unknown calling AE looks like: the association is accepted, but C-GET and C-MOVE get no answer until the AE is in `DicomModalities`.
 
 ## JSON API
 
