@@ -146,13 +146,13 @@ def test_match_values_are_validated_and_sent_as_one_value(tmp_path) -> None:
 
 
 def test_the_anonymizer_and_the_cleaner_got_the_extra_study_filters(client, store, remote) -> None:
-    for path in ("/tools/anonymize", "/tools/dicom-cleaner"):
+    for path in ("/tools/anonymize", "/tools/dicom-pixel-redact"):
         page = client.get(path).text
         for name in ("study_description", "referring_physician", "body_part", "patient_class", "study_reason"):
             assert f'name="{name}"' in page, (path, name)
-    bad = client.post("/tools/dicom-cleaner/run", data={"action": "query", "remote_id": remote.id, "study_date": "2026-01-01", "study_reason": "a\\b"})
+    bad = client.post("/tools/dicom-pixel-redact/run", data={"action": "query", "remote_id": remote.id, "study_date": "2026-01-01", "study_reason": "a\\b"})
     assert "Tamar Study Reason: remove the backslash" in bad.text
-    kept = client.post("/tools/dicom-cleaner/run", data={"action": "query", "remote_id": remote.id, "study_date": "2026-01-01", "study_description": "*CHEST*", "study_reason": "a\\b"})
+    kept = client.post("/tools/dicom-pixel-redact/run", data={"action": "query", "remote_id": remote.id, "study_date": "2026-01-01", "study_description": "*CHEST*", "study_reason": "a\\b"})
     assert 'value="*CHEST*"' in kept.text  # what was typed is put back
 
 

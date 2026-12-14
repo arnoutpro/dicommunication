@@ -21,7 +21,7 @@ from app.models import RemoteNode, ToolResult
 # tool id -> the actions that count as a run (None: every call does).
 RUN_ACTIONS: dict[str, set[str] | None] = {
     "anonymize": {"run"},
-    "dicom-cleaner": {"run"},
+    "dicom-pixel-redact": {"run"},
     "tag-editor": {"push", "seed_test"},
     "dicom-send": None,
     "send-image": None,
@@ -30,7 +30,7 @@ RUN_ACTIONS: dict[str, set[str] | None] = {
 }
 _LABELS = {
     "anonymize": "Dicom Anonymizer",
-    "dicom-cleaner": "Dicom Pixel Redact",
+    "dicom-pixel-redact": "Dicom Pixel Redact",
     "tag-editor": "Tag Editor",
     "dicom-send": "Send DICOM",
     "send-image": "Send Image to PACS",
@@ -78,7 +78,7 @@ def actor_from_request(request: Request, trigger: str = "manual") -> dict[str, s
 # not listed here (PDF to DICOM) is DIMSE only.
 _WEB_STEPS: dict[str, tuple[str, ...]] = {
     "anonymize": ("query", "retrieve"),
-    "dicom-cleaner": ("query", "retrieve", "store"),
+    "dicom-pixel-redact": ("query", "retrieve", "store"),
     "tag-editor": ("query", "retrieve", "store"),
     "dicom-send": ("store",),
     "send-image": ("store",),

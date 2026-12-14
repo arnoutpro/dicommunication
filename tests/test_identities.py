@@ -181,7 +181,7 @@ def test_a_typed_ae_title_is_the_calling_ae_without_being_saved(client, store: C
 
 def test_every_present_as_dropdown_offers_the_typed_choice(client, store: ConfigStore, remote) -> None:
     checked = 0
-    for path in ("/worklist", "/tools/c-echo", "/tools/c-find", "/tools/pdf-store", "/tools/send-image", "/tools/tag-editor", "/tools/anonymize", "/tools/dicom-cleaner", "/tools/dicom-import", "/testbench"):
+    for path in ("/worklist", "/tools/c-echo", "/tools/c-find", "/tools/pdf-store", "/tools/send-image", "/tools/tag-editor", "/tools/anonymize", "/tools/dicom-pixel-redact", "/tools/dicom-import", "/testbench"):
         page = client.get(path)
         if page.status_code == 200 and 'name="identity_id"' in page.text:
             assert "data-identity-pick" in page.text and "data-typed" in page.text and "data-identity-ae" in page.text, path

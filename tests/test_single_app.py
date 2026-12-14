@@ -32,7 +32,7 @@ def test_profile_is_vestigial_and_always_opens_the_one_window() -> None:
 
 def test_no_tool_is_hidden_from_the_registry_anymore() -> None:
     ids = {tool.id for tool in list_tools()}
-    assert {"c-find-advanced", "anonymize", "dicom-cleaner", "c-echo"} <= ids
+    assert {"c-find-advanced", "anonymize", "dicom-pixel-redact", "c-echo"} <= ids
 
 
 def test_home_page_lists_every_product(client) -> None:
@@ -46,7 +46,7 @@ def test_home_page_lists_every_product(client) -> None:
     assert "Dicom Pixel Redact" in body
     assert 'href="/tools/c-find-advanced"' in body
     assert 'href="/tools/anonymize"' in body
-    assert 'href="/tools/dicom-cleaner"' in body
+    assert 'href="/tools/dicom-pixel-redact"' in body
     assert 'href="/router"' in body
 
 
@@ -62,8 +62,8 @@ def test_dicom_anonymizer_reachable_at_plain_path(client) -> None:
     assert "Study Date" in page.text
 
 
-def test_dicom_cleaner_reachable_at_plain_path(client) -> None:
-    page = client.get("/tools/dicom-cleaner")
+def test_dicom_pixel_redact_reachable_at_plain_path(client) -> None:
+    page = client.get("/tools/dicom-pixel-redact")
     assert page.status_code == 200
     assert "Dicom Pixel Redact" in page.text
 

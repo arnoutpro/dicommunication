@@ -14,7 +14,7 @@
 
 {% if config.remotes %}
 {% set has_studies = action == "query" and result and result.ok and result.records %}
-<form autocomplete="off" class="step-flow" method="post" action="{{ href('/tools/dicom-cleaner/run') }}">
+<form autocomplete="off" class="step-flow" method="post" action="{{ href('/tools/dicom-pixel-redact/run') }}">
   <section class="panel step">
     <header class="panel-head">
       <h2 class="step-title"><span class="step-num" aria-hidden="true">1</span>Find studies</h2>
@@ -63,7 +63,7 @@
       <p class="hint">Load an image from the first checked study and drag a rectangle on it; the fields above follow.</p>
       <div class="form-actions">
         <button type="button" class="button"
-                hx-post="{{ href('/tools/dicom-cleaner/preview-images') }}"
+                hx-post="{{ href('/tools/dicom-pixel-redact/preview-images') }}"
                 {# No hx-vals: inside the form, htmx sends remote_id, identity_id and the checked study_uid itself. #}
                 hx-target="#cleaner-preview-picker"
                 hx-swap="innerHTML"

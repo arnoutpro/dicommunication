@@ -28,7 +28,7 @@ PROFILES = (
     "vue-analytics",
     "dicom-anonymizer",
     "dicom-router",
-    "dicom-cleaner",
+    "dicom-pixel-redact",
 )
 
 LEGACY_ANALYTICS_NAMES = frozenset(
@@ -99,7 +99,7 @@ TAB_HREFS = {
     TAB_ANONYMIZER: "/tools/anonymize",
     TAB_ROUTER: "/router",
     TAB_SEND: "/tools/dicom-send",
-    TAB_CLEANER: "/tools/dicom-cleaner",
+    TAB_CLEANER: "/tools/dicom-pixel-redact",
     TAB_IMPORT: "/tools/dicom-import",
     TAB_CONFIG: "/config",
 }
@@ -108,7 +108,7 @@ TAB_HREFS = {
 # now, so the Dicommunication tab's own Test tools list (and its "registered
 # tools" summary on the dashboard) no longer lists them — each has its own
 # tab-level home instead. Dicom Import has its own tab as well.
-PROMOTED_TAB_TOOL_IDS = frozenset({"c-find-advanced", "anonymize", "dicom-cleaner", "dicom-import", "dicom-send"})
+PROMOTED_TAB_TOOL_IDS = frozenset({"c-find-advanced", "anonymize", "dicom-pixel-redact", "dicom-import", "dicom-send"})
 
 _CONFIG_NAV_VALUES = frozenset(
     {
@@ -133,7 +133,7 @@ _TOOL_ID_TABS = {
     "fhir-analyzer": TAB_FHIR,
     "c-find-advanced": TAB_ANALYTICS,
     "anonymize": TAB_ANONYMIZER,
-    "dicom-cleaner": TAB_CLEANER,
+    "dicom-pixel-redact": TAB_CLEANER,
     "dicom-import": TAB_IMPORT,
     "dicom-send": TAB_SEND,
 }

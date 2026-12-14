@@ -86,7 +86,7 @@ def _make_instance(
 
 
 def test_cleaner_has_its_own_tab(client) -> None:
-    response = client.get("/tools/dicom-cleaner")
+    response = client.get("/tools/dicom-pixel-redact")
     assert response.status_code == 200
     body = response.text
     assert "Dicom Pixel Redact" in body
@@ -320,7 +320,7 @@ def test_cleaner_query_then_run_redacts_and_sends_back(tmp_path) -> None:
     try:
         with TestClient(app) as client:
             query = client.post(
-                "/tools/dicom-cleaner/run",
+                "/tools/dicom-pixel-redact/run",
                 data={"action": "query", "remote_id": remote.id, "study_date": "2026-01-01"},
             )
             assert query.status_code == 200
@@ -328,7 +328,7 @@ def test_cleaner_query_then_run_redacts_and_sends_back(tmp_path) -> None:
             assert 'name="study_date" value="2026-01-01"' in query.text
 
             run = client.post(
-                "/tools/dicom-cleaner/run",
+                "/tools/dicom-pixel-redact/run",
                 data={
                     "action": "run",
                     "remote_id": remote.id,
@@ -377,7 +377,7 @@ def test_cleaner_run_same_uid_mode_keeps_original_sop_instance_uid(tmp_path) -> 
     try:
         with TestClient(app) as client:
             run = client.post(
-                "/tools/dicom-cleaner/run",
+                "/tools/dicom-pixel-redact/run",
                 data={
                     "action": "run",
                     "remote_id": remote.id,
@@ -460,7 +460,7 @@ def test_cleaner_run_with_new_series_uid_groups_same_source_series_together(tmp_
     try:
         with TestClient(app) as client:
             run = client.post(
-                "/tools/dicom-cleaner/run",
+                "/tools/dicom-pixel-redact/run",
                 data={
                     "action": "run",
                     "remote_id": remote.id,
@@ -511,7 +511,7 @@ def test_cleaner_region_label_reaches_the_sent_image(tmp_path) -> None:
     try:
         with TestClient(app) as client:
             run = client.post(
-                "/tools/dicom-cleaner/run",
+                "/tools/dicom-pixel-redact/run",
                 data={
                     "action": "run",
                     "remote_id": remote.id,
@@ -671,7 +671,7 @@ def test_cleaner_preview_images_requires_a_checked_study(tmp_path) -> None:
     app = create_app(store)
     with TestClient(app) as client:
         response = client.post(
-            "/tools/dicom-cleaner/preview-images",
+            "/tools/dicom-pixel-redact/preview-images",
             data={"remote_id": remote.id},
         )
         assert response.status_code == 200
@@ -696,7 +696,7 @@ def test_cleaner_preview_browse_then_load_image(tmp_path) -> None:
     try:
         with TestClient(app) as client:
             images = client.post(
-                "/tools/dicom-cleaner/preview-images",
+                "/tools/dicom-pixel-redact/preview-images",
                 data={"remote_id": remote.id, "study_uid": [study_uid]},
             )
             assert images.status_code == 200
@@ -704,7 +704,7 @@ def test_cleaner_preview_browse_then_load_image(tmp_path) -> None:
             assert "Load image" in images.text
 
             preview = client.post(
-                "/tools/dicom-cleaner/preview-image",
+                "/tools/dicom-pixel-redact/preview-image",
                 data={
                     "remote_id": remote.id,
                     "study_uid": study_uid,
@@ -728,7 +728,7 @@ def test_cleaner_preview_image_requires_a_picked_image(tmp_path) -> None:
     app = create_app(store)
     with TestClient(app) as client:
         response = client.post(
-            "/tools/dicom-cleaner/preview-image",
+            "/tools/dicom-pixel-redact/preview-image",
             data={"remote_id": remote.id, "study_uid": "1.2.3"},
         )
         assert response.status_code == 200
@@ -839,7 +839,7 @@ def _clean_series_run(tmp_path, per_association: int, refuse: set[str]):
     try:
         with TestClient(create_app(store)) as client:
             run = client.post(
-                "/tools/dicom-cleaner/run",
+                "/tools/dicom-pixel-redact/run",
                 data={
                     "action": "run", "remote_id": remote.id, "level": "SERIES", "study_uid": [_CLEAN_STUDY],
                     "region_x": "0", "region_y": "0", "region_width": "0", "region_height": "3",
@@ -880,7 +880,7 @@ def _run_with_image_find(tmp_path, image_find: str, monkeypatch) -> str:
     try:
         with TestClient(create_app(store)) as client:
             return client.post(
-                "/tools/dicom-cleaner/run",
+                "/tools/dicom-pixel-redact/run",
                 data={
                     "action": "run", "remote_id": remote.id, "level": "STUDY", "study_uid": [study_uid],
                     "region_height": "3", "uid_mode": "new", "destination_remote_id": remote.id,
