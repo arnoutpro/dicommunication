@@ -1,5 +1,6 @@
 // Video 9: the HL7 tab. Read and check a message in the HL7 Analyzer, then send one with HL7 send.
 const link = (p, name) => p.getByRole('link', { name, exact: true }).first();
+const OV = require('./lib/overlay.js');
 const S = (id, say, run, extra = {}) => ({ id, say, run, ...extra });
 module.exports = {
   slug: '09-read-and-send-hl7-messages',
@@ -73,28 +74,69 @@ module.exports = {
         await h.click(p.locator('[data-hl7-stamps] > summary')); await h.sleep(2500);
         await h.moveTo(p.locator('.stamp-list'), 1200); await h.sleep(3500);
       }),
-    S('control', "First, New Message Control I D. That is M S H 10, the unique number of this one send. Many interface engines answer a repeat of the same number with an accept, and then quietly ignore it as a duplicate. So when you resend a test and nothing happens, tick this. It stamps a fresh M S H 10, and a fresh time in M S H 7, so the resend counts as a new message. It does not change any order codes.",
+    S('control', "First, New Message Control I D. That is M S H 10, the unique number of this one send. Here it is, in the M S H segment.",
       async (p, h) => {
+        await OV.field(p, 'MSH', 10, 'MSH-10  Message Control ID'); await h.moveTo(p.locator('.ov-hl'), 1400); await h.sleep(2500);
+      }),
+    S('control2', "Many interface engines answer a repeat of the same number with an accept, and then quietly ignore it as a duplicate. So when you resend a test and nothing happens, tick this.",
+      async (p, h) => {
+        await h.sleep(2500); await OV.clearField(p);
+        await h.moveTo(p.locator('label:has(input[name=new_control_id])'), 1200); await h.sleep(800);
         await h.click(p.locator('label:has(input[name=new_control_id])')); await h.sleep(1500);
-        await h.click(p.locator('.stamp:has(input[name=new_control_id]) summary:has-text("Details")')); await h.sleep(9000);
       }),
-    S('order', "Second, Change existing order. This is O R C 1, the order control. Untick it, and the message is sent as it is, usually a new order. Tick it, to send an update for an accession number that already exists. Pick the code. N W is a new order. S C updates the order. C A cancels it. Those three are the only ones the I S Link specification for Vue defines. X O and X X come from standard H L 7. Vue often ignores X O, while a Mirth channel in front still answers with an accept. Repeating N W is usually accepted and then skipped. The option also stamps O R C 9, the transaction time. And remember, I S Link replaces the whole segment on an update. A field that had a value, and is empty in the later message, is deleted. So always send the complete O R C and O B R, never only the fields you want to change.",
+    S('control3', "It stamps a fresh M S H 10, and a fresh time in M S H 7, so the resend counts as a new message. It does not change any order codes.",
       async (p, h) => {
+        await OV.field(p, 'MSH', 7, 'MSH-7  Date and time'); await h.sleep(3500); await OV.clearField(p);
+        await h.click(p.locator('.stamp:has(input[name=new_control_id]) summary:has-text("Details")')); await h.sleep(1500);
+      }),
+    S('order', "Second, Change existing order. This is O R C 1, the order control, here in the O R C segment. Untick it, and the message is sent as it is, usually a new order.",
+      async (p, h) => {
+        await OV.field(p, 'ORC', 1, 'ORC-1  Order control'); await h.moveTo(p.locator('.ov-hl'), 1400); await h.sleep(3500);
+      }),
+    S('order2', "Tick it, to send an update for an accession number that already exists. Pick the code. N W is a new order. S C updates the order. C A cancels it. Those three are the only ones the I S Link specification for Vue defines.",
+      async (p, h) => {
+        await OV.clearField(p);
         await h.click(p.locator('label:has(input[name=change_order])')); await h.sleep(1500);
-        await h.moveTo(p.locator('select[name=orc_control]').locator('xpath=..').locator('button').first(), 1000); await h.sleep(2500);
-        await h.click(p.locator('.stamp:has(input[name=change_order]) summary:has-text("Details")')); await h.sleep(14000);
+        await h.click(p.locator('select[name=orc_control]').locator('xpath=..').locator('button').first()); await h.sleep(4500);
+        await p.keyboard.press('Escape'); await h.sleep(500);
       }),
-    S('reason', "Third, Reason for Study. This sets O B R 31 to a code, a caret, and a text. Leave both boxes empty to keep the current reason, and only repair its format. A space in the code, or an empty code, is often ignored by the receiver, so the format matters. The I S Link specification points at a DICOM tag for this field that is really the callback phone number, so check on your own system where the reason ends up. The description you see in Vue is often the study description from the images, not this field.",
+    S('order3', "X O and X X come from standard H L 7. Vue often ignores X O, while a Mirth channel in front still answers with an accept. Repeating N W is usually accepted and then skipped. The option also stamps O R C 9, the transaction time.",
       async (p, h) => {
+        await OV.field(p, 'ORC', 9, 'ORC-9  Transaction time'); await h.moveTo(p.locator('.ov-hl'), 1200); await h.sleep(3000);
+        await OV.clearField(p);
+        await h.click(p.locator('.stamp:has(input[name=change_order]) summary:has-text("Details")')); await h.sleep(3000);
+      }),
+    S('order4', "And remember, I S Link replaces the whole segment on an update. A field that had a value, and is empty in the later message, is deleted. So always send the complete O R C and O B R, never only the fields you want to change.",
+      async (p, h) => {
+        await h.moveTo(p.locator('text=IS Link replaces the whole segment >> visible=true').first(), 1200); await h.sleep(9000);
+      }),
+    S('reason', "Third, Reason for Study. This sets O B R 31 to a code, a caret, and a text. It lives in the O B R segment, and in this sample message it is still empty.",
+      async (p, h) => {
+        await OV.field(p, 'OBR', 31, 'OBR-31  Reason for study'); await h.moveTo(p.locator('.ov-hl'), 1400); await h.sleep(3000);
+      }),
+    S('reason2', "Leave both boxes empty to keep the current reason, and only repair its format. A space in the code, or an empty code, is often ignored by the receiver, so the format matters.",
+      async (p, h) => {
+        await OV.clearField(p);
         await h.click(p.locator('label:has(input[name=obr_reason_ce])')); await h.sleep(1500);
-        await h.click(p.locator('.stamp:has(input[name=obr_reason_ce]) summary:has-text("Details")')); await h.sleep(12000);
+        await h.click(p.locator('.stamp:has(input[name=obr_reason_ce]) summary:has-text("Details")')); await h.sleep(3000);
+      }),
+    S('reason3', "The I S Link specification points at a DICOM tag for this field that is really the callback phone number, so check on your own system where the reason ends up. The description you see in Vue is often the study description from the images, not this field.",
+      async (p, h) => {
+        await h.moveTo(p.locator('text=Order Callback Phone Number >> visible=true').first(), 1200); await h.sleep(7000);
         await h.click(p.locator('label:has(input[name=obr_reason_ce])')); await h.sleep(500);
       }),
-    S('status', "Fourth, Set exam status. This writes O B R 25, the result status, and O R C 5, the order status. It is meant for tests only. For example, to see whether Vue skips an update to an exam that is already final. The choices are the H L 7 result statuses, such as P preliminary and F final, and for O R C 5 the I S Link values, S C scheduled and C A cancelled. It does not rewrite images that are already stored in the packs.",
+    S('status', "Fourth, Set exam status. This writes O B R 25, the result status, and O R C 5, the order status. Both are in the message.",
       async (p, h) => {
+        await OV.field(p, 'OBR', 25, 'OBR-25  Result status'); await h.moveTo(p.locator('.ov-hl'), 1400); await h.sleep(2500);
+        await OV.field(p, 'ORC', 5, 'ORC-5  Order status'); await h.moveTo(p.locator('.ov-hl'), 1200); await h.sleep(2500);
+      }),
+    S('status2', "It is meant for tests only. For example, to see whether Vue skips an update to an exam that is already final. The choices are the H L 7 result statuses, such as P preliminary and F final, and for O R C 5 the I S Link values, S C scheduled and C A cancelled. It does not rewrite images that are already stored in the packs.",
+      async (p, h) => {
+        await OV.clearField(p);
         await h.click(p.locator('label:has(input[name=obr_in_progress])')); await h.sleep(1500);
-        await h.moveTo(p.locator('select[name=obr_status]').locator('xpath=..').locator('button').first(), 1000); await h.sleep(2000);
-        await h.click(p.locator('.stamp:has(input[name=obr_in_progress]) summary:has-text("Details")')); await h.sleep(10000);
+        await h.click(p.locator('select[name=obr_status]').locator('xpath=..').locator('button').first()); await h.sleep(3500);
+        await p.keyboard.press('Escape'); await h.sleep(300);
+        await h.click(p.locator('.stamp:has(input[name=obr_in_progress]) summary:has-text("Details")')); await h.sleep(4000);
         await h.click(p.locator('label:has(input[name=obr_in_progress])')); await h.sleep(500);
       }),
     S('mix', "For this demonstration, I keep a new control I D, and an S C update of the order. Two options, one send.",

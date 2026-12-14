@@ -4,6 +4,7 @@ usage: add_intro.py            (all videos)   or   add_intro.py 03-store-images-
 import re, subprocess, sys, pathlib, os, shutil
 HERE = pathlib.Path(__file__).parent; OUT = HERE / "out"; INTRO_LEN = 7.0
 SUBTITLES = {
+ "11-how-hl7-reaches-vue-pacs-through-is-link": "How HL7 reaches Vue PACS through IS Link",
  "00-introduction": "An overview of the DICOM connectivity and PACS admin toolkit",
  "01-connect-first-pacs": "Connect your first PACS and verify it with C-ECHO",
  "02-find-studies-with-c-find": "Find studies on a PACS with C-FIND",
