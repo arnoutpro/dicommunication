@@ -1063,7 +1063,7 @@ The ACK you see is from **whoever answers on Host/Port**. **IS Link Configuratio
 
 ### To verify
 
-The HL7 send options were checked against the HL7 v2 code tables (0119, 0038, 0123) and Philips' *Vue PACS 12.2.8 HL7 Interface Specifications* (HA1669), but not yet against a live IS Link server. Test these on a real IS Link, and update the page, Help and this README with what you find:
+The HL7 send options were checked against the HL7 v2 code tables (0119, 0038, 0123) and Philips' *Vue PACS 12.2.8 HL7 Interface Specifications* (HA1669), but not yet against a live IS Link server. Test these on a real IS Link, and update the page, Help and this README with what you find. The kit for that run is in `docs/test-reports/`: [`islink_check.py`](docs/test-reports/islink_check.py) sends a series of synthetic orders and writes the report, and [the guide](docs/test-reports/islink-test-guide.md) says how to run it and what to look at:
 
 - [ ] **ORC-1 `SC` updates an existing order**, and an ORM with **`XO`** is ignored (ACKed but not applied). Check in Queues & Notifications and in Vue.
 - [ ] **Empty fields are deleted on an update.** HA1669 says IS Link replaces the whole segment, so a field that had a value and is empty in a later message is removed. Send an `SC` update with one OBR field left empty and see whether Vue loses it.

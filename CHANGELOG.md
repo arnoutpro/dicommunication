@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A test kit for HL7 Send against Philips IS Link.** `docs/test-reports/islink_check.py` sends one synthetic order to an IS Link test listener and changes it step by step (NW, SC, XO, an empty field, OBR-31 in three forms, OBR-25 SC, P and F, accents, then CA to cancel), asks what you saw in IS Link and Vue, and writes the test report; the guide next to it says how to run it. Nothing has been run against a real IS Link yet.
+
 ## 0.25.1
 
 This release adds the Exams per day chart to the dashboard and corrects the TLS line on the About page.
