@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "partials/fields.html" import field, check %}
+{% block title %}Exams per day settings · {{ product_name }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="page-head-hero">
+    {% include "partials/page_icon.html" %}
+    <div>
+    <h1>Exams per day</h1>
+    <p class="lede">Count the exams of one department per day and modality, for the chart on the dashboard. A saved Analytics query says which studies to look at; the department is read from one image of each new study. Off by default.</p>
+    </div>
+  </div>
+</header>
+{% if flash %}<div class="flash {{ 'ok' if flash_ok else 'fail' }}">{{ flash }}</div>{% endif %}
+
+<form method="post" action="{{ href('/config/modality-history') }}" autocomplete="off">
+  <section class="panel step">
+    <header class="panel-head"><h2 class="step-title">What to count</h2><a href="{{ href('/') }}">Dashboard</a></header>
+    <div class="fields">
+      {{ check("Count exams on a schedule", "enabled", "enabled", settings.enabled, "While this is on, the app runs the saved query and looks up every new study, as long as the app is running.", wide=True) }}
+      {% call field("Saved query", "query_id", "A Study level query from Dicomtag Analytics, saved with its Study Date preset (for example Today). It must return Study Instance UID, Study Date and Modalities in Study; the app adds them when they are missing. Do not put the practice settings code in it: the PACS ignores it in a query.", wide=True) %}
+      <select id="query_id" name="query_id" class="w-lg">
+        <option value="">(none)</option>
+        {% for q in queries %}<option value="{{ q.id }}"{% if q.id == settings.query_id %} selected{% endif %}>{{ q.name }}</option>{% endfor %}
+      </select>
+      {% endcall %}
+      {% call field("Practice settings code", "practice_code", "Only studies whose Practice Settings Code (private tag 07a3,105c, ELSCINT1) equals this are counted. Spaces around the value are ignored.") %}
+      <input id="practice_code" name="practice_code" class="w-sm" type="text" required value="{{ settings.practice_code }}">
+      {% endcall %}
+      {% call field("Leave out modalities", "ignore_modalities", "Reports and presentation states are not exams. A study with CT and SR counts once, as CT. Separate with commas.") %}
+      <input id="ignore_modalities" name="ignore_modalities" class="w-md" type="text" value="{{ settings.ignore_modalities | join(', ') }}">
+      {% endcall %}
+    </div>
+  </section>
+  <section class="panel step">
+    <header class="panel-head"><h2 class="step-title">Schedule and load</h2></header>
+    <p class="hint">Each new study costs the PACS one series query, one image query and one image retrieve. A study is looked up once; a study that could not be read is tried again on the next pass, five times at most.</p>
+    <div class="fields">
+      {% call field("Every", "interval_minutes", "How often a pass runs.", unit="minutes") %}
+      <input id="interval_minutes" name="interval_minutes" class="w-xs" type="number" min="5" max="1440" required value="{{ settings.interval_minutes }}">
+      {% endcall %}
+      {% call field("At most", "max_per_run", "A pass looks up no more new studies than this. The rest wait for the next pass, which keeps a busy day from flooding the PACS.", unit="studies per pass") %}
+      <input id="max_per_run" name="max_per_run" class="w-xs" type="number" min="1" max="5000" required value="{{ settings.max_per_run }}">
+      {% endcall %}
+      {% call field("Chart shows", "days_shown", "How many days the dashboard chart covers.", unit="days") %}
+      <input id="days_shown" name="days_shown" class="w-xs" type="number" min="7" max="120" required value="{{ settings.days_shown }}">
+      {% endcall %}
+    </div>
+    <div class="form-actions">
+      <button class="button primary" type="submit">Save</button>
+      <button class="button" type="submit" formaction="{{ href('/config/modality-history/run') }}" formnovalidate title="Runs one pass now with the saved settings. Unsaved changes above are not used.">Look now</button>
+    </div>
+  </section>
+</form>
+
+<section class="panel">
+  <header class="panel-head"><h2>Last pass</h2></header>
+  {% if state.last_run %}
+  <p class="{{ '' if state.last_ok else 'fail-text' }}">{{ state.last_run.strftime('%Y-%m-%d %H:%M') }} UTC · {{ state.last_message }}</p>
+  {% else %}
+  <p class="hint">No pass has run yet.</p>
+  {% endif %}
+  <p class="hint">Only counts per day and modality are kept, plus the Study Instance UID of each study already looked at. No patient data.</p>
+</section>
+{% endblock %}

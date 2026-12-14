@@ -21,10 +21,11 @@ from app.retention import RetentionSweeper
 from app.security_settings import SecuritySettingsStore
 from app.paths import package_dir
 from app.health_monitor import HealthMonitor
+from app.modality_history import ModalityHistory
 from app.update_check import UpdateChecker
 from app.node_report import ReportStore
 from app.router_scheduler import RouterScheduler
-from app.routes import anonymize, api, auth_pages, pixel_redact, config, dicom_import, dicom_send, dicomweb, echo_board, health, lite, logs, misc, route_rules, security_admin, send_image, settings_transfer, testbench, tools, updates, viewer, worklist
+from app.routes import anonymize, api, auth_pages, pixel_redact, config, dicom_import, dicom_send, dicomweb, echo_board, health, lite, modality_history as modality_history_routes, logs, misc, route_rules, security_admin, send_image, settings_transfer, testbench, tools, updates, viewer, worklist
 from app.security import SecurityMiddleware
 from app.store import ConfigStore
 
@@ -65,6 +66,7 @@ def create_app(store: ConfigStore | None = None) -> FastAPI:
     scp = WorklistSCP(store)
     router_scheduler = RouterScheduler(store, scp)
     health_monitor = HealthMonitor(store)
+    modality_history = ModalityHistory(store, scp)
     update_checker = UpdateChecker(store.data_dir, __version__)
     security_settings = SecuritySettingsStore(store.data_dir)
     retention = RetentionSweeper(store, security_settings)
@@ -91,12 +93,14 @@ def create_app(store: ConfigStore | None = None) -> FastAPI:
         router_scheduler.start()
         log.info("Dicom Router scheduler started")
         health_monitor.start()
+        modality_history.start()
         update_checker.start()
         retention.start()
         yield
         log.info("Dicommunication stopping")
         retention.stop()
         update_checker.stop()
+        modality_history.stop()
         health_monitor.stop()
         router_scheduler.stop()
         scp.stop()
@@ -116,6 +120,7 @@ def create_app(store: ConfigStore | None = None) -> FastAPI:
     app.state.mwl_scp = scp
     app.state.router_scheduler = router_scheduler
     app.state.health_monitor = health_monitor
+    app.state.modality_history = modality_history
     app.state.update_checker = update_checker
     app.state.node_reports = ReportStore()
     app.state.import_sessions = ImportSessions(workdir=store.data_dir / "import_tmp")
@@ -157,6 +162,7 @@ def create_app(store: ConfigStore | None = None) -> FastAPI:
     app.state.audit = audit_log
     router_scheduler.audit = audit_log
     health_monitor.audit = audit_log
+    modality_history.audit = audit_log
     app.state.import_sessions.audit = audit_log
     app.state.security_settings = security_settings
     app.state.retention = retention
@@ -168,6 +174,7 @@ def create_app(store: ConfigStore | None = None) -> FastAPI:
     app.include_router(logs.router)
     app.include_router(echo_board.router)
     app.include_router(health.router)
+    app.include_router(modality_history_routes.router)
     app.include_router(updates.router)
     app.include_router(config.router)
     app.include_router(settings_transfer.router)

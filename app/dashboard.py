@@ -175,6 +175,56 @@ def response_chart(rows: list[NodeRow], pairs: list[tuple[RemoteNode, NodeHealth
     }
 
 
+COUNT_NICE = (5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000)
+
+
+def exam_chart(days: list[tuple[str, dict[str, int]]]) -> dict[str, Any] | None:
+    """Stacked bars of exams per day, one colour per modality (the five busiest, the rest as "Other").
+
+    ``days`` is (ISO day, {modality: count}) oldest first. None when nothing has been counted in the whole range."""
+    totals: dict[str, int] = {}
+    for _day, counts in days:
+        for modality, number in counts.items():
+            totals[modality] = totals.get(modality, 0) + number
+    if not totals:
+        return None
+    ranked = sorted(totals, key=lambda name: (-totals[name], name))
+    shown = ranked[: PALETTE - 1] if len(ranked) > PALETTE else ranked
+    names = shown + (["Other"] if len(ranked) > len(shown) else [])
+    color = {name: index + 1 for index, name in enumerate(names)}
+    plot_w, plot_h = CHART_W - PAD_L - PAD_R, CHART_H - PAD_T - PAD_B
+    day_totals = [sum(counts.values()) for _day, counts in days]
+    top = next((float(step) for step in COUNT_NICE if max(day_totals) <= step), float(math.ceil(max(day_totals) / 10000) * 10000))
+    slot = plot_w / len(days)
+    width = max(slot * 0.72, 1.0)
+    bars = []
+    for index, (day, counts) in enumerate(days):
+        merged = {name: counts.get(name, 0) for name in shown}
+        if "Other" in names:
+            merged["Other"] = sum(number for name, number in counts.items() if name not in shown)
+        floor, segments = PAD_T + plot_h, []
+        for name in names:
+            number = merged.get(name, 0)
+            if not number:
+                continue
+            height = plot_h * number / top
+            floor -= height
+            segments.append({"y": round(floor, 1), "h": round(height, 1), "color": color[name], "title": f"{day} · {name}: {number}"})
+        bars.append({"x": round(PAD_L + slot * index + (slot - width) / 2, 1), "w": round(width, 1), "segments": segments, "day": day, "total": sum(merged.values())})
+    y_ticks = [{"y": round(PAD_T + plot_h * (1 - fraction), 1), "label": f"{round(top * fraction):g}"} for fraction in (0, 0.5, 1)]
+    last = len(days) - 1
+    x_ticks = []
+    for index in sorted({0, last // 2, last}):
+        day = days[index][0]
+        x_ticks.append({"x": round(PAD_L + slot * (index + 0.5), 1), "label": day[5:], "anchor": "start" if index == 0 and last else ("end" if index == last and last else "middle")})
+    return {
+        "width": CHART_W, "height": CHART_H, "left": PAD_L, "right": CHART_W - PAD_R, "bottom": round(PAD_T + plot_h, 1),
+        "bars": bars, "y_ticks": y_ticks, "x_ticks": x_ticks, "days": len(days),
+        "legend": [{"name": name, "color": color[name], "total": (totals.get(name) if name != "Other" else sum(totals[n] for n in ranked if n not in shown))} for name in names],
+        "total": sum(totals.values()),
+    }
+
+
 def build_dashboard(request: Any, echo_board: Any, now: datetime | None = None) -> dict[str, Any]:
     """Everything the dashboard template needs, from the running app."""
     now = now or datetime.now(timezone.utc)
@@ -193,7 +243,12 @@ def build_dashboard(request: Any, echo_board: Any, now: datetime | None = None) 
         tone = "neutral"
     else:
         tone = "ok"
+    history = getattr(request.app.state, "modality_history", None)
+    exam_settings = history.files.load_settings() if history is not None else None
+    exams = exam_chart(history.counts(exam_settings.days_shown, now.astimezone().date())) if exam_settings and exam_settings.enabled else None
     return {
+        "exam_settings": exam_settings,
+        "exams": exams,
         "rows": rows,
         "donut": ring,
         "chart": response_chart(rows, pairs, now),
