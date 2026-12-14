@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.25.1
+
+This release adds the Exams per day chart to the dashboard and corrects the TLS line on the About page.
 
 - **Exams per day on the dashboard.** A stacked bar chart of the exams of one department per day and modality, for example radiology (Practice Settings Code `24_01`). A saved Analytics query picks the studies; the code is read from one image of each new study, because the Vue PACS ignores it in a C-FIND. Off by default, set up under *Configuration > Exams per day*. Only counts are kept.
-
-## Unreleased
 
 - **About page: the TLS line is right again.** The "It does not" column said the app does not speak DICOM TLS and that DICOM traffic is not encrypted. That has been wrong since 0.19, when optional DICOM TLS was added. It now says HL7 is sent in the clear and that DICOM is encrypted only when DICOM TLS is switched on.
 

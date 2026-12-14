@@ -176,6 +176,12 @@ The screenshots follow your GitHub theme (light or dark). They come from a demo 
   <img alt="Worklist: query a DMWL or serve a local worklist" src="docs/screenshots/0.14/light/worklist.png">
 </picture>
 
+## What's new in 0.25.1
+
+- **Exams per day on the dashboard.** A stacked bar chart of the exams of one department per day and modality, for example radiology (Practice Settings Code `24_01`). A saved Analytics query picks the studies; the code is read from one image of each new study, because the Vue PACS ignores it in a C-FIND. Off by default, set up under *Configuration > Exams per day*. Only counts are kept.
+
+- **About page: the TLS line is right again.** The "It does not" column said the app does not speak DICOM TLS and that DICOM traffic is not encrypted. That has been wrong since 0.19, when optional DICOM TLS was added. It now says HL7 is sent in the clear and that DICOM is encrypted only when DICOM TLS is switched on.
+
 ## What's new in 0.25.0
 
 - **Dicom Cleaner is now Dicom Pixel Redact.** The page moves from `/tools/dicom-cleaner` to `/tools/dicom-pixel-redact`, and its tool id to `dicom-pixel-redact`. The old URLs redirect, and results already saved are re-labelled when the app starts. Lines already in `audit.log` keep the old path, because the log is never edited; filter on both paths when searching it.
@@ -370,6 +376,7 @@ Earlier highlights, each with its details in the changelog:
 ## Contents
 
 - [Screenshots](#screenshots)
+- [What's new in 0.25.1](#whats-new-in-0251)
 - [What's new in 0.25.0](#whats-new-in-0250)
 - [What's new in 0.24.0](#whats-new-in-0240)
 - [What's new in 0.23.0](#whats-new-in-0230)
