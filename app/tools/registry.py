@@ -91,7 +91,7 @@ TOOL_ORDER = (
     "tag-editor",
     "dicom-compare",
     "anonymize",
-    "dicom-cleaner",
+    "dicom-pixel-redact",
 )
 
 

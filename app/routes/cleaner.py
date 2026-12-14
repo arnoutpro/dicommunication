@@ -1,6 +1,6 @@
-"""Dicom Cleaner page and run route.
+"""Dicom Pixel Redact page and run route.
 
-Reached at ``/tools/dicom-cleaner``, same as any other tool page. Same
+Reached at ``/tools/dicom-pixel-redact``, same as any other tool page. Same
 combined-form shape as Dicom Anonymizer: "query" runs the Study-level
 C-FIND and re-renders the page with a checkable study table; "run" reads
 the checked studies plus the redact region / UID mode / destination from
@@ -13,7 +13,7 @@ import base64
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.fs_dialog import dialogs_available
 from app.models import LocalAE, RemoteNode, ToolResult
@@ -84,8 +84,8 @@ def _cleaner_page(
         page(
             request,
             nav=nav,
-            tool=get_tool("dicom-cleaner"),
-            tool_id="dicom-cleaner",
+            tool=get_tool("dicom-pixel-redact"),
+            tool_id="dicom-pixel-redact",
             result=result,
             level=level if level in LEVELS else "STUDY",
             action=action,
@@ -98,7 +98,18 @@ def _cleaner_page(
     )
 
 
-@router.post("/tools/dicom-cleaner/run")
+@router.api_route("/tools/dicom-cleaner", methods=["GET", "HEAD"])
+@router.api_route("/tools/dicom-cleaner/{rest:path}", methods=["GET", "HEAD", "POST"])
+async def legacy_cleaner_url(request: Request, rest: str = "") -> RedirectResponse:
+    """Dicom Pixel Redact used to live at /tools/dicom-cleaner. 308 keeps the
+    method (and so a POSTed form) intact for old bookmarks and open pages."""
+    target = "/tools/dicom-pixel-redact" + (f"/{rest}" if rest else "")
+    if request.url.query:
+        target += "?" + request.url.query
+    return RedirectResponse(target, status_code=308)
+
+
+@router.post("/tools/dicom-pixel-redact/run")
 async def cleaner_run(request: Request) -> HTMLResponse:
     form = await request.form()
     remote_id = str(form.get("remote_id") or "")
@@ -131,10 +142,10 @@ async def cleaner_run(request: Request) -> HTMLResponse:
         options.update(study_filter_options(query))
 
     try:
-        result = execute_tool(request, "dicom-cleaner", remote_id or None, options, identity_id or None)
+        result = execute_tool(request, "dicom-pixel-redact", remote_id or None, options, identity_id or None)
     except HTTPException as exc:
         failure = ToolResult(
-            tool_id="dicom-cleaner", tool_name=get_tool("dicom-cleaner").name, ok=False, summary=str(exc.detail),
+            tool_id="dicom-pixel-redact", tool_name=get_tool("dicom-pixel-redact").name, ok=False, summary=str(exc.detail),
         )
         return _cleaner_page(
             request, result=failure, level=level, action=action, status_code=exc.status_code,
@@ -146,7 +157,7 @@ async def cleaner_run(request: Request) -> HTMLResponse:
     )
 
 
-@router.post("/tools/dicom-cleaner/preview-images")
+@router.post("/tools/dicom-pixel-redact/preview-images")
 async def cleaner_preview_images(request: Request) -> HTMLResponse:
     """List the images in the first checked study, for the region picker."""
     form = await request.form()
@@ -186,7 +197,7 @@ async def cleaner_preview_images(request: Request) -> HTMLResponse:
     )
 
 
-@router.post("/tools/dicom-cleaner/preview-image")
+@router.post("/tools/dicom-pixel-redact/preview-image")
 async def cleaner_preview_image(request: Request) -> HTMLResponse:
     """Retrieve one instance and render it as a PNG for the region picker."""
     form = await request.form()

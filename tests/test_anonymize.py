@@ -57,7 +57,7 @@ def _make_instance(study_uid: str, series_uid: str, sop_uid: str) -> Dataset:
 # ---------------------------------------------------------------------------
 # Now reached at its plain path, alongside every other tool in the same
 # window's navigation — see tests/test_single_app.py for the merged-app
-# behavior shared with Dicomtag Analytics/Dicom Cleaner/Dicom Router.
+# behavior shared with Dicomtag Analytics/Dicom Pixel Redact/Dicom Router.
 # ---------------------------------------------------------------------------
 
 

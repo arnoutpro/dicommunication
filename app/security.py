@@ -33,7 +33,7 @@ CONTENT_SECURITY_POLICY = "; ".join(
         "script-src 'self'",
         # htmx injects a small <style> for its request indicators.
         "style-src 'self' 'unsafe-inline'",
-        # Dicom Cleaner previews are data: PNGs drawn onto a canvas.
+        # Dicom Pixel Redact previews are data: PNGs drawn onto a canvas.
         "img-src 'self' data: blob:",
         "font-src 'self'",
         "connect-src 'self'",

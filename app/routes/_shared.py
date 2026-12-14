@@ -114,7 +114,7 @@ def page(request: Request, **extra: object) -> dict:
 
 
 def study_query_from_form(form: Any) -> dict[str, Any]:
-    """The Study-level query fields shared by Dicom Anonymizer and Dicom Cleaner.
+    """The Study-level query fields shared by Dicom Anonymizer and Dicom Pixel Redact.
 
     Returned as the user typed them, so the page can put them back into the
     form after a query or a run instead of clearing them.
@@ -173,7 +173,7 @@ def execute_tool(
         local = config.calling_ae(identity_id or None)
     except KeyError as exc:
         raise HTTPException(status_code=400, detail="Present as: the AE Title is not valid, or that virtual AE no longer exists") from exc
-    if tool_id in ("c-find-advanced", "tag-editor", "anonymize", "dicom-cleaner", "dicom-send"):
+    if tool_id in ("c-find-advanced", "tag-editor", "anonymize", "dicom-pixel-redact", "dicom-send"):
         options = dict(options or {})
         scp = getattr(app.state, "mwl_scp", None)
         options.setdefault("_listen_ae", config.local.ae_title)
@@ -183,7 +183,7 @@ def execute_tool(
             bool(scp and scp.running and config.local.storage_scp_enabled),
         )
         options.setdefault("_storage_error", getattr(scp, "last_error", None) if scp else None)
-    if tool_id in ("dicom-cleaner", "dicom-send", "send-image"):
+    if tool_id in ("dicom-pixel-redact", "dicom-send", "send-image"):
         options = dict(options or {})
         options.setdefault("_remotes", {node.id: node for node in config.remotes})
     result = tool.run(local, remote, options)

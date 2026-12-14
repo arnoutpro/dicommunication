@@ -2,9 +2,9 @@
 by hand), then build and C-STORE a small solid-black placeholder image
 referencing that study's Patient/Study/Accession identifiers.
 
-Same query/pick/run shape as Dicom Anonymizer and Dicom Cleaner. ``_query``
+Same query/pick/run shape as Dicom Anonymizer and Dicom Pixel Redact. ``_query``
 is Study Root C-FIND (reusing app/tools/find_keys.py, same keys/identifier
-building as Dicom Cleaner's own study query) rather than Modality Worklist,
+building as Dicom Pixel Redact's own study query) rather than Modality Worklist,
 since a stored study is found this way whether its order is still open or
 already closed — MWL only lists orders that haven't been performed yet, so
 it can't find one after the event that created it.

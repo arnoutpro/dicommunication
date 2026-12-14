@@ -390,8 +390,8 @@ def _read_back(local: LocalAE, destination: RemoteNode, sent: list[Dataset]) -> 
 
 
 class CleanerTool(BaseTool):
-    id = "dicom-cleaner"
-    name = "Dicom Cleaner"
+    id = "dicom-pixel-redact"
+    name = "Dicom Pixel Redact"
     description = (
         "Query a PACS, retrieve studies/series/images, black out a configured "
         "rectangle of burned-in pixel data (patient info, device overlays), and "

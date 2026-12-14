@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Dicom Cleaner is now Dicom Pixel Redact.** The tool, its tab, the docs and the banner use the new name. The page moves from `/tools/dicom-cleaner` to `/tools/dicom-pixel-redact` and its tool id from `dicom-cleaner` to `dicom-pixel-redact`. The old URLs redirect (308, so a posted form still arrives), and results already saved are re-labelled when the app starts. Lines already written to `audit.log` keep the old path, because the log is a hash chain and is never edited; filter on both paths when searching it. Entries below keep the name they were released under.
+
 ## 0.24.0
 
 This release gives the installed app an icon on Windows, macOS and ZimaOS, in a new flat design.

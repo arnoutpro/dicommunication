@@ -728,7 +728,7 @@ def tool_page(
         )
     if tool_id == "anonymize":
         return _anonymize_page(request)
-    if tool_id == "dicom-cleaner":
+    if tool_id == "dicom-pixel-redact":
         return _cleaner_page(request)
     if tool_id == "dicom-send":
         return dicom_send_page(request)

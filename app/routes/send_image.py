@@ -1,7 +1,7 @@
 """Send Image to PACS page and run route.
 
 Reached at ``/tools/send-image``, same combined-form shape as Dicom
-Anonymizer and Dicom Cleaner, with a choice of how Step 1 finds its study:
+Anonymizer and Dicom Pixel Redact, with a choice of how Step 1 finds its study:
 "query" runs a Study Root C-FIND against the PACS; "patient" runs a
 Patient Root C-FIND instead, for an order whose study has no image yet
 stored (Study Root C-FIND only finds a study that already has one); and

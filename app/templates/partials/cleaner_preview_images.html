@@ -14,7 +14,7 @@
   </label>
   <div class="form-actions">
     <button type="button" class="button"
-            hx-post="{{ href('/tools/dicom-cleaner/preview-image') }}"
+            hx-post="{{ href('/tools/dicom-pixel-redact/preview-image') }}"
             hx-include="[data-cleaner-preview-select]"
             hx-vals='{{ {"study_uid": study_uid} | tojson }}'
             hx-target="#cleaner-preview-canvas-wrap"
