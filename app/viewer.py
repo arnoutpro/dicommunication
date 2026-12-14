@@ -210,7 +210,7 @@ def retrieve_details(
     incoming: list[dict],
     datasets: list[Dataset],
 ) -> dict:
-    """What the viewer shows under "Retrieve details": the associations, the C-MOVE answer and what
+    """What the viewer shows under "Retrieve details": the associations, the C-GET or C-MOVE answer and what
     arrived. SOP Class and Transfer Syntax names and numbers only, nothing from the patient."""
     received: dict[tuple[str, str], int] = {}
     for ds in datasets:
@@ -220,6 +220,10 @@ def retrieve_details(
         received[key] = received.get(key, 0) + 1
     moves = [{**move, "hint": MOVE_STATUS_HINTS.get(str(move.get("status") or ""), "")} for move in outcomes]
     refused = sorted({c["sop_class"] for entry in incoming for c in entry.get("rejected", [])})
+    # How the images came (C-GET, C-MOVE): the panel is worded for that. With no method recorded (nothing was
+    # attempted, or an older caller) it keeps the C-MOVE wording, the safe default for "nothing arrived".
+    methods = list(dict.fromkeys(str(move["method"]) for move in moves if move.get("method")))
+    via_move = not methods or "C-MOVE" in methods
     # A PACS proposes every SOP Class it can send in the association it makes back, so some are always
     # turned away. That only matters when what was asked for did not arrive in full.
     clean = bool(datasets) and bool(moves) and all(
@@ -236,6 +240,9 @@ def retrieve_details(
         "series_contexts": series_contexts,
         "move_contexts": move_contexts,
         "moves": moves,
+        "methods": methods,
+        "via_move": via_move,
+        "answer_title": f"{' and '.join(methods) if methods else 'C-MOVE'} answer",
         "incoming": incoming,
         "refused": refused,
         "received": [

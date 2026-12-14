@@ -489,6 +489,41 @@ def test_a_refused_class_is_an_error_only_when_the_retrieve_fell_short() -> None
     assert viewer.retrieve_details(**base, outcomes=[ok], datasets=[])["clean"] is False  # nothing arrived
 
 
+def _render_for_method(*methods: str) -> str:
+    """The details panel after a retrieve that went by the given method(s), with no incoming association
+    (as with C-GET, where the images come back on the same connection)."""
+    from app.routes._shared import templates
+
+    outcomes = [
+        {"label": f"series {i}", "count": 1, "error": "", "status": "0x0000", "failed": 0, "warning": 0,
+         "remaining": 0, "completed": 1, "method": method}
+        for i, method in enumerate(methods, start=1)
+    ]
+    details = viewer.retrieve_details(
+        local=LocalAE(ae_title="DICOMM", host="127.0.0.1", port=11112),
+        remote=RemoteNode(name="pacs", ae_title="QR_SCP", host="10.0.0.1", port=104),
+        dest_ae="DICOMM", series_contexts=[], move_contexts=[], incoming=[], outcomes=outcomes, datasets=[_inst(1)],
+    )
+    return templates.get_template("partials/viewer_details.html").render(details=details, open_details=False)
+
+
+def test_the_details_are_worded_for_c_get_when_c_get_delivered() -> None:
+    html = _render_for_method("C-GET")
+    assert "C-GET answer" in html and "<code>0x0000</code>" in html
+    # None of the C-MOVE wording: no destination to register, and no "made no association" warning
+    assert "C-MOVE answer" not in html and "C-MOVE destination" not in html and "made no association" not in html
+
+
+def test_the_details_keep_the_c_move_wording_when_c_move_delivered() -> None:
+    html = _render_for_method("C-MOVE")
+    assert "C-MOVE answer" in html and "C-MOVE destination" in html and "made no association" in html
+
+
+def test_the_details_name_both_methods_when_auto_used_both() -> None:
+    html = _render_for_method("C-GET", "C-MOVE")
+    assert "C-GET and C-MOVE answer" in html and "C-MOVE destination" in html
+
+
 def test_the_view_button_is_the_first_column_and_the_others_can_be_moved(tmp_path) -> None:
     import re
 
