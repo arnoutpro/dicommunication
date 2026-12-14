@@ -910,3 +910,18 @@ def test_legacy_dicom_cleaner_url_redirects(client) -> None:
     posted = client.post("/tools/dicom-cleaner/run", follow_redirects=False)
     assert posted.status_code == 308
     assert posted.headers["location"] == "/tools/dicom-pixel-redact/run"
+
+
+def test_saved_results_migrate_to_new_tool_id(tmp_path) -> None:
+    import json
+
+    from app.store import ConfigStore
+
+    (tmp_path / "results.json").write_text(json.dumps([
+        {"id": "a", "tool_id": "dicom-cleaner", "tool_name": "Dicom Cleaner", "ok": True, "summary": "x"},
+        {"id": "b", "tool_id": "c-echo", "tool_name": "C-ECHO", "ok": True, "summary": "y"},
+    ]))
+    store = ConfigStore(tmp_path)
+    ids = {r.id: (r.tool_id, r.tool_name) for r in store.list_results()}
+    assert ids["a"] == ("dicom-pixel-redact", "Dicom Pixel Redact")
+    assert ids["b"] == ("c-echo", "C-ECHO")
