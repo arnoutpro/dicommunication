@@ -3127,6 +3127,7 @@ body.page-find .find-head {
 .dash-chart .c4 { stroke: var(--chart-4); fill: var(--chart-4); } .dash-chart .line.c4 { fill: none; }
 .dash-chart .c5 { stroke: var(--chart-5); fill: var(--chart-5); } .dash-chart .line.c5 { fill: none; }
 .dash-chart .c6 { stroke: var(--chart-6); fill: var(--chart-6); } .dash-chart .line.c6 { fill: none; }
+.dash-chart .bar { stroke: none; }
 .dash-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; margin: 0.5rem 0 0; padding: 0; list-style: none; font-size: var(--text-md); }
 .dash-legend-col { flex-direction: column; gap: 0.35rem; margin: 0; }
 .sw { display: inline-block; width: 0.7rem; height: 0.7rem; margin-right: 0.4rem; vertical-align: -0.05rem; background: var(--line-strong); }

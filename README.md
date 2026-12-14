@@ -402,6 +402,7 @@ Earlier highlights, each with its details in the changelog:
 - [Virtual local AE titles](#virtual-local-ae-titles)
 - [Test tools](#test-tools)
 - [Node health](#node-health)
+- [Exams per day](#exams-per-day)
 - [Update check](#update-check)
 - [Worklist](#worklist)
 - [HL7 send](#hl7-send)
@@ -988,6 +989,17 @@ Off by default. *Configuration > Node health* switches on a C-ECHO against every
 - **Leave a node out** with *Leave out of health checks* in its settings (Advanced), for a modality that is often switched off.
 - The check is the same C-ECHO as the C-ECHO board, over TLS when the node uses it, so a certificate problem shows up as the plain-language reason. It proves the node answers, not that C-FIND or C-STORE work; for that use Test connection.
 - Nothing runs while the app is not running. The state and the last 288 checks per node are kept in `health.json` and the settings in `health_settings.json` in the data folder.
+
+## Exams per day
+
+Off by default. *Configuration > Exams per day* draws a stacked bar chart on the dashboard: how many exams of one department were done per day, one colour per modality (CT, MR, DX, US, ...). The department is the **Practice Settings Code** of the study, for example `24_01` for radiology.
+
+- **The studies come from a saved Dicomtag Analytics query.** Save a Study level query that returns Study Instance UID, Study Date and Modalities in Study, with a Study Date preset such as *Today* (it is recomputed on every pass), and pick it in the settings.
+- **The code is read from one image of each new study.** The Vue PACS ignores the Practice Settings Code (private tag 07a3,105c, ELSCINT1) in a C-FIND, so the app finds the first image of the first series that is not a report, retrieves only that image (C-GET or C-MOVE, as the node is set up) and reads the tag. Nothing is written to disk. Spaces around the value are ignored.
+- **A study counts once for each of its modalities,** and reports and presentation states (SR, PR, KO by default; changeable) are not exams. A study is looked up once; one that could not be read is tried again on the next pass, five times at most.
+- **Load on the PACS:** per new study one series query, one image query and one retrieve. *At most N studies per pass* (200 by default) keeps a busy day from flooding it; the rest wait for the next pass.
+- **Only counts are kept** (per day and modality, for 400 days, in `modality_history.json`), plus the Study Instance UID of each study already looked at, so none is fetched twice. No patient data. The settings are in `modality_history_settings.json`. The chart starts on the day it is switched on; it does not fill in the past.
+- The dashboard tile and *Look now* in the settings show the result of the last pass, including why it failed (for example a node that needs C-MOVE while the local Storage SCP is off).
 
 ## Worklist
 
