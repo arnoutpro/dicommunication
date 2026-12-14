@@ -246,3 +246,41 @@ Chapters:
 2:29 The study is there and Wrap-up
 
 #DICOM #PACS #RadiologyIT #DICOMImport #Worklist #Dicommunication #HealthIT
+
+
+---
+
+## 09-read-and-send-hl7-messages
+
+**Title:** Read, check and send HL7 messages with the HL7 tab | Dicommunication
+
+**Description:**
+
+Hospital and radiology systems exchange orders and patient updates as HL7 v2 messages. The HL7 tab in Dicommunication has two tools: the HL7 Analyzer, which reads and checks a message, and HL7 send, which delivers one to an interface. Nothing you paste into the analyzer is uploaded; it runs in your browser.
+
+In this video:
+- Open a sample order message (ORM^O01) in the HL7 Analyzer
+- Read the overview, the checks and the hints for imaging orders
+- Filter the flat field list, and switch to the segment tree and the FHIR view
+- Scrub the patient data from a message, and undo it
+- Prepare an ACK reply with the ACK builder
+- Send the message with HL7 send: host, port, MLLP framing and optional rewrites
+- Read the ACK that comes back, and what it does and does not prove
+
+Part of the Dicommunication tutorial series for radiology IT, PACS administrators and biomedical engineers. Screen recording with synthetic voice-over (British English). All patients and messages in the demo are made up.
+
+Chapters:
+
+0:00 Introduction
+0:29 The HL7 Analyzer
+0:45 Reading the message
+1:03 Filtering the fields
+1:14 Structure and FHIR
+1:25 Scrubbing patient data
+1:41 The ACK builder
+1:56 Open in HL7 send and Destination and framing
+2:16 Editing and rewriting
+2:30 Sending and The ACK
+2:49 Wrap-up
+
+#HL7 #DICOM #PACS #RadiologyIT #HealthIT #Dicommunication #Interoperability

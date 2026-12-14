@@ -13,6 +13,7 @@ SUBTITLES = {
  "06-black-out-burned-in-text": "Black out burned-in patient data in images",
  "07-copy-studies-with-dicom-send": "Copy studies between archives with Dicom Send",
  "08-import-a-cd-or-folder-with-dicom-import": "Import a CD or folder, and attach it to an order",
+ "09-read-and-send-hl7-messages": "Read, check and send HL7 messages",
 }
 def ts(x):
     h, r = divmod(x, 3600); m, s = divmod(r, 60); return f"{int(h):02}:{int(m):02}:{s:06.3f}".replace(".", ",")
