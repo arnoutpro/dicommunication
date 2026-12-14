@@ -284,3 +284,39 @@ Chapters:
 2:49 Wrap-up
 
 #HL7 #DICOM #PACS #RadiologyIT #HealthIT #Dicommunication #Interoperability
+
+
+---
+
+## 10-read-and-check-fhir-resources
+
+**Title:** Read, check and scrub FHIR resources with the FHIR Analyzer | Dicommunication
+
+**Description:**
+
+FHIR is the web-based standard that newer healthcare systems use to exchange data. In imaging you meet it in orders (ServiceRequest), studies (ImagingStudy) and results (DiagnosticReport). The FHIR tab in Dicommunication holds the FHIR Analyzer, which reads and checks a resource or bundle. Nothing you paste is uploaded; it runs in your browser.
+
+In this video:
+- Load a sample ServiceRequest (an imaging order) in the FHIR Analyzer
+- Read the key facts and the checks, and filter the flat list of paths
+- Follow the nesting in the Structure tab
+- Scrub the patient data from a resource, and undo it
+- Open a Bundle and see its entries
+- Convert FHIR XML to JSON with Format
+- Prepare an OperationOutcome reply, and export the flat list
+
+Part of the Dicommunication tutorial series for radiology IT, PACS administrators and biomedical engineers. Screen recording with synthetic voice-over (British English). All patients and resources in the demo are made up.
+
+Chapters:
+
+0:00 Introduction
+0:27 The FHIR Analyzer
+0:42 Loading a sample and Reading the resource
+1:06 Filtering the paths
+1:18 The structure tree and Scrubbing patient data
+1:39 Bundles
+1:50 Converting XML to JSON
+2:04 The OperationOutcome builder
+2:19 Export and Wrap-up
+
+#FHIR #HL7 #DICOM #PACS #RadiologyIT #HealthIT #Dicommunication #Interoperability
