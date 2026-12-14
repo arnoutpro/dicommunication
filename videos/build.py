@@ -61,7 +61,7 @@ def caption_text(s):
     t = (s.get('cap') or s['say']).replace('P A C S','PACS').replace('fire tab','FHIR tab').replace('seven-zip','7z')
     for a, b in [('C T ','CT '),('C T','CT'),('D I M S E','DIMSE'),('D I C O M D I R','DICOMDIR'),('U I Ds','UIDs'),('New U I D','New UID'),('Same U I D','Same UID'),
                  ('P D Fs','PDFs'),('C T head','CT head'),('I Ds','IDs'),('patient I D','patient ID'),('external patient I D','external patient ID'),('ARNPRO test bench','ARNPRO^TESTBENCH'),
-                 ('M R I','MRI'),('M R','MR'),('H L 7','HL7'),('M L L P','MLLP'),('I P','IP'),('A E','AE'),('I T','IT'),('C-echo','C-ECHO'),('C-find','C-FIND'),('C-store','C-STORE'),('C-get','C-GET'),('C D','CD'),('I D','ID')]:
+                 ('M R I','MRI'),('M R','MR'),('H L 7','HL7'),('M L L P','MLLP'),('I S Link','IS Link'),('Host I P','Host IP'),('M S H 10','MSH-10'),('M S H 7','MSH-7'),('M S H 3','MSH-3'),('O R C 1','ORC-1'),('O R C 9','ORC-9'),('O R C 5','ORC-5'),('O B R 31','OBR-31'),('O B R 25','OBR-25'),('O R C','ORC'),('O B R','OBR'),('N W','NW'),('S C','SC'),('C A','CA'),('X O','XO'),('X X','XX'),('Control I D','Control ID'),('control I D','control ID'),('virtual I P','virtual IP'),('I P','IP'),('A E','AE'),('I T','IT'),('C-echo','C-ECHO'),('C-find','C-FIND'),('C-store','C-STORE'),('C-get','C-GET'),('C D','CD'),('I D','ID')]:
         t = t.replace(a, b)
     return t
 

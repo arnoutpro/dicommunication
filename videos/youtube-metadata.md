@@ -264,7 +264,9 @@ In this video:
 - Filter the flat field list, and switch to the segment tree and the FHIR view
 - Scrub the patient data from a message, and undo it
 - Prepare an ACK reply with the ACK builder
-- Send the message with HL7 send: host, port, MLLP framing and optional rewrites
+- Send the message with HL7 send: host, port and MLLP framing
+- Sending to a Philips IS Link (Vue PACS): the listener host and port, why not to use the Control Port, and where to look afterwards
+- The rewrite options explained: new Message Control ID (MSH-10), change existing order (ORC-1: NW, SC, CA, XO, XX), Reason for Study (OBR-31) and exam status (OBR-25, ORC-5)
 - Read the ACK that comes back, and what it does and does not prove
 
 Part of the Dicommunication tutorial series for radiology IT, PACS administrators and biomedical engineers. Screen recording with synthetic voice-over (British English). All patients and messages in the demo are made up.
@@ -275,13 +277,19 @@ Chapters:
 0:29 The HL7 Analyzer
 0:45 Reading the message
 1:03 Filtering the fields
-1:14 Structure and FHIR
-1:25 Scrubbing patient data
-1:41 The ACK builder
+1:14 Structure and As FHIR
+1:26 Scrubbing patient data
+1:42 The ACK builder
 1:56 Open in HL7 send and Destination and framing
-2:16 Editing and rewriting
-2:30 Sending and The ACK
-2:49 Wrap-up
+2:16 Sending to Philips IS Link
+2:51 The message editor and Adjust before sending
+3:16 New Message Control ID (MSH-10)
+3:42 Change existing order (ORC-1)
+4:35 Reason for Study (OBR-31)
+5:09 Set exam status (OBR-25 and ORC-5)
+5:41 Choosing the options and Sending
+5:51 Reading the ACK
+6:12 Wrap-up
 
 #HL7 #DICOM #PACS #RadiologyIT #HealthIT #Dicommunication #Interoperability
 

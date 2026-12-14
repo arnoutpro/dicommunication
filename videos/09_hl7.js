@@ -26,7 +26,7 @@ module.exports = {
         await h.moveTo(p.locator('td:has-text("DOE^JANE")').first(), 1000); await h.sleep(1500);
         await p.locator('#hl7-inspect-search').fill(''); await p.locator('#hl7-inspect-search').dispatchEvent('input'); await h.sleep(500);
       }),
-    S('structure', "The Structure tab shows the same message as a tree of segments. And As F H I R converts it to a FHIR resource.",
+    S('structure', "The Structure tab shows the same message as a tree of segments. And As FHIR converts it to a FHIR resource.",
       async (p, h) => {
         await h.click(p.locator('[data-hl7-inspect-tab=structure]')); await h.sleep(2500);
         await h.click(p.locator('[data-hl7-inspect-tab=fhir]')); await h.sleep(2800);
@@ -54,18 +54,60 @@ module.exports = {
         await h.moveTo(p.locator('#hl7-port'), 900); await h.sleep(1500);
         await h.moveTo(p.locator('#hl7-mllp'), 900); await h.sleep(1800);
       }),
-    S('message', "The message is listed one segment per row. Edit a field right here, or use Add segment. Save message keeps it as a draft. And under Adjust before sending, you can rewrite fields such as the date and the message control I D.",
+    S('islink', "If you send to a Philips I S Link, the interface engine behind Vue PACS, open this note. The host and the port are the listener's Host I P and Port Number, under I S Link Configuration, Listeners. Often port ten thousand and ten. Not a virtual I P, and not a Mirth server. The Control Port, often two one one two, is not M L L P. Never send to it. After a send, look in Queues and Notifications in I S Link. The Listeners page only holds settings. And the ACK carries the name of the system that answered, in M S H 3.",
+      async (p, h) => {
+        await h.click(p.locator('summary:has-text("Sending to Philips IS Link")')); await h.sleep(2500);
+        await h.moveTo(p.locator('text=Host IP >> visible=true').first(), 1000); await h.sleep(3500);
+        await h.moveTo(p.locator('text=Control Port >> visible=true').first(), 1000); await h.sleep(4500);
+        await h.moveTo(p.locator('text=Queues & Notifications >> visible=true').first(), 1000); await h.sleep(4000);
+        await h.moveTo(p.locator('text=MSH-3 >> visible=true').first(), 1000); await h.sleep(2500);
+        await h.click(p.locator('summary:has-text("Sending to Philips IS Link")')); await h.sleep(600);
+      }),
+    S('message', "The message is listed one segment per row. Edit a field right here, or use Add segment. Save message keeps it as a draft.",
       async (p, h) => {
         await h.moveTo(p.locator('text=MSH >> visible=true').first(), 1000); await h.sleep(1500);
         await h.moveTo(p.getByRole('button', { name: 'Save message' }), 1000); await h.sleep(1200);
-        await h.click(p.locator('summary:has-text("Nothing is rewritten")')); await h.sleep(3000);
+      }),
+    S('adjust', "Now the important part. Step three, Adjust before sending. Open Fields rewritten on send. These options change fields that the message already has, just before it leaves. They never add an O R C or an O B R segment that is missing.",
+      async (p, h) => {
+        await h.click(p.locator('[data-hl7-stamps] > summary')); await h.sleep(2500);
+        await h.moveTo(p.locator('.stamp-list'), 1200); await h.sleep(3500);
+      }),
+    S('control', "First, New Message Control I D. That is M S H 10, the unique number of this one send. Many interface engines answer a repeat of the same number with an accept, and then quietly ignore it as a duplicate. So when you resend a test and nothing happens, tick this. It stamps a fresh M S H 10, and a fresh time in M S H 7, so the resend counts as a new message. It does not change any order codes.",
+      async (p, h) => {
+        await h.click(p.locator('label:has(input[name=new_control_id])')); await h.sleep(1500);
+        await h.click(p.locator('.stamp:has(input[name=new_control_id]) summary:has-text("Details")')); await h.sleep(9000);
+      }),
+    S('order', "Second, Change existing order. This is O R C 1, the order control. Untick it, and the message is sent as it is, usually a new order. Tick it, to send an update for an accession number that already exists. Pick the code. N W is a new order. S C updates the order. C A cancels it. Those three are the only ones the I S Link specification for Vue defines. X O and X X come from standard H L 7. Vue often ignores X O, while a Mirth channel in front still answers with an accept. Repeating N W is usually accepted and then skipped. The option also stamps O R C 9, the transaction time. And remember, I S Link replaces the whole segment on an update. A field that had a value, and is empty in the later message, is deleted. So always send the complete O R C and O B R, never only the fields you want to change.",
+      async (p, h) => {
+        await h.click(p.locator('label:has(input[name=change_order])')); await h.sleep(1500);
+        await h.moveTo(p.locator('select[name=orc_control]').locator('xpath=..').locator('button').first(), 1000); await h.sleep(2500);
+        await h.click(p.locator('.stamp:has(input[name=change_order]) summary:has-text("Details")')); await h.sleep(14000);
+      }),
+    S('reason', "Third, Reason for Study. This sets O B R 31 to a code, a caret, and a text. Leave both boxes empty to keep the current reason, and only repair its format. A space in the code, or an empty code, is often ignored by the receiver, so the format matters. The I S Link specification points at a DICOM tag for this field that is really the callback phone number, so check on your own system where the reason ends up. The description you see in Vue is often the study description from the images, not this field.",
+      async (p, h) => {
+        await h.click(p.locator('label:has(input[name=obr_reason_ce])')); await h.sleep(1500);
+        await h.click(p.locator('.stamp:has(input[name=obr_reason_ce]) summary:has-text("Details")')); await h.sleep(12000);
+        await h.click(p.locator('label:has(input[name=obr_reason_ce])')); await h.sleep(500);
+      }),
+    S('status', "Fourth, Set exam status. This writes O B R 25, the result status, and O R C 5, the order status. It is meant for tests only. For example, to see whether Vue skips an update to an exam that is already final. The choices are the H L 7 result statuses, such as P preliminary and F final, and for O R C 5 the I S Link values, S C scheduled and C A cancelled. It does not rewrite images that are already stored in the packs.",
+      async (p, h) => {
+        await h.click(p.locator('label:has(input[name=obr_in_progress])')); await h.sleep(1500);
+        await h.moveTo(p.locator('select[name=obr_status]').locator('xpath=..').locator('button').first(), 1000); await h.sleep(2000);
+        await h.click(p.locator('.stamp:has(input[name=obr_in_progress]) summary:has-text("Details")')); await h.sleep(10000);
+        await h.click(p.locator('label:has(input[name=obr_in_progress])')); await h.sleep(500);
+      }),
+    S('mix', "For this demonstration, I keep a new control I D, and an S C update of the order. Two options, one send.",
+      async (p, h) => {
+        await h.moveTo(p.locator('label:has(input[name=new_control_id])'), 900); await h.sleep(1000);
+        await h.moveTo(p.locator('label:has(input[name=change_order])'), 900); await h.sleep(1500);
       }),
     S('send', "Click Send H L 7.",
       async (p, h) => {
         await h.click(p.getByRole('button', { name: 'Send HL7' }));
         await p.locator('text=ACK AA >> visible=true').first().waitFor({ timeout: 15000 }); await h.sleep(600);
       }),
-    S('result', "The receiver answered with an A C K, A A, application accept. So the interface took the message. An A C K only means the message arrived and was accepted. It does not prove that the receiving system, such as the P A C S, has updated its data.",
+    S('result', "The receiver answered with an A C K, A A, application accept. So the interface took the message. An A C K only means the message arrived and was accepted. It does not prove that the receiving system, such as the P A C S, has updated its data. The details list the fields as they were sent, so you can check what was rewritten.",
       async (p, h) => { await h.moveTo(p.locator('text=ACK AA >> visible=true').first(), 1000); await h.sleep(3500); await h.click(p.locator('summary:has-text("Show details")')); await h.sleep(2500); }),
     S('outro', "That is the H L 7 tab. Read and check a message in the analyzer, and send one with H L 7 send. Thanks for watching.",
       async (p, h) => { await h.sleep(1000); }, { tail: 1.5 }),
