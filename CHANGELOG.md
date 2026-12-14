@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **About page: the TLS line is right again.** The "It does not" column said the app does not speak DICOM TLS and that DICOM traffic is not encrypted. That has been wrong since 0.19, when optional DICOM TLS was added. It now says HL7 is sent in the clear and that DICOM is encrypted only when DICOM TLS is switched on.
+
 ## 0.25.0
 
 This release renames Dicom Cleaner to Dicom Pixel Redact.
