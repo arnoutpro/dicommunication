@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.25.2
+
+This release makes two messages clearer when a PACS drops a retrieve, and adds the first real-server test reports and a test kit for IS Link.
+
+- **Clearer messages when a PACS drops a retrieve.** A PACS such as Orthanc drops a C-GET or C-MOVE from an AE Title it does not know, which looked like a plain timeout or abort. The retrieve error and the *Test connection* result now add that the calling AE Title and address may need registering on the PACS (Orthanc: `DicomModalities`).
+
+- **Quick view: the Retrieve details match the method used.** The panel always said "C-MOVE answer", showed the C-MOVE destination and warned that the PACS made no association, even when the images came by C-GET. It now says "C-GET answer", "C-MOVE answer" or both, and shows the C-MOVE destination and the warning only when C-MOVE was involved.
+
+- **Real-server test reports.** Dicommunication 0.24.0 was run against Orthanc 1.12.11 on a home server: node test, C-ECHO, C-FIND, C-GET, QIDO-RS, WADO-RS and STOW-RS, and then all PACS-facing tools. The reports, with screenshots and the re-runnable check scripts, are in `docs/test-reports/`.
 
 - **A test kit for HL7 Send against Philips IS Link.** `docs/test-reports/islink_check.py` sends one synthetic order to an IS Link test listener and changes it step by step (NW, SC, XO, an empty field, OBR-31 in three forms, OBR-25 SC, P and F, accents, then CA to cancel), asks what you saw in IS Link and Vue, and writes the test report; the guide next to it says how to run it. Nothing has been run against a real IS Link yet.
 

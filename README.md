@@ -176,6 +176,16 @@ The screenshots follow your GitHub theme (light or dark). They come from a demo 
   <img alt="Worklist: query a DMWL or serve a local worklist" src="docs/screenshots/0.14/light/worklist.png">
 </picture>
 
+## What's new in 0.25.2
+
+- **Clearer messages when a PACS drops a retrieve.** A PACS such as Orthanc drops a C-GET or C-MOVE from an AE Title it does not know, which looked like a plain timeout or abort. The retrieve error and the *Test connection* result now add that the calling AE Title and address may need registering on the PACS (Orthanc: `DicomModalities`).
+
+- **Quick view: the Retrieve details match the method used.** The panel always said "C-MOVE answer", showed the C-MOVE destination and warned that the PACS made no association, even when the images came by C-GET. It now says "C-GET answer", "C-MOVE answer" or both, and shows the C-MOVE destination and the warning only when C-MOVE was involved.
+
+- **Real-server test reports.** Dicommunication 0.24.0 was run against Orthanc 1.12.11 on a home server: node test, C-ECHO, C-FIND, C-GET, QIDO-RS, WADO-RS and STOW-RS, and then all PACS-facing tools. The reports, with screenshots and the re-runnable check scripts, are in `docs/test-reports/`.
+
+- **A test kit for HL7 Send against Philips IS Link.** `docs/test-reports/islink_check.py` sends one synthetic order to an IS Link test listener and changes it step by step (NW, SC, XO, an empty field, OBR-31 in three forms, OBR-25 SC, P and F, accents, then CA to cancel), asks what you saw in IS Link and Vue, and writes the test report; the guide next to it says how to run it. Nothing has been run against a real IS Link yet.
+
 ## What's new in 0.25.1
 
 - **Exams per day on the dashboard.** A stacked bar chart of the exams of one department per day and modality, for example radiology (Practice Settings Code `24_01`). A saved Analytics query picks the studies; the code is read from one image of each new study, because the Vue PACS ignores it in a C-FIND. Off by default, set up under *Configuration > Exams per day*. Only counts are kept.
@@ -187,6 +197,7 @@ Older releases are in [CHANGELOG.md](CHANGELOG.md).
 ## Contents
 
 - [Screenshots](#screenshots)
+- [What's new in 0.25.2](#whats-new-in-0252)
 - [What's new in 0.25.1](#whats-new-in-0251)
 - [What this is (and is not)](#what-this-is-and-is-not)
 - [Known gaps](#known-gaps)
