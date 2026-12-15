@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.25.3
+
+This release makes HL7 Send more useful for testing a listener such as Philips IS Link, based on a first real acceptance test, and adds a PowerShell version of the IS Link test kit.
 
 - **HL7 Send: saved destinations.** Save host, port, framing and the MSH-3 to MSH-6 names under a name (*Save destination*), and pick it later from *Saved destination*: the fields fill in and the message you are editing is left alone. Saving under an existing name replaces it. Stored in `hl7_destinations.json` in the data folder; API: `GET/POST /api/hl7/destinations`, `DELETE /api/hl7/destinations/{id}`.
 - **HL7 Send: application names, placeholders and better hints.** Under *Adjust before sending*, *Application names (MSH-3 to MSH-6)* sets who the message is from and for (empty fields stay as they are), because an IS Link listener ACKed a message with default names but created no order. A message, also a saved one, can now contain `{accession}`, `{patient_id}`, `{timestamp}` and `{control_id}`; they are filled in on every send, an empty accession gets a new number, a missing patient ID is an error, and the result lists the values used. Hints now also cover a CA that does not block later updates, an empty OBR-31 that does not clear the old value, the id^text split between IS Link and DICOM, and default MSH-3 to MSH-6 after an AA. API options: `msh_names`, `msh_sending_app`, `msh_sending_facility`, `msh_receiving_app`, `msh_receiving_facility`, `accession`, `patient_id`.
