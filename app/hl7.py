@@ -350,7 +350,7 @@ def send_wire_hints(message: str, ack: str = "", port: int | None = None) -> lis
         )
     elif order_id == "XO":
         hints.append(
-            "ORC-1 is XO. Philips Vue / IS Link updates an order with ORC-1 SC (NW = new, SC = update, CA = cancel). XO is often ACKed by Mirth and ignored by Vue."
+            "ORC-1 is XO. Philips Vue / IS Link updates an order with ORC-1 SC (NW = new, SC = update, CA = cancel). XO is not in that table, but on one IS Link system it was applied like SC; an engine such as Mirth in front may still ACK it and drop it."
         )
     _, reason = obr_reason(message)
     if reason and " " in reason.split("^", 1)[0] and "^" not in reason:
@@ -359,7 +359,7 @@ def send_wire_hints(message: str, ack: str = "", port: int | None = None) -> lis
         )
     elif reason and reason.startswith("^"):
         hints.append(
-            "OBR-31 has an empty identifier (^text). Many PACS read only the id. Turn on Reason for Study (OBR-31) under Adjust before sending so it becomes id^text."
+            "OBR-31 has an empty identifier (^text). Many PACS read only the id; on one IS Link system Vue wrote only the id to DICOM, so a ^text reason never arrived. Turn on Reason for Study (OBR-31) under Adjust before sending so it becomes id^text."
         )
     status = obr_status(message)
     status_id = status.split("^", 1)[0].strip().upper()

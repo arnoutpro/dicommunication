@@ -248,7 +248,7 @@ What is not built yet, or not proven yet, in rough order of how much it matters 
 
 - **DICOM TLS is new and untested against real systems.** It is optional ([see below](#dicom-tls-optional)) and has only been tried against test servers. HL7 over MLLP is still sent in the clear.
 - **Unsigned installers.** The Windows MSI and the macOS DMG are not code-signed, so SmartScreen and Gatekeeper warn the first time.
-- **Not proven against many real systems.** C-GET is tested against a pynetdicom test server, against one PACS that has no C-GET (the fallback to C-MOVE worked) and against Orthanc 1.12.11, which does offer it ([test report](docs/test-reports/2026-12-14-orthanc-1.12.11.md)); other vendors that offer C-GET are still untried. The HL7 options for Philips IS Link are on the [To verify](#to-verify) list. A table of what has been tried on which vendor is still to be written.
+- **Not proven against many real systems.** C-GET is tested against a pynetdicom test server, against one PACS that has no C-GET (the fallback to C-MOVE worked) and against Orthanc 1.12.11, which does offer it ([test report](docs/test-reports/2026-12-14-orthanc-1.12.11.md)); other vendors that offer C-GET are still untried. The HL7 options for Philips IS Link were tried once, on one acceptance system ([test report](docs/test-reports/2026-12-15-islink-acceptance.md)); what is still open is on the [To verify](#to-verify) list. A table of what has been tried on which vendor is still to be written.
 
 **DICOM**
 
@@ -279,7 +279,7 @@ In practice the split looks like this:
 - **I decide what gets built and why.** The problems come from real connectivity tickets and reading-room workflows: a node that answers C-ECHO but rejects Storage, a report stuck in Vue, a study that needs anonymizing before it leaves the hospital. I set the requirements, the order of the steps on each page, and what counts as safe.
 - **The AI writes most of the code, tests and documentation** under that direction: the FastAPI and HTMX pages, the pynetdicom and pydicom work, the design, this README and the manual.
 - **I review and test it**, and so does the test suite: about 1,080 automated tests, including ones that talk to small DICOM and HL7 servers running on the same machine. Where it matters, behaviour is checked against the standards themselves, such as the HL7 v2 code tables and the DICOM data dictionary, and against vendor documentation.
-- **Anything not yet proven on a real system says so.** For example, the HL7 send options for Philips IS Link are still on a [To verify](#to-verify) list until they have been tested on a live server.
+- **Anything not yet proven on a real system says so.** For example, the HL7 send options for Philips IS Link have been tried on one acceptance system only, and what is still open is on a [To verify](#to-verify) list.
 
 AI makes it possible for one person with domain knowledge to build a tool like this. It doesn't replace that knowledge, or the testing against real equipment before anything touches clinical data.
 
@@ -814,7 +814,7 @@ Add scheduled procedures here. If **Serve the web worklist over DICOM** is on, a
 
 `/tools/hl7-send` sends an HL7 v2 message to a TCP endpoint. It is a sender, not an analyzer: paste (or save) the pipe-delimited text and ship it. The page runs in four steps: **Destination** (a remote node's host or a typed one, port and framing, with a folded "Sending to Philips IS Link?" note), **Message** (the segment editor, Save as / **Save message**, which keeps the host, port and framing), **Adjust before sending** and **Send**.
 
-> **Not yet verified on a live IS Link.** The options below were checked against the HL7 v2 code tables and Philips' Vue PACS 12.2.8 HL7 Interface Specifications (HA1669), not against a real IS Link server. See [To verify](#to-verify) before relying on them.
+> **Tried once, on one IS Link acceptance system.** The options below were checked against the HL7 v2 code tables and Philips' Vue PACS 12.2.8 HL7 Interface Specifications (HA1669) and then run against one acceptance system ([test report](docs/test-reports/2026-12-15-islink-acceptance.md)). Several things behaved differently from the specification; they are marked below. Your IS Link may be configured differently: see [To verify](#to-verify).
 
 - **Host / port** — the HL7 **listener**, not the DICOM port. On Philips Vue, **IS Link Configuration → Listeners** shows **Port Number** (often `10010`) and **Host IP**. That Listeners page is settings, not the inbound queue. Send to that Host IP:Port. **Control Port** (often `2112`) is not MLLP. Encoding **Cp1252** matches Latin-1 for ASCII HL7.
 - **Framing** — MLLP (`0x0B` … `0x1C 0x0D`) is the default. Raw TCP is there for engines that do not wrap.
@@ -822,10 +822,10 @@ Add scheduled procedures here. If **Serve the web worklist over DICOM** is on, a
 - **ACK** — if the peer replies, the result shows the raw ACK, MSA-1 (`AA` / `AE` / `AR`), and ACK **MSH-3** (who answered). An ACK is not a promise that PACS applied an order update.
 - **Adjust before sending** — step 3, folded by default; its heading lists which rewrites are on (for example "ORC-1 → SC · OBR-25 → SC"). All four are off by default, and each shows its fields only while ticked, with the full background under **Details**. Optional stamps applied to the paste before send (they do not invent missing ORC/OBR segments):
   - **New MSH-10** — the same Message Control ID is often ACKed and ignored.
-  - **Change existing order** — stamps **ORC-1** (with the chosen order control) and **ORC-9**. Philips Vue / IS Link uses **SC** to update an order (`NW` new, `CA` cancel). **XO** is generic HL7 change; Vue often ignores it while Mirth still ACKs.
-  - **ORC-1 order control** — `SC`, `NW`, `CA` (the three the IS Link spec defines), `XO`, `XX`. UI default is **SC** (Vue). IS Link replaces the whole segment on an update, so a field left empty is deleted: send the complete ORC and OBR. JSON API still stamps `XO` unless you pass `"orc_control": "SC"`.
-  - **Reason for Study (OBR-31)** — sets OBR-31 to `code^text` from the Code and Text fields (JSON: `obr_reason_code`, `obr_reason_text`; a missing code is the text's first word). With both empty it only reformats the existing value: a spaced identifier becomes `firstword^full text`. `^text` (empty id) is filled from the text. The IS Link spec lists `(0040,2010)` for OBR-31, but that DICOM tag is Order Callback Phone Number (likely a documentation error); the reason usually lands in `(0040,1002)` or `(0032,1030)`, not confirmed for Vue. It may not be the study description you see in the Vue UI (that is often OBR-4.2 / C-STORE).
-  - **Set exam status (OBR-25 and ORC-5)** — test only. OBR-25 result status from HL7 table 0123 (`O I S A P R F C M N X`), plus `SC` as the earlier Vue test (JSON `obr_status`, default `SC`; `SC` is not a table-0123 code). ORC-5 order status from table 0038 (`SC`, `CA` as documented by IS Link, and `IP`, `CM`, `HD`, `DC`; JSON `orc_status`, default empty = leave ORC-5 as it is). OBR-25 is **result status**, not Vue’s ORC-1 SC.
+  - **Change existing order** — stamps **ORC-1** (with the chosen order control) and **ORC-9**. Philips Vue / IS Link uses **SC** to update an order (`NW` new, `CA` cancel). **XO** is generic HL7 change and is not in the IS Link table, but on the system tested it was **applied** like SC. An engine such as Mirth in front of IS Link may still ACK it and drop it.
+  - **ORC-1 order control** — `SC`, `NW`, `CA` (the three the IS Link spec defines), `XO`, `XX`. UI default is **SC** (Vue). IS Link replaces the whole segment on an update, so send the complete ORC and OBR. On the system tested an entirely empty OBR-31 did **not** delete the old value; an empty component inside a non-empty OBR-31 (`^text`) did replace it. JSON API still stamps `XO` unless you pass `"orc_control": "SC"`.
+  - **Reason for Study (OBR-31)** — sets OBR-31 to `code^text` from the Code and Text fields (JSON: `obr_reason_code`, `obr_reason_text`; a missing code is the text's first word). With both empty it only reformats the existing value: a spaced identifier becomes `firstword^full text`. `^text` (empty id) is filled from the text. The IS Link spec lists `(0040,2010)` for OBR-31, but that DICOM tag is Order Callback Phone Number (a documentation error). On the system tested IS Link kept the id and the text (VAL ID and VAL TEXT), but Vue wrote **only the id**, the first component, to the private tag `(07a3,1018)` (Tamar Study Reason); `(0040,1002)`, `(0032,1030)` and `(0040,2010)` were not set, and `^text` (empty id) did not reach DICOM at all, so put the reason in the id. It may not be the study description you see in the Vue UI (that is often OBR-4.2 / C-STORE).
+  - **Set exam status (OBR-25 and ORC-5)** — test only. OBR-25 result status from HL7 table 0123 (`O I S A P R F C M N X`), plus `SC` as the earlier Vue test (JSON `obr_status`, default `SC`; `SC` is not a table-0123 code). ORC-5 order status from table 0038 (`SC`, `CA` as documented by IS Link, and `IP`, `CM`, `HD`, `DC`; JSON `orc_status`, default empty = leave ORC-5 as it is). OBR-25 is **result status**, not Vue’s ORC-1 SC. On the system tested OBR-25 `SC`, `P` and `F` changed neither the order status nor `(4008,0212)`, which was never present.
 - The Send result repeats MSH-10, MSH-5/MSH-6, ORC-1, OBR-25, and OBR-31 as they went on the wire, plus a Hint when the ACK is likely not a PACS update.
 - Saved drafts live in `hl7_messages.json` next to config.
 
@@ -840,22 +840,27 @@ The ACK you see is from **whoever answers on Host/Port**. **IS Link Configuratio
 3. Look at **Queues & Notifications**, not the Listeners form:
    - **Message appears** — routing worked. Then ORC-1 **SC**, accession, OBR-31 can matter.
    - **Still empty, connection refused / timeout** — wrong Host IP, Listener down, or this workstation cannot reach that VLAN.
-   - **Still empty, but you got an ACK** — ACK **MSH-3** is who answered. If it is Mirth/IBE, Host is not this IS Link. **MSH-5 / MSH-6** must match what IS Link accepts; Mirth often rewrites those. Encoding **Cp1252** is fine for ASCII ORM.
+   - **Still empty, but you got an ACK** — ACK **MSH-3** is who answered. If it is Mirth/IBE, Host is not this IS Link. **MSH-5 / MSH-6** must match what IS Link accepts; Mirth often rewrites those. On the system tested the defaults `ISLINK` / `VUE` were ACKed with `AA` (MSH-3 `ISLINK`) yet no order appeared; with the application and facility names of a message the site's own system really sends it worked at once. Copy MSH-3 to MSH-6 from a real message. Encoding **Cp1252** is fine for ASCII ORM.
 4. You do not need Mirth for that test. If you later get Mirth access: Message Browser received → transformed → **sent** to this IS Link Host IP:Port.
-5. Vue IS Link order control is **NW** (new), **SC** (update), **CA** (cancel). **XO is not in that table.**
+5. Vue IS Link order control is **NW** (new), **SC** (update), **CA** (cancel). **XO is not in that table** (but was applied on the system tested).
 6. Match the accession Vue already has: **ORC-3 / OBR-3** (filler / order number) and often **OBR-18**.
-7. **OBR-31** is the reason for the study: DICOM `(0040,1002)` Reason for the Requested Procedure or `(0032,1030)` Reason for Study (the IS Link spec's `(0040,2010)` is Order Callback Phone Number in DICOM, likely a documentation error). The text you stare at in Vue is often **Study Description** from the images (C-STORE) or **OBR-4.2**, not OBR-31.
+7. **OBR-31** is the reason for the study: in DICOM, Vue wrote the id (first component) to `(07a3,1018)` on the system tested; the standard tags `(0040,1002)` and `(0032,1030)` were not set (the IS Link spec's `(0040,2010)` is Order Callback Phone Number in DICOM, a documentation error). The text you stare at in Vue is often **Study Description** from the images (C-STORE) or **OBR-4.2**, not OBR-31.
 8. Updating an existing study may also need Vue’s **ZDS** Study Instance UID. **HL7-PACS Field Mapping** in this same tree decides which ORM fields actually overwrite.
 
 ### To verify
 
-The HL7 send options were checked against the HL7 v2 code tables (0119, 0038, 0123) and Philips' *Vue PACS 12.2.8 HL7 Interface Specifications* (HA1669), but not yet against a live IS Link server. Test these on a real IS Link, and update the page, Help and this README with what you find. The kit for that run is in `docs/test-reports/`: [`islink_check.py`](docs/test-reports/islink_check.py) sends a series of synthetic orders and writes the report, and [the guide](docs/test-reports/islink-test-guide.md) says how to run it and what to look at:
+The HL7 send options were checked against the HL7 v2 code tables (0119, 0038, 0123) and Philips' *Vue PACS 12.2.8 HL7 Interface Specifications* (HA1669), and then tried once on one IS Link acceptance system: see the [test report](docs/test-reports/2026-12-15-islink-acceptance.md). The kit for such a run is in `docs/test-reports/`: [`islink_check.py`](docs/test-reports/islink_check.py) (Python) and [`islink_check.ps1`](docs/test-reports/islink_check.ps1) (PowerShell, nothing to install) send a series of synthetic orders and write the report, [`islink_dicom_check.ps1`](docs/test-reports/islink_dicom_check.ps1) adds the imaging run that reads the DICOM tags, and [the guide](docs/test-reports/islink-test-guide.md) says how to run them. Result of that run:
 
-- [ ] **ORC-1 `SC` updates an existing order**, and an ORM with **`XO`** is ignored (ACKed but not applied). Check in Queues & Notifications and in Vue.
-- [ ] **Empty fields are deleted on an update.** HA1669 says IS Link replaces the whole segment, so a field that had a value and is empty in a later message is removed. Send an `SC` update with one OBR field left empty and see whether Vue loses it.
-- [ ] **Where OBR-31 lands in DICOM:** `(0040,1002)` Reason for the Requested Procedure, `(0032,1030)` Reason for Study, or `(0040,2010)` as HA1669 lists (which is Order Callback Phone Number in DICOM).
-- [ ] **What Vue does with OBR-25 `SC`** (not an HL7 result status) compared with a table-0123 code such as `P` or `F`, and whether it shows up in Interpretation Status ID `(4008,0212)`.
-- [ ] **The site-specific IS Link notes:** listener Port Number `10010`, Control Port `2112` not being MLLP, and Encoding `Cp1252`. These come from one site's configuration, not from the specification.
+- [x] **ORC-1 `SC` updates an existing order**: yes. An ORM with **`XO`** is **not** ignored: it was applied like `SC`.
+- [x] **Empty fields are deleted on an update**: not for an entirely empty OBR-31, whose old value stayed. `^text` replaced both components.
+- [x] **Where OBR-31 lands in DICOM**: the id (first component) in the private tag `(07a3,1018)`. Not in `(0040,1002)`, `(0032,1030)` or `(0040,2010)`.
+- [x] **What Vue does with OBR-25 `SC`** compared with `P` or `F`: nothing visible. The order status did not change and `(4008,0212)` was never present.
+- [x] **The site-specific IS Link notes:** listener port `10010` took MLLP and Cp1252 accents survived. The Control Port was not tried. MSH-5/MSH-6 must be copied from a real message: the defaults were ACKed and then ignored.
+
+Still open:
+
+- [ ] **`CA` on an exam that already has images.** The order was cancelled but the exam stayed *Read*. Whether `CA` with ORC-5 `CA` changes that is not tested.
+- [ ] **Other systems.** The above comes from one configuration and one run. Other IS Link or Vue versions, listeners and HL7-PACS field mappings may differ, and only OBR-31 was tried for empty fields.
 
 ```bash
 curl -s -X POST http://127.0.0.1:8080/api/tools/hl7-send/run \

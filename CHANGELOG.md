@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **HL7 Send against Philips IS Link, first real test.** The options were run once against an IS Link acceptance system ([report](docs/test-reports/2026-12-15-islink-acceptance.md)). `XO` was applied, not ignored. An entirely empty OBR-31 did not delete the old value. Vue wrote only the first component of OBR-31 to the private tag `(07a3,1018)`, and OBR-25 had no visible effect. A wrong MSH-5/MSH-6 was ACKed and then ignored. The README, the HL7 Send page and its hints now say so.
+- **PowerShell versions of the IS Link test kit** (`islink_check.ps1`, `islink_dicom_check.ps1`) for machines where Python cannot be installed; the second one guides the imaging run step by step.
+
 ## 0.25.2
 
 This release makes two messages clearer when a PACS drops a retrieve, and adds the first real-server test reports and a test kit for IS Link.

@@ -66,6 +66,7 @@
         <li>The <strong>Control Port</strong> (often <code>2112</code>) is not MLLP; don't send to it.</li>
         <li>After a send, look in <strong>Queues &amp; Notifications</strong>; the Listeners page is settings, not the queue. Start the Listener process if IS Link asks.</li>
         <li>The ACK's MSH-3 says who answered. Encoding Cp1252 matches Latin-1 for ASCII HL7.</li>
+        <li>MSH-3 to MSH-6 must be what the listener is configured for. A wrong value can still get an <code>AA</code> and then be ignored, so copy them from a message your own system really sends.</li>
       </ul>
       <p class="hint"><a href="/manual.pdf" target="_blank" rel="noopener noreferrer">More in the manual (PDF)</a></p>
     </details>
@@ -151,8 +152,8 @@
           </div>
           <details class="stamp-more"><summary>Details</summary>
             <p>Overwrites ORC-1 with the code above and stamps ORC-9 (transaction time). It won't add an ORC if the message has none. Repeating NW (new) is usually ACKed and skipped.</p>
-            <p>The IS Link specification for Vue 12.2.8 defines only NW (add), SC (update) and CA (cancel). In standard HL7, SC means "status changed" and XO is the change request; Vue often ignores XO while Mirth still ACKs.</p>
-            <p><strong>IS Link replaces the whole segment on an update:</strong> a field that had a value and is empty in a later message is deleted. Send the complete ORC and OBR, not only the fields you want to change.</p>
+            <p>The IS Link specification for Vue 12.2.8 defines only NW (add), SC (update) and CA (cancel). In standard HL7, SC means "status changed" and XO is the change request; on the one IS Link system tested, XO was applied like SC, although it is not in that table. An engine such as Mirth in front may still ACK it and drop it.</p>
+            <p><strong>IS Link replaces the whole segment on an update:</strong> send the complete ORC and OBR, not only the fields you want to change. On the system tested an entirely empty OBR-31 did not delete the old value, while an empty component inside it (<code>^text</code>) replaced it.</p>
           </details>
         </div>
 
@@ -174,7 +175,7 @@
           </div>
           <details class="stamp-more"><summary>Details</summary>
             <p>OBR-31 is a CE of <code>id^text</code>. A space in the identifier, or an empty id (<code>^text</code>), is often ignored; with both fields empty the existing value is rewritten to <code>firstword^full text</code>. HL7 delimiters (<code>| ^ ~ \ &amp;</code>) typed here become spaces. In HL7 2.3.1, which IS Link uses, OBR-31 is a CE (identifier^text^coding system).</p>
-            <p>The IS Link specification lists DICOM (0040,2010) for OBR-31, but in DICOM that tag is Order Callback Phone Number, so that looks like an error in the document. The reason for a study is (0040,1002) Reason for the Requested Procedure or (0032,1030) Reason for Study; which one Vue fills is not confirmed. The description in the Vue UI is often Study Description from the images (C-STORE) or OBR-4.2, not this field.</p>
+            <p>The IS Link specification lists DICOM (0040,2010) for OBR-31, but in DICOM that tag is Order Callback Phone Number, so that looks like an error in the document. On the one IS Link system tested, Vue wrote only the id (the first component) to the private tag (07a3,1018), not to (0040,1002) or (0032,1030), so a <code>^text</code> reason never reached DICOM. The description in the Vue UI is often Study Description from the images (C-STORE) or OBR-4.2, not this field.</p>
           </details>
         </div>
 
