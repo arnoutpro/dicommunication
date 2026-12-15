@@ -1355,6 +1355,12 @@ function initHl7Form(scope) {
   const value = (name) => (form.elements.namedItem(name)?.value || "").trim();
   // What each rewrite will do, in the words the result uses.
   const describe = {
+    names: () => {
+      const parts = [["MSH-3", "msh_sending_app"], ["MSH-4", "msh_sending_facility"], ["MSH-5", "msh_receiving_app"], ["MSH-6", "msh_receiving_facility"]]
+        .filter(([, field]) => value(field))
+        .map(([label, field]) => `${label} → ${value(field)}`);
+      return parts.length ? parts.join(", ") : "MSH-3 to MSH-6 (nothing set)";
+    },
     control: () => "New MSH-10",
     order: () => `ORC-1 → ${value("orc_control")}`,
     reason: () => {
