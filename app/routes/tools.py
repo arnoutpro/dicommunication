@@ -146,6 +146,13 @@ def _hl7_page(
     orc_status: str = "",
     obr_reason_code: str = "",
     obr_reason_text: str = "",
+    msh_names: bool = False,
+    msh_sending_app: str = "",
+    msh_sending_facility: str = "",
+    msh_receiving_app: str = "",
+    msh_receiving_facility: str = "",
+    accession: str = "",
+    patient_id: str = "",
     status_code: int = 200,
 ):
     tool = get_tool("hl7-send")
@@ -179,6 +186,13 @@ def _hl7_page(
             hl7_orc_status=orc_status,
             hl7_obr_reason_code=obr_reason_code,
             hl7_obr_reason_text=obr_reason_text,
+            hl7_msh_names=msh_names,
+            hl7_msh_sending_app=msh_sending_app,
+            hl7_msh_sending_facility=msh_sending_facility,
+            hl7_msh_receiving_app=msh_receiving_app,
+            hl7_msh_receiving_facility=msh_receiving_facility,
+            hl7_accession=accession,
+            hl7_patient_id=patient_id,
             remote_id=remote_id,
         ),
         status_code=status_code,
@@ -203,6 +217,13 @@ def hl7_send_run(
     orc_status: str = Form(""),
     obr_reason_code: str = Form(""),
     obr_reason_text: str = Form(""),
+    msh_names: str | None = Form(None),
+    msh_sending_app: str = Form(""),
+    msh_sending_facility: str = Form(""),
+    msh_receiving_app: str = Form(""),
+    msh_receiving_facility: str = Form(""),
+    accession: str = Form(""),
+    patient_id: str = Form(""),
 ):
     options = {
         "host": host,
@@ -218,6 +239,13 @@ def hl7_send_run(
         "orc_status": orc_status,
         "obr_reason_code": obr_reason_code,
         "obr_reason_text": obr_reason_text,
+        "msh_names": _as_bool(msh_names),
+        "msh_sending_app": msh_sending_app,
+        "msh_sending_facility": msh_sending_facility,
+        "msh_receiving_app": msh_receiving_app,
+        "msh_receiving_facility": msh_receiving_facility,
+        "accession": accession,
+        "patient_id": patient_id,
     }
     try:
         result = execute_tool(request, "hl7-send", remote_id or None, options)
@@ -253,6 +281,13 @@ def hl7_send_run(
             orc_status=orc_status,
             obr_reason_code=obr_reason_code,
             obr_reason_text=obr_reason_text,
+            msh_names=_as_bool(msh_names),
+            msh_sending_app=msh_sending_app,
+            msh_sending_facility=msh_sending_facility,
+            msh_receiving_app=msh_receiving_app,
+            msh_receiving_facility=msh_receiving_facility,
+            accession=accession,
+            patient_id=patient_id,
             status_code=exc.status_code,
         )
     if _hx(request):
@@ -279,6 +314,13 @@ def hl7_send_run(
         orc_status=orc_status,
         obr_reason_code=obr_reason_code,
         obr_reason_text=obr_reason_text,
+        msh_names=_as_bool(msh_names),
+        msh_sending_app=msh_sending_app,
+        msh_sending_facility=msh_sending_facility,
+        msh_receiving_app=msh_receiving_app,
+        msh_receiving_facility=msh_receiving_facility,
+        accession=accession,
+        patient_id=patient_id,
     )
 
 

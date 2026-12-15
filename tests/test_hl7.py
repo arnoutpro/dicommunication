@@ -11,6 +11,7 @@ from app.hl7 import (
     ORC_CONTROL_CODES,
     ORC_STATUS_CODES,
     display_hl7,
+    fill_placeholders,
     msh_control_id,
     msh_field,
     msa_ack_code,
@@ -23,6 +24,7 @@ from app.hl7 import (
     sample_adt_a01,
     send_hl7,
     send_wire_hints,
+    stamp_msh_names,
     stamp_new_control_id,
     stamp_obr_reason,
     stamp_obr_reason_ce_text,
@@ -556,9 +558,13 @@ def test_hl7_page_has_resend_hint(client) -> None:
     assert b"</span>Adjust before sending</h2>" in page.content
     assert b'<details class="stamps" data-hl7-stamps>' in page.content
     assert b"data-hl7-stamps-summary" in page.content
-    assert page.content.count(b'<details class="stamp-more">') == 4
+    assert page.content.count(b'<details class="stamp-more">') == 6
     # Every option is off by default, so their fields start hidden.
-    assert page.content.count(b"data-stamp-fields hidden") == 3
+    assert page.content.count(b"data-stamp-fields hidden") == 4
+    assert b'name="msh_names"' in page.content
+    assert b'name="msh_receiving_app"' in page.content
+    assert b'name="accession"' in page.content
+    assert b'name="patient_id"' in page.content
     assert b"Queues" in page.content
     assert b"MSH-3 says who answered" in page.content
     assert b"10010" in page.content
@@ -697,3 +703,92 @@ def test_hl7_tool_only_writes_codes_from_the_tables() -> None:
         assert orc_status(sent) == original_orc5  # unknown ORC-5 is left alone
     finally:
         server.close()
+
+
+def test_fill_placeholders_and_missing_patient_id() -> None:
+    template = "MSH|^~\\&|A|B|C|D|{timestamp}||ORM^O01|{control_id}|P|2.4\rPID|||{patient_id}\rOBR|1|{accession}^CS"
+    filled, used = fill_placeholders(
+        template, accession="123", patient_id="PT9", timestamp="20260101000000", control_id="C1"
+    )
+    assert "{" not in filled
+    assert filled.endswith("OBR|1|123^CS")
+    assert msh_control_id(filled) == "C1"
+    assert used == {"accession": "123", "patient_id": "PT9", "timestamp": "20260101000000", "control_id": "C1"}
+    # accession is made from the clock when empty; delimiters in a value become spaces
+    auto, values = fill_placeholders("OBR|1|{accession}", accession="")
+    assert values["accession"].isdigit() and len(values["accession"]) == 12
+    assert fill_placeholders("OBR|1|{accession}", accession="a|b^c")[0] == "OBR|1|a b c"
+    # a patient ID is never invented
+    try:
+        fill_placeholders("PID|||{patient_id}")
+    except ValueError as exc:
+        assert "patient ID" in str(exc)
+    else:
+        raise AssertionError("expected ValueError")
+    # nothing to do, and other braces untouched
+    assert fill_placeholders("NTE|1||{other}") == ("NTE|1||{other}", {})
+
+
+def test_stamp_msh_names_only_sets_what_is_given() -> None:
+    message = "MSH|^~\\&|A|B|C|D|20260101||ORM^O01|M1|P|2.4\rPID|||1"
+    out = stamp_msh_names(message, sending_app="HIS", receiving_app="LISTEN|X")
+    assert msh_field(out, 3) == "HIS"
+    assert msh_field(out, 4) == "B"
+    assert msh_field(out, 5) == "LISTEN X"
+    assert msh_field(out, 6) == "D"
+    assert out.endswith("PID|||1")
+    assert stamp_msh_names(message) == message
+
+
+def test_send_wire_hints_from_islink_findings() -> None:
+    clear = send_wire_hints(_orm(orc="SC", reason="", status="SC"))
+    assert any("did not delete the old reason" in hint for hint in clear)
+    both = send_wire_hints(_orm(orc="SC", reason="CODE^Some text", status="SC"))
+    assert any("(07a3,1018)" in hint for hint in both)
+    cancel = send_wire_hints(_orm(orc="CA", reason="CODE", status="SC"))
+    assert any("ORC-1 is CA" in hint for hint in cancel)
+    defaults = "MSH|^~\\&|DICOMM|ARNPRO|ISLINK|VUE|20260101||ORM^O01|M1|P|2.4\rORC|NW|1\rOBR|1|1"
+    ack = "MSH|^~\\&|ISLINK|X|||2026||ACK|M1|P|2.4\rMSA|AA|M1"
+    assert any("look like defaults" in hint for hint in send_wire_hints(defaults, ack=ack))
+    real = defaults.replace("DICOMM|ARNPRO|ISLINK|VUE", "SENDER|SITE|LISTEN|FAC")
+    assert not any("look like defaults" in hint for hint in send_wire_hints(real, ack=ack))
+
+
+def test_send_tool_fills_placeholders_and_names(client) -> None:
+    template = (
+        "MSH|^~\\&|OLD|OLD|OLD|OLD|{timestamp}||ORM^O01|{control_id}|P|2.4\r"
+        "PID|||{patient_id}\rORC|NW|{accession}^CS\rOBR|1|{accession}^CS"
+    )
+    ack = "MSH|^~\\&|R|F\rMSA|AA|MSG00001"
+    port, received, thread, server = _serve_mllp_once(ack)
+    try:
+        posted = client.post(
+            "/tools/hl7-send/run",
+            data={
+                "host": "127.0.0.1",
+                "port": str(port),
+                "message": template,
+                "mllp": "mllp",
+                "msh_names": "on",
+                "msh_sending_app": "HIS",
+                "msh_receiving_app": "LISTEN",
+                "accession": "4711",
+                "patient_id": "PT1",
+            },
+        )
+        thread.join(timeout=2)
+    finally:
+        server.close()
+    assert posted.status_code == 200
+    assert b"accession = 4711" in posted.content
+    sent = received.get("raw", b"").decode("latin-1")
+    assert "{" not in sent
+    assert "|HIS|OLD|LISTEN|OLD|" in sent
+    assert "ORC|NW|4711^CS" in sent
+    assert "PID|||PT1" in sent
+
+    missing = client.post(
+        "/tools/hl7-send/run",
+        data={"host": "127.0.0.1", "port": "9", "message": template, "mllp": "mllp"},
+    )
+    assert b"Enter a patient ID" in missing.content

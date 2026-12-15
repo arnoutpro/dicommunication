@@ -133,6 +133,77 @@ def stamp_new_control_id(
     return "\r".join(segments)
 
 
+PLACEHOLDER_NAMES = ("accession", "patient_id", "timestamp", "control_id")
+
+
+def message_placeholders(message: str) -> list[str]:
+    """Which of {accession}, {patient_id}, {timestamp} and {control_id} the message uses."""
+    return [name for name in PLACEHOLDER_NAMES if "{" + name + "}" in message]
+
+
+def _clean_value(value: str) -> str:
+    return " ".join((value or "").translate(_HL7_DELIMITERS).split())
+
+
+def fill_placeholders(
+    message: str,
+    *,
+    accession: str = "",
+    patient_id: str = "",
+    timestamp: str | None = None,
+    control_id: str | None = None,
+) -> tuple[str, dict[str, str]]:
+    """Replace {accession}, {patient_id}, {timestamp} and {control_id}.
+
+    An empty accession gets a number made from the clock, so every send is a
+    new order. A patient ID is never invented: if the message asks for one and
+    none is given, this raises ValueError. Other braces are left alone.
+    Returns the message and the values that were used.
+    """
+    used = message_placeholders(message)
+    if not used:
+        return message, {}
+    now = datetime.now(timezone.utc)
+    stamp = timestamp or now.strftime("%Y%m%d%H%M%S")
+    values = {
+        "accession": _clean_value(accession) or now.strftime("%y%m%d%H%M%S"),
+        "patient_id": _clean_value(patient_id),
+        "timestamp": stamp,
+        "control_id": control_id or new_message_control_id(timestamp=stamp),
+    }
+    if "patient_id" in used and not values["patient_id"]:
+        raise ValueError("The message has {patient_id}. Enter a patient ID under Placeholders.")
+    out = message
+    for name in used:
+        out = out.replace("{" + name + "}", values[name])
+    return out, {name: values[name] for name in used}
+
+
+def stamp_msh_names(
+    message: str,
+    *,
+    sending_app: str = "",
+    sending_facility: str = "",
+    receiving_app: str = "",
+    receiving_facility: str = "",
+) -> str:
+    """Set MSH-3 to MSH-6. An empty value leaves that field as it is."""
+    segments = _segments(message)
+    if not segments or not segments[0].startswith("MSH"):
+        return normalize_hl7(message)
+    msh = segments[0]
+    sep = msh[3] if len(msh) > 3 else "|"
+    fields = msh.split(sep)
+    while len(fields) < 6:
+        fields.append("")
+    for index, value in ((2, sending_app), (3, sending_facility), (4, receiving_app), (5, receiving_facility)):
+        value = _clean_value(value)
+        if value:
+            fields[index] = value
+    segments[0] = sep.join(fields)
+    return "\r".join(segments)
+
+
 def orc_order_control(message: str) -> str:
     for seg in _segments(message):
         if seg.startswith("ORC|"):
@@ -366,6 +437,30 @@ def send_wire_hints(message: str, ack: str = "", port: int | None = None) -> lis
     if status_id in {"COMPLETED", "COMPLETE", "CM"}:
         hints.append(
             f"OBR-25 is {status}. Vue may still skip a finished exam. Set exam status (OBR-25 to SC) under Adjust before sending as a test — that is not the same as ORC-1 SC."
+        )
+    if order_id == "CA":
+        hints.append(
+            "ORC-1 is CA (cancel). On one IS Link system a cancelled order still took later updates, and an exam that was already read stayed read. Check the exam in Vue before relying on a cancel."
+        )
+    obr_fields, reason_value = obr_reason(message)
+    if obr_fields and reason_value == "" and order_id in {"SC", "XO"}:
+        hints.append(
+            "OBR-31 is empty. On one IS Link system an entirely empty OBR-31 did not delete the old reason. To clear it, send ^text (an empty first component with some text)."
+        )
+    elif reason_value and "^" in reason_value and not reason_value.startswith("^") and reason_value.split("^", 1)[1].strip():
+        hints.append(
+            "OBR-31 has id^text. On one IS Link system the id went to IS Link and the DICOM tag (07a3,1018); the text stayed in IS Link only (it was not in DICOM)."
+        )
+    sender_app = msh_field(message, 3)
+    receiver_app = msh_field(message, 5)
+    if (
+        ack.strip()
+        and msa_ack_code(ack) in {"AA", "CA"}
+        and any(seg.startswith("OBR|") for seg in _segments(message))
+        and (sender_app.upper() in {"DICOMM", "ISLINK", "TEST"} or receiver_app.upper() in {"ISLINK", "VUE", "RECVAPP"})
+    ):
+        hints.append(
+            "ACK AA, but MSH-3 to MSH-6 look like defaults. A listener often ACKs any well-formed message and only creates an order for the application and facility names it is configured for. Copy MSH-3 to MSH-6 from a real order your HIS sends, or set them under Adjust before sending."
         )
     return hints
 

@@ -12,6 +12,7 @@ from app.hl7 import (
     ORC_CONTROL_CODES,
     ORC_STATUS_CODES,
     display_hl7,
+    fill_placeholders,
     latin1_replaced,
     msh_control_id,
     msh_field,
@@ -24,6 +25,7 @@ from app.hl7 import (
     orc_transaction_time,
     send_hl7,
     send_wire_hints,
+    stamp_msh_names,
     stamp_new_control_id,
     stamp_obr_reason,
     stamp_obr_status,
@@ -50,6 +52,10 @@ def _send_notes(message: str) -> str:
     control_id = msh_control_id(message)
     if control_id:
         bits.append(f"MSH-10 {control_id}")
+    send_app = msh_field(message, 3)
+    send_fac = msh_field(message, 4)
+    if send_app or send_fac:
+        bits.append(f"MSH-3/4 {send_app}/{send_fac}")
     recv_app = msh_field(message, 5)
     if recv_app:
         bits.append(f"MSH-5 {recv_app}")
@@ -136,6 +142,13 @@ class Hl7SendTool(BaseTool):
             orc_status_code = ""
         obr_reason_code = str(options.get("obr_reason_code") or "")
         obr_reason_text = str(options.get("obr_reason_text") or "")
+        msh_names = _flag(options.get("msh_names"), default=False)
+        msh_sending_app = str(options.get("msh_sending_app") or "")
+        msh_sending_facility = str(options.get("msh_sending_facility") or "")
+        msh_receiving_app = str(options.get("msh_receiving_app") or "")
+        msh_receiving_facility = str(options.get("msh_receiving_facility") or "")
+        accession = str(options.get("accession") or "")
+        patient_id = str(options.get("patient_id") or "")
 
         if not host:
             return ToolResult(
@@ -169,6 +182,26 @@ class Hl7SendTool(BaseTool):
                 summary="HL7 v2 messages start with an MSH segment.",
                 remote_name=endpoint,
             )
+        try:
+            normalized, placeholder_values = fill_placeholders(
+                normalized, accession=accession, patient_id=patient_id
+            )
+        except ValueError as exc:
+            return ToolResult(
+                tool_id=self.id,
+                tool_name=self.name,
+                ok=False,
+                summary=str(exc),
+                remote_name=endpoint,
+            )
+        if msh_names:
+            normalized = stamp_msh_names(
+                normalized,
+                sending_app=msh_sending_app,
+                sending_facility=msh_sending_facility,
+                receiving_app=msh_receiving_app,
+                receiving_facility=msh_receiving_facility,
+            )
         if new_control_id:
             normalized = stamp_new_control_id(normalized)
         if change_order:
@@ -182,6 +215,9 @@ class Hl7SendTool(BaseTool):
                 normalized = stamp_orc_status(normalized, orc_status_code)
 
         steps: list[ToolStep] = []
+        if placeholder_values:
+            filled = ", ".join(f"{name} = {value}" for name, value in placeholder_values.items())
+            steps.append(ToolStep(name="Placeholders", ok=True, message=f"Filled in: {filled}"))
         connect_started = time.perf_counter()
         try:
             ack = send_hl7(host, port, normalized, timeout=timeout, mllp=mllp)

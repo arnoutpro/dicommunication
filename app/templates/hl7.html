@@ -118,6 +118,52 @@
       <div class="stamp-list">
         <div class="stamp">
           <label class="stamp-field-title">
+            <input type="checkbox" name="msh_names" value="on" {% if hl7_msh_names %}checked{% endif %} data-stamp="names">
+            Application names (MSH-3 to MSH-6)
+            {{ tip("Sets who the message says it is from and for. A listener often ACKs any message but only creates an order for the names it is set up to accept.") }}
+          </label>
+          <div class="stamp-sub stamp-sub-pair" data-stamp-fields{% if not hl7_msh_names %} hidden{% endif %}>
+            <label>
+              MSH-3 sending application
+              <input name="msh_sending_app" value="{{ hl7_msh_sending_app|default('') }}" placeholder="Leave empty to keep" maxlength="64" spellcheck="false">
+            </label>
+            <label>
+              MSH-4 sending facility
+              <input name="msh_sending_facility" value="{{ hl7_msh_sending_facility|default('') }}" placeholder="Leave empty to keep" maxlength="64" spellcheck="false">
+            </label>
+            <label>
+              MSH-5 receiving application
+              <input name="msh_receiving_app" value="{{ hl7_msh_receiving_app|default('') }}" placeholder="Leave empty to keep" maxlength="64" spellcheck="false">
+            </label>
+            <label>
+              MSH-6 receiving facility
+              <input name="msh_receiving_facility" value="{{ hl7_msh_receiving_facility|default('') }}" placeholder="Leave empty to keep" maxlength="64" spellcheck="false">
+            </label>
+          </div>
+          <details class="stamp-more"><summary>Details</summary>
+            <p>Empty fields are left as they are. On one IS Link system the listener ACKed (AA) a message with default names but created no order; it only accepted the names its site was set up with. Copy the four values from a real message your own information system sends.</p>
+          </details>
+        </div>
+
+        <div class="stamp">
+          <p class="stamp-field-title">Placeholders in the message</p>
+          <div class="stamp-sub stamp-sub-pair">
+            <label>
+              Accession number
+              <input name="accession" value="{{ hl7_accession|default('') }}" placeholder="Empty: a new number each send" maxlength="64" spellcheck="false">
+            </label>
+            <label>
+              Patient ID
+              <input name="patient_id" value="{{ hl7_patient_id|default('') }}" placeholder="Needed when the message has {patient_id}" maxlength="64" spellcheck="false">
+            </label>
+          </div>
+          <details class="stamp-more"><summary>Details</summary>
+            <p>Write <code>{accession}</code>, <code>{patient_id}</code>, <code>{timestamp}</code> or <code>{control_id}</code> in a message, also in a saved one, and it is filled in on every send. The result shows the values used. Use the same accession to update an order you created earlier (NW, then SC, XO or CA). Other text in braces is left alone. Keep a message with real patient or site data out of anything you share; it is stored only on this computer.</p>
+          </details>
+        </div>
+
+        <div class="stamp">
+          <label class="stamp-field-title">
             <input type="checkbox" name="new_control_id" value="on" {% if hl7_new_control_id %}checked{% endif %} data-stamp="control">
             New Message Control ID (MSH-10)
             {{ tip("Stamps a fresh MSH-10 and MSH-7 so a resend counts as a new message.") }}
