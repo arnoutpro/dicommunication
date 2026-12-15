@@ -13,6 +13,7 @@ from app.applog import log_path, read_tail
 from app.echo_board import run_all as run_echo_board
 from app.echo_board import snapshot as echo_board_snapshot
 from app.models import (
+    Hl7Destination,
     Hl7Message,
     LocalAE,
     LoggingSettings,
@@ -91,6 +92,24 @@ def api_add_hl7_message(request: Request, message: Hl7Message):
 def api_delete_hl7_message(request: Request, message_id: str):
     request.app.state.store.delete_hl7_message(message_id)
     return JSONResponse({"ok": True, "id": message_id})
+
+
+@router.get("/api/hl7/destinations")
+def api_hl7_destinations(request: Request):
+    return request.app.state.store.list_hl7_destinations()
+
+
+@router.post("/api/hl7/destinations", status_code=201)
+def api_save_hl7_destination(request: Request, destination: Hl7Destination):
+    return request.app.state.store.save_hl7_destination(
+        destination.model_copy(update={"id": new_record_id(), "created_at": utc_now()})
+    )
+
+
+@router.delete("/api/hl7/destinations/{destination_id}")
+def api_delete_hl7_destination(request: Request, destination_id: str):
+    request.app.state.store.delete_hl7_destination(destination_id)
+    return JSONResponse({"ok": True, "id": destination_id})
 
 
 @router.get("/api/config")

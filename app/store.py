@@ -15,6 +15,7 @@ from pydantic import BaseModel, ValidationError
 
 from app.models import (
     AppConfig,
+    Hl7Destination,
     Hl7Message,
     LoggingSettings,
     RemoteNode,
@@ -111,6 +112,7 @@ class ConfigStore:
         self.results_path = self.data_dir / "results.json"
         self.worklist_path = self.data_dir / "worklist.json"
         self.hl7_path = self.data_dir / "hl7_messages.json"
+        self.hl7_destinations_path = self.data_dir / "hl7_destinations.json"
         self.route_rules_path = self.data_dir / "route_rules.json"
         self.route_runs_path = self.data_dir / "route_runs.json"
         self.saved_queries_path = self.data_dir / "saved_queries.json"
@@ -306,6 +308,45 @@ class ConfigStore:
                 if message.id != message_id
             ]
             self._write_json(self.hl7_path, [item.model_dump(mode="json") for item in entries])
+
+    def list_hl7_destinations(self) -> list[Hl7Destination]:
+        with self._lock:
+            entries = _parse_all(Hl7Destination, self._load_list_unlocked(self.hl7_destinations_path))
+            return sorted(entries, key=lambda item: item.name.lower())
+
+    def get_hl7_destination(self, destination_id: str) -> Hl7Destination | None:
+        with self._lock:
+            for item in _parse_all(Hl7Destination, self._load_list_unlocked(self.hl7_destinations_path)):
+                if item.id == destination_id:
+                    return item
+            return None
+
+    def save_hl7_destination(self, destination: Hl7Destination) -> Hl7Destination:
+        """Add a destination. One with the same name (any case) is replaced and keeps its id."""
+        with self._lock:
+            entries = _parse_all(Hl7Destination, self._load_list_unlocked(self.hl7_destinations_path))
+            same = [item for item in entries if item.name.lower() == destination.name.lower()]
+            if same:
+                destination = destination.model_copy(update={"id": same[0].id})
+                entries = [item for item in entries if item.id != same[0].id]
+            else:
+                _ensure_unique_id(destination, entries)
+            entries.append(destination)
+            self._write_json(
+                self.hl7_destinations_path, [item.model_dump(mode="json") for item in entries]
+            )
+            return destination
+
+    def delete_hl7_destination(self, destination_id: str) -> None:
+        with self._lock:
+            entries = [
+                item
+                for item in _parse_all(Hl7Destination, self._load_list_unlocked(self.hl7_destinations_path))
+                if item.id != destination_id
+            ]
+            self._write_json(
+                self.hl7_destinations_path, [item.model_dump(mode="json") for item in entries]
+            )
 
     def list_saved_queries(self) -> list[SavedQuery]:
         with self._lock:

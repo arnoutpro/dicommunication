@@ -1351,6 +1351,43 @@ function initHl7Form(scope) {
     const lent = remote.selectedOptions[0]?.getAttribute("data-host") || "";
     host.placeholder = lent ? `${lent} (from the node; type to override)` : "10.0.0.20";
   }
+  // A saved destination fills the connection fields and the MSH names; the message is not touched.
+  const destination = form.querySelector("[data-hl7-destination]");
+  const destinationDelete = form.querySelector("[data-hl7-destination-delete]");
+  function setField(name, text) {
+    const el = form.elements.namedItem(name);
+    if (el && "value" in el) {
+      el.value = text;
+    }
+  }
+  function applyDestination(fill) {
+    const option = destination instanceof HTMLSelectElement ? destination.selectedOptions[0] : null;
+    const picked = !!(option && option.value);
+    if (destinationDelete instanceof HTMLButtonElement) {
+      destinationDelete.disabled = !picked;
+    }
+    if (!fill || !picked) {
+      return;
+    }
+    const data = option.dataset;
+    if (remote instanceof HTMLSelectElement) {
+      remote.value = "";
+    }
+    setField("host", data.host || "");
+    setField("port", data.port || "");
+    setField("mllp", data.mllp || "mllp");
+    const names = [data.sendingApp, data.sendingFacility, data.receivingApp, data.receivingFacility].map((v) => v || "");
+    setField("msh_sending_app", names[0]);
+    setField("msh_sending_facility", names[1]);
+    setField("msh_receiving_app", names[2]);
+    setField("msh_receiving_facility", names[3]);
+    const box = form.elements.namedItem("msh_names");
+    if (box instanceof HTMLInputElement) {
+      box.checked = names.some(Boolean);
+    }
+    applyRemote();
+    applyStamps();
+  }
   const summary = form.querySelector("[data-hl7-stamps-summary]");
   const value = (name) => (form.elements.namedItem(name)?.value || "").trim();
   // What each rewrite will do, in the words the result uses.
@@ -1385,11 +1422,13 @@ function initHl7Form(scope) {
       summary.textContent = on.length ? `Rewritten on send: ${on.join(" · ")}` : "Nothing is rewritten; the message is sent as it is";
     }
   }
+  destination?.addEventListener("change", () => applyDestination(true));
   remote?.addEventListener("change", applyRemote);
   form.querySelector("[data-hl7-stamps]")?.addEventListener("change", applyStamps);
   form.querySelector("[data-hl7-stamps]")?.addEventListener("input", applyStamps);
   applyRemote();
   applyStamps();
+  applyDestination(false);
 }
 
 function initHl7Editors(scope) {

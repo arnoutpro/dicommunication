@@ -13,7 +13,7 @@ from pydantic import ValidationError
 from app.applog import log
 from app.fs_dialog import dialogs_available, pick_directory, pick_zip_file
 from app.hl7 import DEFAULT_PORT, display_hl7, sample_adt_a01
-from app.models import Hl7Message, RemoteNode, SavedQuery, ToolResult
+from app.models import Hl7Destination, Hl7Message, RemoteNode, SavedQuery, ToolResult
 from app.pdf_dicom import (
     CollectError,
     DEFAULT_MODALITY,
@@ -153,6 +153,7 @@ def _hl7_page(
     msh_receiving_facility: str = "",
     accession: str = "",
     patient_id: str = "",
+    destination_id: str = "",
     status_code: int = 200,
 ):
     tool = get_tool("hl7-send")
@@ -193,6 +194,8 @@ def _hl7_page(
             hl7_msh_receiving_facility=msh_receiving_facility,
             hl7_accession=accession,
             hl7_patient_id=patient_id,
+            hl7_destinations=request.app.state.store.list_hl7_destinations(),
+            hl7_destination_id=destination_id,
             remote_id=remote_id,
         ),
         status_code=status_code,
@@ -355,6 +358,75 @@ def save_hl7_message(
         {"load": saved.id, "saved": 1, "host": host, "port": port, "mllp": mllp, "remote_id": remote_id}
     )
     return RedirectResponse(f"/tools/hl7-send?{query}", status_code=303)
+
+
+@router.post("/tools/hl7-send/destinations")
+def save_hl7_destination(
+    request: Request,
+    destination_name: str = Form(""),
+    host: str = Form(""),
+    port: str = Form(str(DEFAULT_PORT)),
+    mllp: str = Form("mllp"),
+    remote_id: str = Form(""),
+    message: str = Form(""),
+    name: str = Form(""),
+    msh_sending_app: str = Form(""),
+    msh_sending_facility: str = Form(""),
+    msh_receiving_app: str = Form(""),
+    msh_receiving_facility: str = Form(""),
+    accession: str = Form(""),
+    patient_id: str = Form(""),
+):
+    host = host.strip()
+    if not host and remote_id:
+        node = next((item for item in request.app.state.store.load().remotes if item.id == remote_id), None)
+        host = node.connect_host if node else ""
+    page = dict(
+        host=host,
+        port=port,
+        message=display_hl7(message) if message.strip() else "",
+        mllp=mllp != "raw",
+        save_name=name,
+        remote_id=remote_id,
+        msh_names=any(
+            v.strip() for v in (msh_sending_app, msh_sending_facility, msh_receiving_app, msh_receiving_facility)
+        ),
+        msh_sending_app=msh_sending_app,
+        msh_sending_facility=msh_sending_facility,
+        msh_receiving_app=msh_receiving_app,
+        msh_receiving_facility=msh_receiving_facility,
+        accession=accession,
+        patient_id=patient_id,
+    )
+    try:
+        entry = Hl7Destination(
+            name=destination_name,
+            host=host,
+            port=int(port),
+            mllp=mllp != "raw",
+            sending_app=msh_sending_app,
+            sending_facility=msh_sending_facility,
+            receiving_app=msh_receiving_app,
+            receiving_facility=msh_receiving_facility,
+        )
+    except (ValidationError, ValueError) as exc:
+        text = _first_error(exc) if isinstance(exc, ValidationError) else "Port must be a number between 1 and 65535."
+        return _hl7_page(
+            request,
+            error=f"Destination not saved: {text}. Give it a name and a host.",
+            status_code=400,
+            **page,
+        )
+    stored = request.app.state.store.save_hl7_destination(entry)
+    log.info("Saved HL7 destination %s", stored.name)
+    return _hl7_page(request, saved="destination", destination_id=stored.id, **page)
+
+
+@router.post("/tools/hl7-send/destinations/delete")
+def delete_hl7_destination(request: Request, destination_id: str = Form("")):
+    request.app.state.store.delete_hl7_destination(destination_id)
+    log.info("Deleted HL7 destination %s", destination_id)
+    return RedirectResponse("/tools/hl7-send?saved=destination-deleted", status_code=303)
 
 
 @router.post("/tools/hl7-send/messages/{message_id}/delete")
@@ -739,6 +811,19 @@ def tool_page(
         port = request.query_params.get("port", str(DEFAULT_PORT))
         message = ""
         save_name = ""
+        extra: dict[str, Any] = {}
+        picked = request.query_params.get("destination", "")
+        dest = request.app.state.store.get_hl7_destination(picked) if picked else None
+        if dest:
+            host, port = dest.host, str(dest.port)
+            extra = dict(
+                destination_id=dest.id,
+                msh_names=dest.has_names,
+                msh_sending_app=dest.sending_app,
+                msh_sending_facility=dest.sending_facility,
+                msh_receiving_app=dest.receiving_app,
+                msh_receiving_facility=dest.receiving_facility,
+            )
         if load:
             stored = request.app.state.store.get_hl7_message(load)
             if stored:
@@ -750,9 +835,10 @@ def tool_page(
             host=host,
             port=port,
             message=message,
-            mllp=request.query_params.get("mllp", "mllp") != "raw",
+            mllp=(dest.mllp if dest else request.query_params.get("mllp", "mllp") != "raw"),
             save_name=save_name,
             remote_id=request.query_params.get("remote_id", ""),
+            **extra,
         )
     if tool_id == "pdf-store":
         return _pdf_store_page(request)

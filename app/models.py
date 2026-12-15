@@ -817,6 +817,45 @@ class SavedQuery(BaseModel):
         return value if value in DATE_PRESETS else ""
 
 
+class Hl7Destination(BaseModel):
+    """A saved place to send HL7 to: host, port, framing and the MSH-3 to MSH-6 names it expects."""
+
+    id: str = Field(default_factory=new_record_id)
+    name: str
+    host: str
+    port: int = 2575
+    mllp: bool = True
+    sending_app: str = ""
+    sending_facility: str = ""
+    receiving_app: str = ""
+    receiving_facility: str = ""
+    created_at: datetime = Field(default_factory=utc_now)
+
+    @field_validator("name", "host")
+    @classmethod
+    def _required_text(cls, value: str) -> str:
+        value = (value or "").strip()
+        if not value:
+            raise ValueError("This field is required")
+        return value
+
+    @field_validator("port")
+    @classmethod
+    def _port_range(cls, value: int) -> int:
+        if value < 1 or value > 65535:
+            raise ValueError("Port must be between 1 and 65535")
+        return value
+
+    @field_validator("sending_app", "sending_facility", "receiving_app", "receiving_facility")
+    @classmethod
+    def _clean_name(cls, value: str) -> str:
+        return " ".join((value or "").translate(str.maketrans({c: " " for c in "|^~\\&"})).split())
+
+    @property
+    def has_names(self) -> bool:
+        return any((self.sending_app, self.sending_facility, self.receiving_app, self.receiving_facility))
+
+
 class Hl7Message(BaseModel):
     """A saved HL7 v2 draft. Stored as text; not parsed."""
 
