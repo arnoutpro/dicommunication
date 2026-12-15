@@ -36,7 +36,7 @@ from app.hl7 import (
     wrap_mllp,
     MLLP_END,
 )
-from app.models import Hl7Message, LocalAE
+from app.models import Hl7Destination, Hl7Message, LocalAE
 from app.store import ConfigStore
 from app.tools.hl7 import Hl7SendTool
 
@@ -792,3 +792,68 @@ def test_send_tool_fills_placeholders_and_names(client) -> None:
         data={"host": "127.0.0.1", "port": "9", "message": template, "mllp": "mllp"},
     )
     assert b"Enter a patient ID" in missing.content
+
+
+def test_hl7_destination_store_replaces_same_name(store) -> None:
+    first = store.save_hl7_destination(Hl7Destination(name="Listener A", host="10.0.0.1", port=10010))
+    again = store.save_hl7_destination(
+        Hl7Destination(name="listener a", host="10.0.0.2", port=10011, receiving_app="LISTEN|X")
+    )
+    assert again.id == first.id
+    items = store.list_hl7_destinations()
+    assert len(items) == 1
+    assert items[0].host == "10.0.0.2"
+    assert items[0].receiving_app == "LISTEN X"
+    assert items[0].has_names
+    store.delete_hl7_destination(first.id)
+    assert store.list_hl7_destinations() == []
+
+
+def test_hl7_destination_validation() -> None:
+    for bad in ({"name": " ", "host": "h"}, {"name": "n", "host": ""}, {"name": "n", "host": "h", "port": 70000}):
+        try:
+            Hl7Destination(**bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"expected an error for {bad}")
+
+
+def test_hl7_destination_page_flow(client, store) -> None:
+    saved = client.post(
+        "/tools/hl7-send/destinations",
+        data={
+            "destination_name": "Site listener",
+            "host": "10.1.2.3",
+            "port": "10010",
+            "mllp": "raw",
+            "message": sample_adt_a01(),
+            "msh_sending_app": "HIS",
+            "msh_receiving_app": "LISTEN",
+        },
+    )
+    assert saved.status_code == 200
+    assert b"Destination saved." in saved.content
+    assert b"ARNPRO-TEST" in saved.content  # the message is kept
+    [dest] = store.list_hl7_destinations()
+    assert (dest.host, dest.port, dest.mllp, dest.sending_app) == ("10.1.2.3", 10010, False, "HIS")
+    assert f'value="{dest.id}"'.encode() in saved.content
+
+    opened = client.get(f"/tools/hl7-send?destination={dest.id}")
+    assert b'value="10.1.2.3"' in opened.content
+    assert b'name="msh_names" value="on" checked' in opened.content
+    assert b'value="LISTEN"' in opened.content
+
+    listed = client.get("/api/hl7/destinations").json()
+    assert listed[0]["name"] == "Site listener"
+    api = client.post("/api/hl7/destinations", json={"name": "Other", "host": "h", "port": 2575})
+    assert api.status_code == 201
+
+    bad = client.post("/tools/hl7-send/destinations", data={"destination_name": "", "host": "x", "port": "1"})
+    assert bad.status_code == 400
+    assert b"Destination not saved" in bad.content
+
+    removed = client.post(
+        "/tools/hl7-send/destinations/delete", data={"destination_id": dest.id}, follow_redirects=False
+    )
+    assert removed.status_code == 303
+    assert all(item.id != dest.id for item in store.list_hl7_destinations())
