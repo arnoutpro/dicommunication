@@ -28,7 +28,7 @@ def snapshot(store: ConfigStore, results_by_id: dict[str, ToolResult] | None = N
     config = store.load()
     latest = latest_echo_by_remote(store) if results_by_id is None else results_by_id
     rows: list[EchoBoardRow] = []
-    for remote in config.remotes:
+    for remote in config.dicom_remotes:
         result = latest.get(remote.id)
         if result is None:
             status = "unknown"
@@ -51,7 +51,7 @@ def _echo_one(local, remote: RemoteNode) -> ToolResult:
 
 def run_all(store: ConfigStore) -> EchoBoard:
     config = store.load()
-    remotes = list(config.remotes)
+    remotes = list(config.dicom_remotes)
     if not remotes:
         return snapshot(store, {})
 

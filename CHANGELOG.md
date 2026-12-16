@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Remote nodes: type HL7 interface.** An HL7 receiver (an integration engine, say) has no AE title, so the new node type *HL7 interface* leaves it empty. The AE title stays required for every other type. Such a node is not offered in the DICOM tools and is not C-ECHOed by the health checks; HL7 Send lists it first under *Send to* and fills in both its host and its port. *Node type* moved up in the form, next to the AE title.
 - **HL7 Send: ORU (result) messages.** *Start from an example* above the message loads a made-up ADT A01, ORM O01 or ORU R01 (a final report with two OBX lines). The Fields view now knows results: *Add OBX line* adds one more line after the last (same status, next Set ID); changing OBR-25 suggests the same status in OBX-11 on all lines; OBX Set IDs that do not count 1, 2, 3 are offered a renumber; an NM value that is not a number, an OBX-5 without a value type, an ORU without OBR or OBX, and an empty OBR-25 are flagged. OBX-8 (abnormal flags) gets a pick-list. The same checks show as hints after a send.
 
 ## 0.25.4

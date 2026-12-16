@@ -12,7 +12,7 @@
   </div>
 </header>
 
-{% if config.remotes %}
+{% if config.dicom_remotes %}
 {% set has_studies = action == "query" and result and result.ok and result.records %}
 <form autocomplete="off" class="step-flow" method="post" action="{{ href('/tools/anonymize/run') }}" data-anon-form>
   <section class="panel step">

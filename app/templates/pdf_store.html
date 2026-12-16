@@ -149,13 +149,13 @@
       <h2 class="step-title"><span class="step-num" aria-hidden="true">4</span>Send</h2>
       <span class="muted">Calling AE {{ config.local.ae_title }}{% if config.identities %} · {{ config.identities | length }} virtual{% endif %}</span>
     </header>
-    {% if config.remotes %}
+    {% if config.dicom_remotes %}
     <div class="fields">
       {{ check("Store on a PACS", "pdf-send", "send", send, "C-STORE as Encapsulated PDF Storage. Unchecked, the PDFs are only encapsulated and checked, and nothing is sent.", attrs="data-pdf-send") }}
       <div class="fields" data-pdf-send-fields{% if not send %} hidden{% endif %}>
         {% call field("Remote node", "pdf-remote", "Must accept Encapsulated PDF Storage; a working C-ECHO is not enough.") %}
         <select id="pdf-remote" name="remote_id" class="w-lg">
-          {% for remote in config.remotes %}
+          {% for remote in config.dicom_remotes %}
           <option value="{{ remote.id }}" {% if remote_id == remote.id %}selected{% endif %}>
             {{ remote.name }} — {{ remote.ae_title }} @ {{ remote.connect_host }}:{{ remote.port }}
           </option>
@@ -170,7 +170,7 @@
     <p class="hint">No remote node yet, so the PDFs are only encapsulated and checked. <a href="/config/remotes">Add a PACS</a> to C-STORE them.</p>
     {% endif %}
     <div class="form-actions">
-      <button class="button primary" type="submit" data-pdf-run>{% if config.remotes and send %}Encapsulate &amp; send{% else %}Encapsulate{% endif %}</button>
+      <button class="button primary" type="submit" data-pdf-run>{% if config.dicom_remotes and send %}Encapsulate &amp; send{% else %}Encapsulate{% endif %}</button>
       <span id="busy" class="htmx-indicator spinner">Working…</span>
     </div>
   </section>

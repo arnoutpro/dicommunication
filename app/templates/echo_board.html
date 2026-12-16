@@ -9,7 +9,7 @@
     <p class="lede">Run Verification against every configured PACS, modality, and test node. Associations run in parallel (up to 8 at a time) using this workstation’s calling AE.</p>
     </div>
   </div>
-  {% if config.remotes %}
+  {% if config.dicom_remotes %}
   <form autocomplete="off"
     method="post"
     action="/echo-board/run"

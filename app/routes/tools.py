@@ -595,7 +595,7 @@ def _pdf_store_page(
     tool = get_tool("pdf-store")
     config = request.app.state.store.load()
     if send is None:
-        send = bool(config.remotes)
+        send = bool(config.dicom_remotes)
     return templates.TemplateResponse(
         request,
         tool.template,

@@ -932,3 +932,44 @@ def test_fields_view_has_result_rules():
     script = (Path(__file__).resolve().parent.parent / "app" / "static" / "js" / "app.js").read_text(encoding="utf-8")
     for marker in ("resultSuggestions", "addObxLine", "data-hl7-add-obx", '"OBX-8":"0078"', "Abnormal flags"):
         assert marker in script
+
+
+def test_hl7_interface_node_needs_no_ae_title():
+    import pytest
+    from pydantic import ValidationError
+
+    from app.models import RemoteNode
+
+    node = RemoteNode(name="Interface", kind="hl7", host="10.0.0.5", port=6661)
+    assert node.ae_title == "" and node.health_check is False and node.kind_label == "HL7 interface"
+    with pytest.raises(ValidationError, match="AE Title is required"):
+        RemoteNode(name="PACS", kind="pacs", host="10.0.0.5", port=104)
+    with pytest.raises(ValidationError):
+        RemoteNode(name="PACS", kind="other", ae_title="  ", host="10.0.0.5", port=104)
+
+
+def test_hl7_interface_node_is_for_hl7_send_only(client):
+    added = client.post(
+        "/config/remotes",
+        data={"name": "Result interface", "kind": "hl7", "ae_title": "", "host": "10.9.9.9", "port": "6661"},
+        follow_redirects=False,
+    )
+    assert added.status_code == 303
+    client.post(
+        "/config/remotes",
+        data={"name": "Archive X", "kind": "pacs", "ae_title": "ARCHX", "host": "10.9.9.8", "port": "104"},
+        follow_redirects=False,
+    )
+    page = client.get("/tools/hl7-send").text
+    assert "Result interface (10.9.9.9:6661, HL7 interface)" in page and 'data-port="6661"' in page
+    assert "Archive X (10.9.9.8)" in page
+    assert "Result interface" not in client.get("/tools/c-echo").text
+    assert "Archive X" in client.get("/tools/c-echo").text
+    listed = client.get("/config/remotes").text
+    assert "Result interface" in listed and "HL7 interface" in listed
+    refused = client.post(
+        "/config/remotes",
+        data={"name": "No AE", "kind": "pacs", "ae_title": "", "host": "10.9.9.7", "port": "104"},
+        follow_redirects=False,
+    )
+    assert refused.status_code == 400 and "AE Title is required" in refused.text

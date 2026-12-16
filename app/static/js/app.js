@@ -2061,8 +2061,15 @@ function initHl7Form(scope) {
     if (!(remote instanceof HTMLSelectElement) || !(host instanceof HTMLInputElement)) {
       return;
     }
-    const lent = remote.selectedOptions[0]?.getAttribute("data-host") || "";
+    const option = remote.selectedOptions[0];
+    const lent = option?.getAttribute("data-host") || "";
     host.placeholder = lent ? `${lent} (from the node; type to override)` : "10.0.0.20";
+    // An HL7 interface node has an HL7 port (a DICOM node's port is no use here), so it fills the port too.
+    const lentPort = option?.getAttribute("data-port") || "";
+    const portField = form.elements.namedItem("port");
+    if (lentPort && portField instanceof HTMLInputElement) {
+      portField.value = lentPort;
+    }
   }
   // A saved destination fills the connection fields and the MSH names; the message is not touched.
   const destination = form.querySelector("[data-hl7-destination]");
@@ -2169,6 +2176,28 @@ function initHl7Editors(scope) {
 
 initHl7Editors(document);
 initHl7Form(document);
+
+// Remote node form: an HL7 interface has no AE title, so the field stops being required for that type.
+function initRemoteKind(scope) {
+  const root = scope instanceof Element ? scope : document;
+  const kind = root.querySelector("[data-remote-kind]");
+  const ae = root.querySelector("[data-remote-ae]");
+  if (!(kind instanceof HTMLSelectElement) || !(ae instanceof HTMLInputElement) || kind.dataset.ready === "1") {
+    return;
+  }
+  kind.dataset.ready = "1";
+  const star = ae.closest(".fld")?.querySelector(".req");
+  const apply = () => {
+    const none = kind.value === "hl7";
+    ae.required = !none;
+    if (star instanceof HTMLElement) {
+      star.hidden = none;
+    }
+  };
+  kind.addEventListener("change", apply);
+  apply();
+}
+initRemoteKind(document);
 window.addEventListener("resize", () => {
   document.querySelectorAll(".hl7-seg-fields").forEach(resizeHl7Field);
 });

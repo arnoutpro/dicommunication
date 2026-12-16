@@ -53,10 +53,15 @@
       {% endcall %}
       {% endif %}
       {% if config.remotes %}
-      {% call field("Send to", "hl7-remote", "A remote node lends only its host; its DICOM port isn't an HL7 port, so set the port below.") %}
+      {% call field("Send to", "hl7-remote", "A node of type HL7 interface lends its host and its port. Any other remote node lends only its host; its DICOM port isn't an HL7 port, so set the port below.") %}
       <select id="hl7-remote" class="w-lg" name="remote_id" data-hl7-remote>
         <option value="" data-host="">A host I type below</option>
-        {% for remote in config.remotes %}
+        {% for remote in config.hl7_remotes %}
+        <option value="{{ remote.id }}" data-host="{{ remote.connect_host }}" data-port="{{ remote.port }}" {% if remote_id == remote.id %}selected{% endif %}>
+          {{ remote.name }} ({{ remote.connect_host }}:{{ remote.port }}, HL7 interface)
+        </option>
+        {% endfor %}
+        {% for remote in config.dicom_remotes %}
         <option value="{{ remote.id }}" data-host="{{ remote.connect_host }}" {% if remote_id == remote.id %}selected{% endif %}>
           {{ remote.name }} ({{ remote.connect_host }})
         </option>

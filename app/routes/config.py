@@ -173,7 +173,7 @@ def set_local_listener(request: Request, action: str = Form(...), next: str = Fo
 def add_or_update_remote(
     request: Request,
     name: str = Form(...),
-    ae_title: str = Form(...),
+    ae_title: str = Form(""),
     host: str = Form(""),
     hostname: str = Form(""),
     port: int = Form(...),
