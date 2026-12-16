@@ -1738,7 +1738,11 @@ function initHl7Editor(root) {
       }
     });
     input.addEventListener("input", describe);
-    input.after(pick);
+    // Input and pick-list share one row; the meaning goes underneath.
+    const row = document.createElement("span");
+    row.className = "hl7-pickrow";
+    input.before(row);
+    row.append(input, pick);
     holder.append(meaning);
     describe();
   }
