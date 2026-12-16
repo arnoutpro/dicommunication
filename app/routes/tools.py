@@ -12,7 +12,7 @@ from pydantic import ValidationError
 
 from app.applog import log
 from app.fs_dialog import dialogs_available, pick_directory, pick_zip_file
-from app.hl7 import DEFAULT_PORT, display_hl7, sample_adt_a01
+from app.hl7 import DEFAULT_PORT, display_hl7, sample_adt_a01, sample_orm_o01, sample_oru_r01
 from app.models import Hl7Destination, Hl7Message, RemoteNode, SavedQuery, ToolResult
 from app.pdf_dicom import (
     CollectError,
@@ -122,6 +122,9 @@ def _pdf_store_options(
     if zip_bytes is not None:
         options["zip_bytes"] = zip_bytes
     return options
+
+
+HL7_SAMPLES = {"adt": sample_adt_a01, "orm": sample_orm_o01, "oru": sample_oru_r01}
 
 
 def _hl7_page(
@@ -829,6 +832,11 @@ def tool_page(
             if stored:
                 message = display_hl7(stored.body)
                 save_name = stored.name
+        sample = request.query_params.get("sample", "")
+        if sample in HL7_SAMPLES and not message:
+            message = display_hl7(
+                HL7_SAMPLES[sample](sending_app=request.app.state.store.load().local.ae_title)
+            )
         return _hl7_page(
             request,
             saved=saved,

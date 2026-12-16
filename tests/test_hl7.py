@@ -901,3 +901,34 @@ def test_fields_view_groups_segments_like_the_key_table():
     script = (Path(__file__).resolve().parent.parent / "app" / "static" / "js" / "app.js").read_text(encoding="utf-8")
     assert "hl7-fseg" in script and "Expand all" in script and "Collapse all" in script
     assert "updateSegmentCounts" in script and "filled" in script
+
+
+def test_oru_sample_and_hints():
+    from app.hl7 import send_wire_hints, sample_oru_r01, sample_orm_o01, msh_field
+
+    oru = sample_oru_r01(timestamp="20260101120000")
+    assert msh_field(oru, 9) == "ORU^R01"
+    rows = oru.split("\r")
+    assert [r.split("|")[0] for r in rows] == ["MSH", "PID", "ORC", "OBR", "OBX", "OBX"]
+    obr = rows[3].split("|")
+    assert obr[25] == "F" and obr[2] == "ACC1234"
+    assert all(r.split("|")[11] == "F" for r in rows[4:])
+    assert not any("OBX" in hint or "OBR-25" in hint for hint in send_wire_hints(oru))
+    assert sample_orm_o01(timestamp="20260101120000").split("\r")[3].split("|")[7] == "20260101120000"
+
+    broken = oru.replace("|F\rOBX|2", "|P\rOBX|3").replace("|TX|REPORT", "|NM|REPORT", 1)
+    text = " ".join(send_wire_hints(broken))
+    assert "OBX-11 differs" in text and "Set IDs" in text and "value type NM" in text
+    assert any("no OBX" in hint for hint in send_wire_hints(oru.split("\rOBX")[0]))
+
+
+def test_oru_samples_load_on_the_page(client):
+    for name, marker in (("oru", "ORU^R01"), ("orm", "ORM^O01"), ("adt", "ADT^A01")):
+        page = client.get(f"/tools/hl7-send?sample={name}")
+        assert page.status_code == 200 and marker in page.text
+
+
+def test_fields_view_has_result_rules():
+    script = (Path(__file__).resolve().parent.parent / "app" / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    for marker in ("resultSuggestions", "addObxLine", "data-hl7-add-obx", '"OBX-8":"0078"', "Abnormal flags"):
+        assert marker in script
