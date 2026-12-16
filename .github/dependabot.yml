@@ -28,6 +28,11 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    # Stay on Python 3.12, like the installers: python-gdcm and Pillow publish no Linux wheels for newer
+    # versions yet, so a bump of the base image breaks the Docker build.
+    ignore:
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
       images:
         patterns: ["*"]
