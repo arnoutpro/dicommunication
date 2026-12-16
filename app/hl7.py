@@ -474,13 +474,11 @@ def send_wire_hints(message: str, ack: str = "", port: int | None = None) -> lis
     hints: list[str] = []
     order = orc_order_control(message)
     order_id = order.split("^", 1)[0].strip().upper()
-    is_result = msh_field(message, 9).split("^", 1)[0].strip().upper() == "ORU"
-    # The IS Link routing advice is about orders going to Vue; a result goes to the hospital information system.
-    routing = None if is_result else _routing_hint(message, ack=ack, port=port)
+    routing = _routing_hint(message, ack=ack, port=port)
     if routing:
         hints.append(routing)
     has_obr = any(seg.startswith("OBR|") for seg in _segments(message))
-    if has_obr and not order and not is_result:
+    if has_obr and not order:
         hints.append(
             "This message has an OBR but no ORC. Many PACS ignore an order change without ORC-1 XO or SC."
         )
@@ -530,9 +528,7 @@ def send_wire_hints(message: str, ack: str = "", port: int | None = None) -> lis
         and (sender_app.upper() in {"DICOMM", "ISLINK", "TEST"} or receiver_app.upper() in {"ISLINK", "VUE", "RECVAPP"})
     ):
         hints.append(
-            "ACK AA, but MSH-3 to MSH-6 look like defaults. A receiver often ACKs any well-formed result and only files it for the application and facility names it is configured for. Copy MSH-3 to MSH-6 from a real result your system sends, or set them under Adjust before sending."
-            if is_result
-            else "ACK AA, but MSH-3 to MSH-6 look like defaults. A listener often ACKs any well-formed message and only creates an order for the application and facility names it is configured for. Copy MSH-3 to MSH-6 from a real order your HIS sends, or set them under Adjust before sending."
+            "ACK AA, but MSH-3 to MSH-6 look like defaults. A listener often ACKs any well-formed message and only creates an order for the application and facility names it is configured for. Copy MSH-3 to MSH-6 from a real order your HIS sends, or set them under Adjust before sending."
         )
     return hints
 
