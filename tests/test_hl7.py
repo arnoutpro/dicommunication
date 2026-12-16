@@ -577,6 +577,8 @@ def test_hl7_page_has_wrapping_segment_editor(client) -> None:
     assert b'data-hl7-editor' in page.content
     assert b'data-hl7-view="segments"' in page.content
     assert b'data-hl7-view="raw"' in page.content
+    assert b'data-hl7-view="fields"' in page.content
+    assert b'data-hl7-fields' in page.content
     assert b'data-hl7-segments' in page.content
     assert b'wrap="soft"' in page.content
     css = (Path(__file__).resolve().parents[1] / "app" / "static" / "css" / "app.css").read_text(
@@ -857,3 +859,45 @@ def test_hl7_destination_page_flow(client, store) -> None:
     )
     assert removed.status_code == 303
     assert all(item.id != dest.id for item in store.list_hl7_destinations())
+
+
+def test_fields_view_script_has_field_names() -> None:
+    script = (Path(__file__).resolve().parent.parent / "app" / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    assert "HL7_FIELD_NAMES" in script
+    for name in ("Patient Identifier List", "Placer Order Number", "Reason for Study", "Sending Application"):
+        assert name in script
+    # Component names: PID-3 is a CX, OBR-31 a CE, MSH-9 a MSG.
+    for name in ("Assigning Authority", "Identifier Type Code", "Name of Coding System", "Trigger Event"):
+        assert name in script
+    assert '"PID":{"2":"CX","3":"CX"' in script
+    assert '"OBR":{"2":"EI","3":"EI","4":"CE"' in script
+    assert '"31":"CE"' in script
+
+
+def test_fields_view_script_has_suggestions() -> None:
+    script = (Path(__file__).resolve().parent.parent / "app" / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    for text in (
+        "Change it there too?",
+        "Set ORC-5 to CA?",
+        "Set OBR-25 to X (order cancelled)?",
+        "Give this message a new control ID and time?",
+        "is not an HL7 date/time",
+        "had no visible effect on the IS Link we tested",
+    ):
+        assert text in script
+
+
+def test_fields_view_script_has_code_tables() -> None:
+    script = (Path(__file__).resolve().parent.parent / "app" / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    assert "HL7_TABLES" in script and "HL7_TABLE_FIELDS" in script
+    for text in ('"ORC-1":"0119"', '"OBR-25":"0123"', '"PID-8":"0001"', '"MSH-9.1":"0076"', "Change order request", "Administrative sex"):
+        assert text in script
+    # the same order-control codes the Adjust list offers must be in the table
+    for code in ORC_CONTROL_CODES:
+        assert f'["{code}",' in script, code
+
+
+def test_fields_view_groups_segments_like_the_key_table():
+    script = (Path(__file__).resolve().parent.parent / "app" / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    assert "hl7-fseg" in script and "Expand all" in script and "Collapse all" in script
+    assert "updateSegmentCounts" in script and "filled" in script
