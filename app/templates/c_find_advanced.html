@@ -33,7 +33,7 @@
       </form>
     </div>
     {% endif %}
-    {% if config.remotes %}
+    {% if config.dicom_remotes %}
     <form
       class="find-advanced-form"
       method="post"
@@ -58,7 +58,7 @@
       <div class="fields find-setup-fields">
         {% call field("Remote", "find-remote", required=True) %}
         <select id="find-remote" class="w-lg" name="remote_id" required>
-          {% for remote in config.remotes %}
+          {% for remote in config.dicom_remotes %}
           <option value="{{ remote.id }}" {% if remote_id == remote.id %}selected{% endif %}>
             {{ remote.name }} — {{ remote.ae_title }} @ {{ remote.connect_host }}:{{ remote.port }}
           </option>

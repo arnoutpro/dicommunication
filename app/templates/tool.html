@@ -19,7 +19,7 @@
   </header>
 
   {% set remote_mode = remote_mode if remote_mode is defined and remote_mode else "saved" %}
-  {% if config.remotes or tool.id == "c-echo" %}
+  {% if config.dicom_remotes or tool.id == "c-echo" %}
   <form autocomplete="off"
     class="fields"
     method="post"
@@ -28,7 +28,7 @@
     hx-target="#result"
     hx-indicator="#busy"
   >
-    {% if tool.id == "c-echo" and config.remotes %}
+    {% if tool.id == "c-echo" and config.dicom_remotes %}
     <div class="fld" data-remote-mode>
       <span class="fld-label">Connect to{{ tip("Manual entry runs once against that node without saving it to Configuration → Remote nodes.") }}</span>
       <div class="fld-control">
@@ -49,12 +49,12 @@
     <p class="hint fld-note">No saved remote nodes yet. Enter the node's connection details below to run C-ECHO once, without saving anything.</p>
     {% endif %}
 
-    {% if config.remotes %}
+    {% if config.dicom_remotes %}
     <div data-remote-mode-saved{% if tool.id == "c-echo" and remote_mode == "manual" %} hidden{% endif %}>
     {% call field("Remote node", "tool-remote", required=tool.id != "c-echo") %}
     <select id="tool-remote" class="w-lg" name="remote_id"{% if tool.id != "c-echo" %} required{% endif %}>
       <option value="">Select a remote node…</option>
-      {% for remote in config.remotes %}
+      {% for remote in config.dicom_remotes %}
       <option value="{{ remote.id }}" {% if remote.id == remote_id %}selected{% endif %}>{{ remote.name }} — {{ remote.ae_title }} @ {{ remote.connect_host }}:{{ remote.port }}</option>
       {% endfor %}
     </select>
@@ -63,7 +63,7 @@
     {% endif %}
 
     {% if tool.id == "c-echo" %}
-    <div data-remote-mode-manual{% if config.remotes and remote_mode != "manual" %} hidden{% endif %}>
+    <div data-remote-mode-manual{% if config.dicom_remotes and remote_mode != "manual" %} hidden{% endif %}>
       {% call field("AE Title", "tool-ae", required=True) %}
       <input id="tool-ae" class="w-sm" name="manual_ae_title" maxlength="16" placeholder="REMOTE_AE" value="{{ manual_ae_title or '' }}" required>
       {% endcall %}

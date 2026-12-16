@@ -162,12 +162,12 @@ class RemoteNode(BaseModel):
 
     id: str = Field(default_factory=new_record_id)
     name: str
-    ae_title: str
+    ae_title: str = ""  # required, except for an HL7 interface, which has none
     host: str = ""
     hostname: str = ""
     port: int = Field(default=11112, ge=1, le=65535)
     notes: str = ""
-    kind: Literal["pacs", "mwl", "modality", "vna", "other"] = "other"
+    kind: Literal["pacs", "mwl", "modality", "vna", "hl7", "other"] = "other"
     provides_mwl: bool = False
     # How images are fetched from this node: "auto" tries C-GET and falls back to C-MOVE; see app/retrieve.py.
     retrieve_method: Literal["auto", "c-get", "c-move", "wado-rs"] = "auto"
@@ -236,10 +236,17 @@ class RemoteNode(BaseModel):
     @field_validator("ae_title")
     @classmethod
     def _ae_title(cls, value: str) -> str:
-        return normalize_ae_title(value)
+        # An empty value is checked with the node type, since an HL7 interface has no AE title.
+        return normalize_ae_title(value) if (value or "").strip() else ""
 
     @model_validator(mode="after")
     def _normalize_connection_and_kind(self) -> RemoteNode:
+        if self.kind != "hl7" and not self.ae_title:
+            raise ValueError("AE Title is required (only a node of type HL7 interface can leave it empty)")
+        if self.kind == "hl7":
+            # Not a DICOM node: no C-ECHO health check, and the DICOM tools do not list it.
+            self.health_check = False
+            self.provides_mwl = False
         if not self.host and not self.hostname:
             raise ValueError("IP address or hostname is required")
         if not self.host:
@@ -279,6 +286,7 @@ class RemoteNode(BaseModel):
             "mwl": "DMWL",
             "modality": "Modality",
             "vna": "VNA",
+            "hl7": "HL7 interface",
             "other": "Other",
         }
         return labels.get(self.kind, self.kind)
@@ -651,6 +659,15 @@ class AppConfig(BaseModel):
                 "station_ae_title": identity.scheduled_station_ae_title,
             }
         )
+
+    @property
+    def dicom_remotes(self) -> list[RemoteNode]:
+        """The remote nodes the DICOM tools can use: everything except an HL7 interface."""
+        return [remote for remote in self.remotes if remote.kind != "hl7"]
+
+    @property
+    def hl7_remotes(self) -> list[RemoteNode]:
+        return [remote for remote in self.remotes if remote.kind == "hl7"]
 
     def mwl_remotes(self) -> list[RemoteNode]:
         return [remote for remote in self.remotes if remote.provides_mwl]

@@ -12,7 +12,7 @@
   </div>
 </header>
 
-{% if config.remotes %}
+{% if config.dicom_remotes %}
 {% set has_orders = action in ("query", "patient", "manual") and result and result.ok and result.records %}
 <form autocomplete="off" class="step-flow" method="post" action="{{ href('/tools/send-image/run') }}">
   <section class="panel step">
@@ -23,7 +23,7 @@
     <div class="fields">
       {% call field("Remote node", "si-remote", "Where the image is sent in step 4, by default. Used for the lookup too, when looking up.", required=True) %}
       <select id="si-remote" class="w-lg" name="remote_id" required>
-        {% for remote in config.remotes %}
+        {% for remote in config.dicom_remotes %}
         <option value="{{ remote.id }}" {% if remote.id == remote_id %}selected{% endif %}>
           {{ remote.name }} — {{ remote.ae_title }} @ {{ remote.connect_host }}:{{ remote.port }}
         </option>
@@ -181,7 +181,7 @@
       {% call field("Send to", "si-dest") %}
       <select id="si-dest" class="w-lg" name="destination_remote_id">
         <option value="">Same as the study's remote node</option>
-        {% for node in config.remotes %}
+        {% for node in config.dicom_remotes %}
         <option value="{{ node.id }}">{{ node.name }} — {{ node.ae_title }} @ {{ node.connect_host }}:{{ node.port }}</option>
         {% endfor %}
       </select>

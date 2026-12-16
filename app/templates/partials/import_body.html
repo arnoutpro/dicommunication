@@ -183,11 +183,11 @@
       <h2 class="step-title"><span class="step-num" aria-hidden="true">4</span>Send to the PACS</h2>
       <span class="muted">Calling AE {{ config.local.ae_title }}</span>
     </header>
-    {% if config.remotes %}
+    {% if config.dicom_remotes %}
     <div class="fields">
       {% call fld("Send to", "imp-remote", required=True) %}
       <select id="imp-remote" class="w-lg" name="remote_id" required>
-        {% for remote in config.remotes %}
+        {% for remote in config.dicom_remotes %}
         <option value="{{ remote.id }}"{% if remote.id == remote_id %} selected{% endif %}>{{ remote.name }} — {{ remote.ae_title }} @ {{ remote.connect_host }}:{{ remote.port }}</option>
         {% endfor %}
       </select>

@@ -12,7 +12,7 @@
   </div>
 </header>
 
-{% if config.remotes | length >= 2 %}
+{% if config.dicom_remotes | length >= 2 %}
 {% set has_studies = action == "query" and result and result.ok and result.records %}
 {% set source = config.get_remote(remote_id) if remote_id else None %}
 {% set destination = config.get_remote(destination_id) if destination_id else None %}
@@ -31,7 +31,7 @@
       {% call field("Send to", "send-destination", "The archive that receives the studies, one of the registered nodes (Configuration > Remote nodes). It must know the calling AE Title above (see the note below) and accept C-STORE from it, and must not be the archive you send from.") %}
       <select id="send-destination" class="w-lg" name="destination_remote_id">
         <option value="">Select the archive to send to…</option>
-        {% for node in config.remotes %}
+        {% for node in config.dicom_remotes %}
         <option value="{{ node.id }}" {% if node.id == destination_id %}selected{% endif %}>{{ node.name }} — {{ node.ae_title }} @ {{ node.connect_host }}:{{ node.port }}</option>
         {% endfor %}
       </select>
@@ -92,7 +92,7 @@
 <section class="panel">
   <div class="empty">
     <strong>Two remote nodes are needed</strong>
-    <p>{{ tool.name }} sends from one registered archive to another. Add {{ "a second" if config.remotes else "two" }} remote node{{ "" if config.remotes else "s" }} first.</p>
+    <p>{{ tool.name }} sends from one registered archive to another. Add {{ "a second" if config.dicom_remotes else "two" }} remote node{{ "" if config.dicom_remotes else "s" }} first.</p>
     <a class="button primary" href="{{ href('/config/remotes') }}">Add a remote node</a>
   </div>
 </section>

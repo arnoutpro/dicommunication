@@ -14,7 +14,7 @@
   </div>
   <div class="actions">
     {% if route_rules %}<a class="button nowrap" href="{{ href('/lite') }}" target="_blank" rel="noopener">Status dashboard</a>{% endif %}
-    {% if route_rules and not show_form and config.remotes %}
+    {% if route_rules and not show_form and config.dicom_remotes %}
     <a class="button primary nowrap" href="{{ href('/router?new=1') }}">Add route rule</a>
     {% endif %}
   </div>
@@ -43,7 +43,7 @@
   {% if editing %}
   <p class="muted small">Saving never changes whether the rule is running; use Start, Pause and Stop in the list or on the rule's page.</p>
   {% endif %}
-  {% if not config.remotes %}
+  {% if not config.dicom_remotes %}
   <div class="empty">
     <strong>Add a remote DICOM node first</strong>
     <p>A route rule needs a source PACS to query. <a href="{{ href('/config/remotes') }}">Add one on Remote nodes</a>.</p>
@@ -90,7 +90,7 @@
     {% call field("Source PACS", "rule-source", required=True) %}
     <select id="rule-source" class="w-lg" name="source_remote_id"{{ invalid("source_remote_id") }} data-required-when="kind=query"{% if kind == 'query' %} required{% endif %}>
       <option value="">Select a remote node…</option>
-      {% for node in config.remotes %}
+      {% for node in config.dicom_remotes %}
       <option value="{{ node.id }}" {% if values and values.source_remote_id == node.id %}selected{% endif %}>{{ node.name }} ({{ node.ae_title }})</option>
       {% endfor %}
     </select>
@@ -142,7 +142,7 @@
     {% call field("Send to", "rule-pdf-dest", ("The PACS that stores the PDFs as Encapsulated PDF Storage." if kind == 'pdf_folder' else "The PACS that stores the DICOM images (a C-STORE of each file's own SOP Class)."), required=True) %}
     <select id="rule-pdf-dest" class="w-lg" name="pdf_destination_id"{{ invalid("pdf_destination_id") }} data-required-when="kind=pdf_folder|dicom_folder"{% if kind in ('pdf_folder', 'dicom_folder') %} required{% endif %}>
       <option value="">Select a remote node…</option>
-      {% for node in config.remotes %}
+      {% for node in config.dicom_remotes %}
       <option value="{{ node.id }}" {% if values and values.pdf_destination_id == node.id %}selected{% endif %}>{{ node.name }} ({{ node.ae_title }})</option>
       {% endfor %}
     </select>
@@ -254,7 +254,7 @@
           <div class="fld-control">
             {% set selected_destinations = values.destination_remote_ids if values else [] %}
             <div class="find-modality-chips">
-              {% for node in config.remotes %}
+              {% for node in config.dicom_remotes %}
               <label class="find-modality-chip">
                 <input type="checkbox" name="destination_remote_ids" value="{{ node.id }}" {% if node.id in selected_destinations %}checked{% endif %}>
                 <span>{{ node.name }}</span>

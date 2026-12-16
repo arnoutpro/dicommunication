@@ -25,8 +25,19 @@
     {% call field("Display name", "name", required=True) %}
     <input id="name" name="name" class="w-md" required placeholder="Main PACS" value="{{ editing.name if editing else '' }}">
     {% endcall %}
-    {% call field("AE Title", "ae_title", required=True) %}
-    <input id="ae_title" name="ae_title" class="w-sm" maxlength="16" required placeholder="ORTHANC" value="{{ editing.ae_title if editing else '' }}">
+    {% set kind = editing.kind if editing else 'other' %}
+    {% call field("Node type", "kind", "Choose HL7 interface for an HL7 receiver such as an integration engine: it has no AE title, is not used by the DICOM tools or health checks, and shows up under Send to in HL7 Send.") %}
+    <select id="kind" name="kind" class="w-md" data-remote-kind>
+      <option value="other" {% if kind == 'other' %}selected{% endif %}>Other</option>
+      <option value="pacs" {% if kind == 'pacs' %}selected{% endif %}>PACS</option>
+      <option value="mwl" {% if kind == 'mwl' %}selected{% endif %}>Modality Worklist (DMWL)</option>
+      <option value="modality" {% if kind == 'modality' %}selected{% endif %}>Modality</option>
+      <option value="vna" {% if kind == 'vna' %}selected{% endif %}>VNA</option>
+      <option value="hl7" {% if kind == 'hl7' %}selected{% endif %}>HL7 interface (no AE title)</option>
+    </select>
+    {% endcall %}
+    {% call field("AE Title", "ae_title", "Not used by an HL7 interface; leave it empty then.", required=(kind != 'hl7')) %}
+    <input id="ae_title" name="ae_title" class="w-sm" maxlength="16" {% if kind != 'hl7' %}required{% endif %} placeholder="ORTHANC" value="{{ editing.ae_title if editing else '' }}" data-remote-ae>
     {% endcall %}
     {% call field("Hostname", "hostname", "Fill hostname, IP, or both. Connection uses IP when set, otherwise hostname.") %}
     <input id="hostname" name="hostname" class="w-lg" placeholder="pacs.hospital.local" value="{{ editing.hostname if editing else '' }}">
@@ -111,16 +122,6 @@
     <details class="advanced" {% if editing %}open{% endif %}>
       <summary>Advanced settings</summary>
       <div class="fields cols-2">
-        {% set kind = editing.kind if editing else 'other' %}
-        {% call field("Node type", "kind") %}
-        <select id="kind" name="kind" class="w-md">
-          <option value="other" {% if kind == 'other' %}selected{% endif %}>Other</option>
-          <option value="pacs" {% if kind == 'pacs' %}selected{% endif %}>PACS</option>
-          <option value="mwl" {% if kind == 'mwl' %}selected{% endif %}>Modality Worklist (DMWL)</option>
-          <option value="modality" {% if kind == 'modality' %}selected{% endif %}>Modality</option>
-          <option value="vna" {% if kind == 'vna' %}selected{% endif %}>VNA</option>
-        </select>
-        {% endcall %}
         {{ check("Provides worklist", "provides_mwl", "provides_mwl", editing and editing.provides_mwl, "This node provides DICOM Modality Worklist.") }}
         {{ check("Leave out of health checks", "skip_health_check", "skip_health_check", editing and not editing.health_check, "Node health runs a C-ECHO against every node on a schedule, once switched on under Configuration > Node health. Tick this for a node that is often switched off, such as a modality, so it does not raise an alert.") }}
         {% call field("Notes", "notes", wide=True) %}
@@ -170,7 +171,7 @@
             {% if remote.tls %}<span class="badge" title="DICOM over TLS">TLS</span>{% endif %}
             {% if remote.dicomweb_url %}<span class="badge" title="{{ remote.dicomweb_url }}">DICOMweb{% if remote.query_method == 'qido-rs' %} · QIDO{% endif %}{% if remote.store_method == 'stow-rs' %} · STOW{% endif %}</span>{% endif %}
           </td>
-          <td><code>{{ remote.ae_title }}</code></td>
+          <td>{% if remote.ae_title %}<code>{{ remote.ae_title }}</code>{% else %}<span class="muted">—</span>{% endif %}</td>
           <td>
             <code>{{ remote.connect_host }}:{{ remote.port }}</code>
             {% if remote.hostname and remote.host and remote.hostname != remote.host %}

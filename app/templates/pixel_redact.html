@@ -12,7 +12,7 @@
   </div>
 </header>
 
-{% if config.remotes %}
+{% if config.dicom_remotes %}
 {% set has_studies = action == "query" and result and result.ok and result.records %}
 <form autocomplete="off" class="step-flow" method="post" action="{{ href('/tools/dicom-pixel-redact/run') }}">
   <section class="panel step">
@@ -104,7 +104,7 @@
       {% call field("Send to", "pixel-redact-destination") %}
       <select id="pixel-redact-destination" class="w-lg" name="destination_remote_id">
         <option value="">Same as the source node</option>
-        {% for node in config.remotes %}
+        {% for node in config.dicom_remotes %}
         <option value="{{ node.id }}">{{ node.name }} — {{ node.ae_title }} @ {{ node.connect_host }}:{{ node.port }}</option>
         {% endfor %}
       </select>

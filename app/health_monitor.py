@@ -311,4 +311,4 @@ class HealthMonitor:
 
     def snapshot(self) -> list[tuple[RemoteNode, NodeHealth | None]]:
         state = self.files.load_state()
-        return [(remote, state.get(remote.id)) for remote in self.store.load().remotes]
+        return [(remote, state.get(remote.id)) for remote in self.store.load().dicom_remotes]

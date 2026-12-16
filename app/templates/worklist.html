@@ -42,7 +42,7 @@
     {% call field("Source", "wl-source") %}
     <select id="wl-source" class="w-lg" name="source">
       <option value="local" {% if source == 'local' %}selected{% endif %}>Local web worklist</option>
-      {% for remote in config.remotes %}
+      {% for remote in config.dicom_remotes %}
       <option value="{{ remote.id }}" {% if source == remote.id %}selected{% endif %}>
         {{ remote.name }} — {{ remote.ae_title }}{% if remote.provides_mwl %} (DMWL){% endif %}
       </option>

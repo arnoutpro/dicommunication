@@ -142,7 +142,7 @@
             <span class="badge">{{ remote.kind_label }}</span>
             {% if remote.provides_mwl %}<span class="badge">MWL</span>{% endif %}
           </td>
-          <td><code>{{ remote.ae_title }}</code></td>
+          <td>{% if remote.ae_title %}<code>{{ remote.ae_title }}</code>{% else %}<span class="muted">—</span>{% endif %}</td>
           <td>
             <code>{{ remote.connect_host }}:{{ remote.port }}</code>
             {% if remote.hostname and remote.host and remote.hostname != remote.host %}
