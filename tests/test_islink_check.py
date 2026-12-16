@@ -71,6 +71,14 @@ class Listener:
         self.server.close()
 
 
+def test_control_ids_fit_the_hl7_limit_with_room_for_a_random_part() -> None:
+    from app.hl7 import new_message_control_id
+
+    one = new_message_control_id(timestamp="20260101120000")
+    # 20 characters is the HL7 limit for MSH-10; 5 random hex digits keep two messages of one second apart
+    assert len(one) == 20 and one.startswith("D20260101120000")
+
+
 def test_every_step_sends_one_complete_order_with_its_own_control_id() -> None:
     ctx = _ctx()
     messages = [kit.build_message(ctx, step) for step in kit.STEPS]
