@@ -995,6 +995,9 @@ textarea.hl7-body {
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   font-size: var(--text-sm);
 }
+.hl7-pick { width: 5.5rem; flex: 0 0 5.5rem; font-size: var(--text-sm); }
+.hl7-meaning { flex: 1 1 100%; min-height: 1em; color: var(--muted); font-size: var(--text-xs); }
+.hl7-fld-inputs > input { flex: 1 1 8rem; width: auto; }
 .hl7-comp { display: flex; flex-direction: column; flex: 1 1 8rem; min-width: 0; font-size: var(--text-xs); color: var(--muted); }
 .hl7-seg-row {
   display: grid;

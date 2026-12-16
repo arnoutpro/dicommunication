@@ -1213,6 +1213,10 @@ const HL7_SEGMENT_TITLES = {"MSH":"Message Header","EVN":"Event Type","PID":"Pat
 const HL7_DATATYPES = {"CE":["Identifier","Text","Name of Coding System","Alternate Identifier","Alternate Text","Name of Alternate Coding System"],"CWE":["Identifier","Text","Name of Coding System","Alternate Identifier","Alternate Text","Name of Alternate Coding System","Coding System Version ID","Alternate Coding System Version ID","Original Text"],"CX":["ID Number","Check Digit","Check Digit Scheme","Assigning Authority","Identifier Type Code","Assigning Facility","Effective Date","Expiration Date"],"XPN":["Family Name","Given Name","Second and Further Given Names","Suffix","Prefix","Degree","Name Type Code","Name Representation Code"],"XCN":["ID Number","Family Name","Given Name","Second and Further Given Names","Suffix","Prefix","Degree","Source Table","Assigning Authority","Name Type Code","Check Digit","Check Digit Scheme","Identifier Type Code","Assigning Facility","Name Representation Code"],"XAD":["Street Address","Other Designation","City","State or Province","Zip or Postal Code","Country","Address Type","Other Geographic Designation","County/Parish Code"],"XTN":["Telephone Number","Telecommunication Use Code","Telecommunication Equipment Type","Email Address","Country Code","Area/City Code","Local Number","Extension","Any Text"],"XON":["Organization Name","Organization Name Type Code","ID Number","Check Digit","Check Digit Scheme","Assigning Authority","Identifier Type Code","Assigning Facility","Name Representation Code","Organization Identifier"],"EI":["Entity Identifier","Namespace ID","Universal ID","Universal ID Type"],"HD":["Namespace ID","Universal ID","Universal ID Type"],"MSG":["Message Code","Trigger Event","Message Structure"],"PT":["Processing ID","Processing Mode"],"VID":["Version ID","Internationalization Code","International Version ID"],"PL":["Point of Care","Room","Bed","Facility","Location Status","Person Location Type","Building","Floor","Location Description"],"TQ":["Quantity","Interval","Duration","Start Date/Time","End Date/Time","Priority","Condition","Text","Conjunction","Order Sequencing"],"SPS":["Specimen Source Name or Code","Additives","Specimen Collection Method","Body Site","Site Modifier","Collection Method Modifier Code","Specimen Role"],"NDL":["Name","Start Date/Time","End Date/Time","Point of Care","Room","Bed","Facility","Location Status","Patient Location Type","Building","Floor"],"DLN":["License Number","Issuing State, Province or Country","Expiration Date"],"ELD":["Segment ID","Sequence","Field Position","Code Identifying Error"],"ERL":["Segment ID","Segment Sequence","Field Position","Field Repetition","Component Number","Sub-Component Number"],"CQ":["Quantity","Units"],"RP":["Pointer","Application ID","Type of Data","Subtype"]};
 const HL7_FIELD_TYPES = {"MSH":{"3":"HD","4":"HD","5":"HD","6":"HD","9":"MSG","11":"PT","12":"VID","19":"CE","21":"EI"},"EVN":{"4":"CE","5":"XCN","7":"HD"},"PID":{"2":"CX","3":"CX","4":"CX","5":"XPN","6":"XPN","10":"CE","11":"XAD","13":"XTN","14":"XTN","15":"CE","16":"CE","18":"CX","20":"DLN","22":"CE"},"PD1":{"3":"XON","4":"XCN"},"PV1":{"3":"PL","6":"PL","7":"XCN","8":"XCN","9":"XCN","19":"CX"},"MRG":{"1":"CX","2":"CX","3":"CX","5":"CX","7":"XPN"},"ORC":{"2":"EI","3":"EI","4":"EI","7":"TQ","10":"XCN","12":"XCN","13":"PL","16":"CE","17":"CE","21":"XON"},"OBR":{"2":"EI","3":"EI","4":"CE","15":"SPS","16":"XCN","27":"TQ","31":"CE","32":"NDL","34":"NDL","44":"CE","45":"CE"},"OBX":{"3":"CE","6":"CE","15":"CE","16":"XCN","17":"CE","18":"EI"},"MSA":{"6":"CE"},"ERR":{"1":"ELD","2":"ERL","3":"CWE","5":"CWE"},"NTE":{"4":"CE"},"TQ1":{"2":"CQ","9":"CWE"},"SCH":{"1":"EI","2":"EI","6":"CE","7":"CE","8":"CE","11":"TQ","16":"XCN","19":"PL","20":"XCN","25":"CE"},"FT1":{"7":"CE","16":"PL","20":"XCN","21":"XCN","25":"CE"},"DG1":{"3":"CE"},"ZDS":{"1":"RP"}};
 
+// HL7-defined tables behind the pick-lists in the Fields view (subset; sites may use more values, so typing stays free).
+const HL7_TABLES = {"0119":{"title":"Order control","codes":[["NW","New order (IS Link: add order)"],["SC","Status changed (IS Link: update order)"],["CA","Cancel order request (IS Link: cancel order)"],["XO","Change order request (not in the IS Link table; applied like SC on the system tested)"],["XX","Order changed, unsolicited"],["XR","Changed as requested"],["UX","Unable to change"],["OK","Order accepted and OK"],["UA","Unable to accept order"],["OC","Order canceled"],["CR","Canceled as requested"],["UC","Unable to cancel"],["DC","Discontinue order request"],["OD","Order discontinued"],["DR","Discontinued as requested"],["UD","Unable to discontinue"],["HD","Hold order request"],["OH","Order held"],["UH","Unable to put on hold"],["HR","On hold as requested"],["RL","Release previous hold"],["OE","Order released"],["OR","Released as requested"],["UR","Unable to release"],["RP","Order replace request"],["RQ","Replaced as requested"],["RU","Replaced unsolicited"],["UM","Unable to replace"],["PA","Parent order"],["CH","Child order"],["RO","Replacement order"],["RE","Observations to follow"],["RR","Request received"],["SR","Response to send order status request"],["SS","Send order status request"],["SN","Send order number"],["NA","Number assigned"],["CN","Combined result"],["DE","Data errors"]]},"0038":{"title":"Order status","codes":[["SC","In process, scheduled"],["IP","In process, unspecified"],["A","Some, but not all, results available"],["CM","Order is completed"],["CA","Order was canceled"],["DC","Order was discontinued"],["HD","Order is on hold"],["RP","Order has been replaced"],["ER","Error, order not found"]]},"0123":{"title":"Result status","codes":[["O","Order received"],["I","Procedure incomplete"],["S","Scheduled, not done"],["A","Some results available"],["P","Preliminary"],["R","Results stored, not verified"],["F","Final"],["C","Corrected, final"],["M","Corrected, not final"],["N","Done, results pending"],["X","Order cancelled"],["SC","Not a result status: used in an earlier Vue test"]]},"0027":{"title":"Priority","codes":[["S","Stat (highest priority)"],["A","ASAP"],["R","Routine"],["P","Preop"],["C","Callback"],["T","Timing critical"]]},"0065":{"title":"Specimen action code","codes":[["A","Add ordered tests to the existing specimen"],["G","Generated order; reflex order"],["L","Lab to obtain specimen from patient"],["O","Specimen obtained by service other than lab"],["P","Pending specimen; order sent prior to delivery"],["R","Revised order"],["S","Schedule the tests specified below"]]},"0001":{"title":"Administrative sex","codes":[["F","Female"],["M","Male"],["O","Other"],["U","Unknown"],["A","Ambiguous"],["N","Not applicable"]]},"0002":{"title":"Marital status","codes":[["S","Single"],["M","Married"],["D","Divorced"],["W","Widowed"],["A","Separated"],["E","Legally separated"],["C","Common law"],["G","Living together"],["P","Domestic partner"],["R","Registered domestic partner"],["N","Annulled"],["I","Interlocked"],["B","Unreported"],["T","Unreported"],["O","Other"],["U","Unknown"]]},"0004":{"title":"Patient class","codes":[["I","Inpatient"],["O","Outpatient"],["E","Emergency"],["P","Preadmit"],["R","Recurring patient"],["B","Obstetrics"],["C","Commercial account"],["N","Not applicable"],["U","Unknown"]]},"0103":{"title":"Processing ID","codes":[["P","Production"],["T","Training"],["D","Debugging"]]},"0104":{"title":"Version ID","codes":[["2.3","Release 2.3"],["2.3.1","Release 2.3.1"],["2.4","Release 2.4"],["2.5","Release 2.5"],["2.5.1","Release 2.5.1"],["2.6","Release 2.6"],["2.7","Release 2.7"]]},"0155":{"title":"Acknowledgment condition","codes":[["AL","Always"],["NE","Never"],["ER","Error/reject conditions only"],["SU","Successful completion only"]]},"0211":{"title":"Character set","codes":[["ASCII","7-bit ASCII"],["8859/1","Latin-1, Western European"],["8859/2","Latin-2, Eastern European"],["8859/5","Cyrillic"],["UNICODE UTF-8","UTF-8"]]},"0008":{"title":"Acknowledgment code","codes":[["AA","Application accept"],["AE","Application error"],["AR","Application reject"],["CA","Commit accept"],["CE","Commit error"],["CR","Commit reject"]]},"0125":{"title":"Value type","codes":[["ST","String"],["NM","Numeric"],["TX","Text"],["FT","Formatted text"],["CE","Coded entry"],["DT","Date"],["TM","Time"],["TS","Time stamp"],["SN","Structured numeric"],["ED","Encapsulated data"],["RP","Reference pointer"],["CX","Extended composite ID"],["XCN","Extended composite ID and name"],["XPN","Extended person name"],["XAD","Extended address"],["XTN","Extended telephone number"],["XON","Extended organization name"],["PN","Person name"],["TQ","Timing/quantity"]]},"0085":{"title":"Observation result status","codes":[["F","Final"],["P","Preliminary"],["C","Correction to a final result"],["D","Deletes the OBX record"],["I","Specimen in lab, results pending"],["N","Not asked"],["O","Order detail only, no result"],["R","Results entered, not verified"],["S","Partial results"],["U","Status changed to final without resending"],["W","Post original as wrong"],["X","Results cannot be obtained"]]},"0136":{"title":"Yes/no","codes":[["Y","Yes"],["N","No"]]},"0076":{"title":"Message type","codes":[["ORM","Order message"],["ORU","Observation result"],["ORR","Order response"],["ACK","General acknowledgment"],["ADT","Admit, discharge, transfer"],["SIU","Scheduling information"],["MDM","Medical document management"],["QRY","Query"],["DFT","Detail financial transaction"],["VXU","Vaccination update"]]},"0003":{"title":"Event type","codes":[["O01","Order message"],["R01","Unsolicited observation message"],["A01","Admit / visit notification"],["A02","Transfer a patient"],["A03","Discharge / end visit"],["A04","Register a patient"],["A05","Pre-admit a patient"],["A08","Update patient information"],["A11","Cancel admit"],["A13","Cancel discharge"],["A28","Add person information"],["A31","Update person information"],["A40","Merge patient"],["S12","Notification of new appointment booking"],["S13","Notification of appointment rescheduling"],["S15","Notification of appointment cancellation"],["S26","Notification that patient did not show up"],["T02","Original document notification and content"]]}};
+const HL7_TABLE_FIELDS = {"ORC-1":"0119","ORC-5":"0038","OBR-25":"0123","OBR-5":"0027","OBR-11":"0065","PID-8":"0001","PID-16":"0002","PV1-2":"0004","MSH-11.1":"0103","MSH-12.1":"0104","MSH-15":"0155","MSH-16":"0155","MSH-18":"0211","MSA-1":"0008","OBX-2":"0125","OBX-11":"0085","PID-30":"0136","PD1-12":"0136","MSH-9.1":"0076","MSH-9.2":"0003"};
+
 // The delimiters a message declares in MSH (defaults when there is no MSH).
 function hl7Delimiters(text) {
   const msh = splitHl7Lines(text).find((line) => line.startsWith("MSH")) || "";
@@ -1632,6 +1636,51 @@ function initHl7Editor(root) {
     commitFields();
   }
 
+  // A pick-list next to a coded field, and what the current value means. Typing any other value stays possible.
+  function attachTable(input, key, holder) {
+    const table = HL7_TABLES[HL7_TABLE_FIELDS[key]];
+    if (!table) {
+      return;
+    }
+    const number = HL7_TABLE_FIELDS[key];
+    const meaning = document.createElement("small");
+    meaning.className = "hl7-meaning";
+    const pick = document.createElement("select");
+    pick.className = "hl7-pick";
+    pick.setAttribute("aria-label", `Pick a value for ${key} (HL7 table ${number}, ${table.title})`);
+    pick.title = `HL7 table ${number}: ${table.title}`;
+    const first = document.createElement("option");
+    first.value = "";
+    first.textContent = "Pick…";
+    pick.append(first);
+    table.codes.forEach(([code, text]) => {
+      const option = document.createElement("option");
+      option.value = code;
+      option.textContent = `${code} · ${text}`;
+      pick.append(option);
+    });
+    function describe() {
+      const value = input.value.trim();
+      if (!value || value.includes("{") || value.includes(fieldDelims.rep)) {
+        meaning.textContent = "";
+        return;
+      }
+      const hit = table.codes.find(([code]) => code === value) || table.codes.find(([code]) => code.toUpperCase() === value.toUpperCase());
+      meaning.textContent = hit ? hit[1] : `Not in HL7 table ${number} (${table.title}); sent as it is.`;
+    }
+    pick.addEventListener("change", () => {
+      if (pick.value) {
+        input.value = pick.value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        pick.value = "";
+      }
+    });
+    input.addEventListener("input", describe);
+    input.after(pick);
+    holder.append(meaning);
+    describe();
+  }
+
   function fieldControl(segment, segIndex, n, value, named) {
     const box = document.createElement("div");
     box.className = "hl7-fld";
@@ -1686,6 +1735,7 @@ function initHl7Editor(root) {
         input.spellcheck = false;
         input.setAttribute("aria-label", `${segment.id}-${n}.${i + 1}${compName ? ` ${compName}` : ""}`);
         wrap.append(tag, input);
+        attachTable(input, `${segment.id}-${n}.${i + 1}`, wrap);
         inputsRow.append(wrap);
         return input;
       });
@@ -1710,6 +1760,7 @@ function initHl7Editor(root) {
         setFieldValue(segIndex, n, input.value.split(d.field).join(" ").replace(/[\r\n]/g, " "));
       });
       inputsRow.append(input);
+      attachTable(input, `${segment.id}-${n}`, inputsRow);
     }
     box.append(inputsRow);
     return box;

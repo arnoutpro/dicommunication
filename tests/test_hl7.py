@@ -885,3 +885,13 @@ def test_fields_view_script_has_suggestions() -> None:
         "had no visible effect on the IS Link we tested",
     ):
         assert text in script
+
+
+def test_fields_view_script_has_code_tables() -> None:
+    script = (Path(__file__).resolve().parent.parent / "app" / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    assert "HL7_TABLES" in script and "HL7_TABLE_FIELDS" in script
+    for text in ('"ORC-1":"0119"', '"OBR-25":"0123"', '"PID-8":"0001"', '"MSH-9.1":"0076"', "Change order request", "Administrative sex"):
+        assert text in script
+    # the same order-control codes the Adjust list offers must be in the table
+    for code in ORC_CONTROL_CODES:
+        assert f'["{code}",' in script, code
