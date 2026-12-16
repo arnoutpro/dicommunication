@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **HL7 Send: Fields view.** Next to *Segments* and *Raw*, a *Fields* button shows the message as one named box per field (`PID-3 Patient Identifier List`) and one box per component (the id and the text of `OBR-31`). Change a few values and send; the rest of the message is left exactly as it was. Changed fields are marked, an arrow puts one back, and empty fields are folded away until you ask for them. The names come from the HL7 Analyzer's field table. Raw, Segments and Fields edit the same message.
+- **HL7 Send: Fields view.** Next to *Segments* and *Raw*, a *Fields* button shows the message as one named box per field (`PID-3 Patient Identifier List`) and one box per component (the id and the text of `OBR-31`). Change a few values and send; the rest of the message is left exactly as it was. Changed fields are marked, an arrow puts one back, and empty fields are folded away until you ask for them. Components are named too (`PID-3.4 Assigning Authority`, `OBR-31.2 Text`, `MSH-9.2 Trigger Event`) for the usual data types of HL7 2.4: patient and provider IDs, names, addresses, phone numbers, locations, coded values, order numbers and the message type. With *Show empty fields* a field offers all its components, also the ones it does not have yet. The names come from the HL7 Analyzer's field table. Raw, Segments and Fields edit the same message.
 
 ## 0.25.3
 

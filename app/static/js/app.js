@@ -1209,6 +1209,10 @@ function resizeHl7Field(node) {
 const HL7_FIELD_NAMES = {"MSH":{"1":"Field Separator","2":"Encoding Characters","3":"Sending Application","4":"Sending Facility","5":"Receiving Application","6":"Receiving Facility","7":"Date/Time of Message","8":"Security","9":"Message Type","10":"Message Control ID","11":"Processing ID","12":"Version ID","13":"Sequence Number","15":"Accept Acknowledgment Type","16":"Application Acknowledgment Type","17":"Country Code","18":"Character Set","19":"Principal Language Of Message","21":"Message Profile Identifier"},"EVN":{"1":"Event Type Code","2":"Recorded Date/Time","3":"Date/Time Planned Event","4":"Event Reason Code","5":"Operator ID","6":"Event Occurred","7":"Event Facility"},"PID":{"1":"Set ID","2":"Patient ID (External)","3":"Patient Identifier List","4":"Alternate Patient ID","5":"Patient Name","6":"Mother’s Maiden Name","7":"Date/Time of Birth","8":"Administrative Sex","10":"Race","11":"Patient Address","13":"Phone Number — Home","14":"Phone Number — Business","15":"Primary Language","16":"Marital Status","18":"Patient Account Number","19":"SSN Number — Patient","20":"Driver’s License Number","22":"Ethnic Group","29":"Patient Death Date and Time","30":"Patient Death Indicator"},"PD1":{"3":"Patient Primary Facility","4":"Patient Primary Care Provider","12":"Protection Indicator"},"PV1":{"1":"Set ID","2":"Patient Class","3":"Assigned Patient Location","4":"Admission Type","6":"Prior Patient Location","7":"Attending Doctor","8":"Referring Doctor","9":"Consulting Doctor","10":"Hospital Service","14":"Admit Source","18":"Patient Type","19":"Visit Number","36":"Discharge Disposition","39":"Servicing Facility","44":"Admit Date/Time","45":"Discharge Date/Time"},"MRG":{"1":"Prior Patient Identifier List","2":"Prior Alternate Patient ID","3":"Prior Patient Account Number","5":"Prior Visit Number","7":"Prior Patient Name"},"ORC":{"1":"Order Control","2":"Placer Order Number","3":"Filler Order Number","4":"Placer Group Number","5":"Order Status","7":"Quantity/Timing","9":"Date/Time of Transaction","10":"Entered By","12":"Ordering Provider","13":"Enterer’s Location","15":"Order Effective Date/Time","16":"Order Control Code Reason","17":"Entering Organization","21":"Ordering Facility Name"},"OBR":{"1":"Set ID","2":"Placer Order Number","3":"Filler Order Number","4":"Universal Service Identifier","5":"Priority","6":"Requested Date/Time","7":"Observation Date/Time","8":"Observation End Date/Time","11":"Specimen Action Code","13":"Relevant Clinical Info","14":"Specimen Received Date/Time","15":"Specimen Source","16":"Ordering Provider","18":"Placer Field 1","19":"Placer Field 2","20":"Filler Field 1","21":"Filler Field 2","22":"Results Rpt/Status Chng Date/Time","24":"Diagnostic Serv Sect ID","25":"Result Status","27":"Quantity/Timing","31":"Reason for Study","32":"Principal Result Interpreter","34":"Technician","36":"Scheduled Date/Time","44":"Procedure Code","45":"Procedure Code Modifier"},"OBX":{"1":"Set ID","2":"Value Type","3":"Observation Identifier","4":"Observation Sub-ID","5":"Observation Value","6":"Units","7":"References Range","8":"Abnormal Flags","11":"Observation Result Status","14":"Date/Time of the Observation","15":"Producer’s ID","16":"Responsible Observer","17":"Observation Method","18":"Equipment Instance Identifier","19":"Date/Time of the Analysis"},"MSA":{"1":"Acknowledgment Code","2":"Message Control ID","3":"Text Message","4":"Expected Sequence Number","6":"Error Condition"},"ERR":{"1":"Error Code and Location","2":"Error Location","3":"HL7 Error Code","4":"Severity","5":"Application Error Code","6":"Application Error Parameter","7":"Diagnostic Information","8":"User Message"},"NTE":{"1":"Set ID","2":"Source of Comment","3":"Comment","4":"Comment Type"},"TQ1":{"1":"Set ID","2":"Quantity","3":"Repeat Pattern","7":"Start Date/Time","8":"End Date/Time","9":"Priority","12":"Conjunction"},"SCH":{"1":"Placer Appointment ID","2":"Filler Appointment ID","6":"Event Reason","7":"Appointment Reason","8":"Appointment Type","11":"Appointment Timing Quantity","16":"Filler Contact Person","19":"Filler Contact Location","20":"Entered By Person","25":"Filler Status Code"},"FT1":{"1":"Set ID","2":"Transaction ID","4":"Transaction Date","6":"Transaction Type","7":"Transaction Code","10":"Transaction Quantity","11":"Transaction Amount — Extended","16":"Assigned Patient Location","20":"Performed By Code","21":"Ordered By Code","25":"Procedure Code"},"DG1":{"1":"Set ID","2":"Diagnosis Coding Method","3":"Diagnosis Code","4":"Diagnosis Description","5":"Diagnosis Date/Time","6":"Diagnosis Type"},"ZDS":{"1":"Study Instance UID"}};
 const HL7_SEGMENT_TITLES = {"MSH":"Message Header","EVN":"Event Type","PID":"Patient Identification","PD1":"Patient Additional Demographics","PV1":"Patient Visit","MRG":"Merge Patient Information","ORC":"Common Order","OBR":"Observation Request","OBX":"Observation / Result","MSA":"Message Acknowledgment","ERR":"Error","NTE":"Notes and Comments","TQ1":"Timing / Quantity","SCH":"Scheduling Activity","FT1":"Financial Transaction","DG1":"Diagnosis","ZDS":"Study Instance UID (site segment)"};
 
+// Component names (HL7 2.4 data types) and which data type each named field has; later HL7 versions may add components.
+const HL7_DATATYPES = {"CE":["Identifier","Text","Name of Coding System","Alternate Identifier","Alternate Text","Name of Alternate Coding System"],"CWE":["Identifier","Text","Name of Coding System","Alternate Identifier","Alternate Text","Name of Alternate Coding System","Coding System Version ID","Alternate Coding System Version ID","Original Text"],"CX":["ID Number","Check Digit","Check Digit Scheme","Assigning Authority","Identifier Type Code","Assigning Facility","Effective Date","Expiration Date"],"XPN":["Family Name","Given Name","Second and Further Given Names","Suffix","Prefix","Degree","Name Type Code","Name Representation Code"],"XCN":["ID Number","Family Name","Given Name","Second and Further Given Names","Suffix","Prefix","Degree","Source Table","Assigning Authority","Name Type Code","Check Digit","Check Digit Scheme","Identifier Type Code","Assigning Facility","Name Representation Code"],"XAD":["Street Address","Other Designation","City","State or Province","Zip or Postal Code","Country","Address Type","Other Geographic Designation","County/Parish Code"],"XTN":["Telephone Number","Telecommunication Use Code","Telecommunication Equipment Type","Email Address","Country Code","Area/City Code","Local Number","Extension","Any Text"],"XON":["Organization Name","Organization Name Type Code","ID Number","Check Digit","Check Digit Scheme","Assigning Authority","Identifier Type Code","Assigning Facility","Name Representation Code","Organization Identifier"],"EI":["Entity Identifier","Namespace ID","Universal ID","Universal ID Type"],"HD":["Namespace ID","Universal ID","Universal ID Type"],"MSG":["Message Code","Trigger Event","Message Structure"],"PT":["Processing ID","Processing Mode"],"VID":["Version ID","Internationalization Code","International Version ID"],"PL":["Point of Care","Room","Bed","Facility","Location Status","Person Location Type","Building","Floor","Location Description"],"TQ":["Quantity","Interval","Duration","Start Date/Time","End Date/Time","Priority","Condition","Text","Conjunction","Order Sequencing"],"SPS":["Specimen Source Name or Code","Additives","Specimen Collection Method","Body Site","Site Modifier","Collection Method Modifier Code","Specimen Role"],"NDL":["Name","Start Date/Time","End Date/Time","Point of Care","Room","Bed","Facility","Location Status","Patient Location Type","Building","Floor"],"DLN":["License Number","Issuing State, Province or Country","Expiration Date"],"ELD":["Segment ID","Sequence","Field Position","Code Identifying Error"],"ERL":["Segment ID","Segment Sequence","Field Position","Field Repetition","Component Number","Sub-Component Number"],"CQ":["Quantity","Units"],"RP":["Pointer","Application ID","Type of Data","Subtype"]};
+const HL7_FIELD_TYPES = {"MSH":{"3":"HD","4":"HD","5":"HD","6":"HD","9":"MSG","11":"PT","12":"VID","19":"CE","21":"EI"},"EVN":{"4":"CE","5":"XCN","7":"HD"},"PID":{"2":"CX","3":"CX","4":"CX","5":"XPN","6":"XPN","10":"CE","11":"XAD","13":"XTN","14":"XTN","15":"CE","16":"CE","18":"CX","20":"DLN","22":"CE"},"PD1":{"3":"XON","4":"XCN"},"PV1":{"3":"PL","6":"PL","7":"XCN","8":"XCN","9":"XCN","19":"CX"},"MRG":{"1":"CX","2":"CX","3":"CX","5":"CX","7":"XPN"},"ORC":{"2":"EI","3":"EI","4":"EI","7":"TQ","10":"XCN","12":"XCN","13":"PL","16":"CE","17":"CE","21":"XON"},"OBR":{"2":"EI","3":"EI","4":"CE","15":"SPS","16":"XCN","27":"TQ","31":"CE","32":"NDL","34":"NDL","44":"CE","45":"CE"},"OBX":{"3":"CE","6":"CE","15":"CE","16":"XCN","17":"CE","18":"EI"},"MSA":{"6":"CE"},"ERR":{"1":"ELD","2":"ERL","3":"CWE","5":"CWE"},"NTE":{"4":"CE"},"TQ1":{"2":"CQ","9":"CWE"},"SCH":{"1":"EI","2":"EI","6":"CE","7":"CE","8":"CE","11":"TQ","16":"XCN","19":"PL","20":"XCN","25":"CE"},"FT1":{"7":"CE","16":"PL","20":"XCN","21":"XCN","25":"CE"},"DG1":{"3":"CE"},"ZDS":{"1":"RP"}};
+
 // The delimiters a message declares in MSH (defaults when there is no MSH).
 function hl7Delimiters(text) {
   const msh = splitHl7Lines(text).find((line) => line.startsWith("MSH")) || "";
@@ -1394,20 +1398,32 @@ function initHl7Editor(root) {
     const d = fieldDelims;
     const inputsRow = document.createElement("div");
     inputsRow.className = "hl7-fld-inputs";
-    const hasComponents = !fixed && value.includes(d.comp) && !value.includes(d.rep);
+    const typeName = HL7_FIELD_TYPES[segment.id]?.[n];
+    const names = typeName ? HL7_DATATYPES[typeName] : null;
+    if (typeName) {
+      box.title = `${typeName} (HL7 2.4)`;
+    }
+    const hasComponents = !fixed && !value.includes(d.rep) && (value.includes(d.comp) || Boolean(names));
     if (hasComponents) {
-      box.classList.add("is-wide");
       const parts = value.split(d.comp);
+      const count = names && showEmpty ? Math.max(names.length, parts.length) : parts.length;
+      while (parts.length < count) {
+        parts.push("");
+      }
+      if (parts.length > 1) {
+        box.classList.add("is-wide");
+      }
       const inputs = parts.map((part, i) => {
         const wrap = document.createElement("label");
         wrap.className = "hl7-comp";
+        const compName = names && names[i] ? names[i] : "";
         const tag = document.createElement("span");
-        tag.textContent = String(i + 1);
+        tag.textContent = compName ? `${i + 1} · ${compName}` : String(i + 1);
         const input = document.createElement("input");
         input.type = "text";
         input.value = part;
         input.spellcheck = false;
-        input.setAttribute("aria-label", `${segment.id}-${n}.${i + 1}`);
+        input.setAttribute("aria-label", `${segment.id}-${n}.${i + 1}${compName ? ` ${compName}` : ""}`);
         wrap.append(tag, input);
         inputsRow.append(wrap);
         return input;
@@ -1415,7 +1431,11 @@ function initHl7Editor(root) {
       inputs.forEach((input) =>
         input.addEventListener("input", () => {
           const clean = (text) => text.split(d.field).join(" ").split(d.comp).join(" ").replace(/[\r\n]/g, " ");
-          setFieldValue(segIndex, n, inputs.map((i) => clean(i.value)).join(d.comp));
+          const values = inputs.map((i) => clean(i.value));
+          while (values.length && values[values.length - 1] === "") {
+            values.pop();
+          }
+          setFieldValue(segIndex, n, values.join(d.comp));
         })
       );
     } else {

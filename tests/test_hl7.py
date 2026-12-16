@@ -866,3 +866,9 @@ def test_fields_view_script_has_field_names() -> None:
     assert "HL7_FIELD_NAMES" in script
     for name in ("Patient Identifier List", "Placer Order Number", "Reason for Study", "Sending Application"):
         assert name in script
+    # Component names: PID-3 is a CX, OBR-31 a CE, MSH-9 a MSG.
+    for name in ("Assigning Authority", "Identifier Type Code", "Name of Coding System", "Trigger Event"):
+        assert name in script
+    assert '"PID":{"2":"CX","3":"CX"' in script
+    assert '"OBR":{"2":"EI","3":"EI","4":"CE"' in script
+    assert '"31":"CE"' in script
