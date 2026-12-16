@@ -907,7 +907,7 @@ def test_oru_sample_and_hints():
     from app.hl7 import send_wire_hints, sample_oru_r01, sample_orm_o01, msh_field
 
     oru = sample_oru_r01(timestamp="20260101120000")
-    assert msh_field(oru, 9) == "ORU^R01"
+    assert msh_field(oru, 9) == "ORU^R01^ORU_R01" and oru.split("\r")[0].endswith("|T|2.4|||AL|NE|NLD|Windows-1252|NL")
     rows = oru.split("\r")
     assert [r.split("|")[0] for r in rows] == ["MSH", "PID", "ORC", "OBR", "OBX", "OBX"]
     obr = rows[3].split("|")

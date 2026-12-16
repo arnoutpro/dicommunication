@@ -40,10 +40,12 @@ def sample_orm_o01(*, sending_app: str = "DICOMM", timestamp: str | None = None)
 
 
 def sample_oru_r01(*, sending_app: str = "DICOMM", timestamp: str | None = None) -> str:
-    """A tiny test ORU^R01 (a final radiology report as several OBX lines). Made-up values."""
+    """A tiny test ORU^R01 (a final radiology report as several OBX lines). Made-up names, shaped like a result
+    message sent to a hospital information system: structure ORU_R01, processing T, accept/application acks AL/NE,
+    country NLD, character set Windows-1252, language NL."""
     stamp = timestamp or datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
     return (
-        f"MSH|^~\\&|{sending_app}|ARNPRO|RECVAPP|RECVFAC|{stamp}||ORU^R01|MSG00001|P|2.4\r"
+        f"MSH|^~\\&|{sending_app}|SITE|RECVAPP|RECVFAC|{stamp}||ORU^R01^ORU_R01|MSG00001|T|2.4|||AL|NE|NLD|Windows-1252|NL\r"
         "PID|||PT1^^^HOSP^MR||TEST^DICOMMUNICATE||19800101|U\r"
         "ORC|RE|ACC1234|ACC1234\r"
         + _obr({1: "1", 2: "ACC1234", 3: "ACC1234", 4: "CT^CT chest", 7: stamp, 22: stamp, 25: "F"})
@@ -472,11 +474,13 @@ def send_wire_hints(message: str, ack: str = "", port: int | None = None) -> lis
     hints: list[str] = []
     order = orc_order_control(message)
     order_id = order.split("^", 1)[0].strip().upper()
-    routing = _routing_hint(message, ack=ack, port=port)
+    is_result = msh_field(message, 9).split("^", 1)[0].strip().upper() == "ORU"
+    # The IS Link routing advice is about orders going to Vue; a result goes to the hospital information system.
+    routing = None if is_result else _routing_hint(message, ack=ack, port=port)
     if routing:
         hints.append(routing)
     has_obr = any(seg.startswith("OBR|") for seg in _segments(message))
-    if has_obr and not order:
+    if has_obr and not order and not is_result:
         hints.append(
             "This message has an OBR but no ORC. Many PACS ignore an order change without ORC-1 XO or SC."
         )
@@ -526,7 +530,9 @@ def send_wire_hints(message: str, ack: str = "", port: int | None = None) -> lis
         and (sender_app.upper() in {"DICOMM", "ISLINK", "TEST"} or receiver_app.upper() in {"ISLINK", "VUE", "RECVAPP"})
     ):
         hints.append(
-            "ACK AA, but MSH-3 to MSH-6 look like defaults. A listener often ACKs any well-formed message and only creates an order for the application and facility names it is configured for. Copy MSH-3 to MSH-6 from a real order your HIS sends, or set them under Adjust before sending."
+            "ACK AA, but MSH-3 to MSH-6 look like defaults. A receiver often ACKs any well-formed result and only files it for the application and facility names it is configured for. Copy MSH-3 to MSH-6 from a real result your system sends, or set them under Adjust before sending."
+            if is_result
+            else "ACK AA, but MSH-3 to MSH-6 look like defaults. A listener often ACKs any well-formed message and only creates an order for the application and facility names it is configured for. Copy MSH-3 to MSH-6 from a real order your HIS sends, or set them under Adjust before sending."
         )
     return hints
 
