@@ -1214,8 +1214,8 @@ const HL7_DATATYPES = {"CE":["Identifier","Text","Name of Coding System","Altern
 const HL7_FIELD_TYPES = {"MSH":{"3":"HD","4":"HD","5":"HD","6":"HD","9":"MSG","11":"PT","12":"VID","19":"CE","21":"EI"},"EVN":{"4":"CE","5":"XCN","7":"HD"},"PID":{"2":"CX","3":"CX","4":"CX","5":"XPN","6":"XPN","10":"CE","11":"XAD","13":"XTN","14":"XTN","15":"CE","16":"CE","18":"CX","20":"DLN","22":"CE"},"PD1":{"3":"XON","4":"XCN"},"PV1":{"3":"PL","6":"PL","7":"XCN","8":"XCN","9":"XCN","19":"CX"},"MRG":{"1":"CX","2":"CX","3":"CX","5":"CX","7":"XPN"},"ORC":{"2":"EI","3":"EI","4":"EI","7":"TQ","10":"XCN","12":"XCN","13":"PL","16":"CE","17":"CE","21":"XON"},"OBR":{"2":"EI","3":"EI","4":"CE","15":"SPS","16":"XCN","27":"TQ","31":"CE","32":"NDL","34":"NDL","44":"CE","45":"CE"},"OBX":{"3":"CE","6":"CE","15":"CE","16":"XCN","17":"CE","18":"EI"},"MSA":{"6":"CE"},"ERR":{"1":"ELD","2":"ERL","3":"CWE","5":"CWE"},"NTE":{"4":"CE"},"TQ1":{"2":"CQ","9":"CWE"},"SCH":{"1":"EI","2":"EI","6":"CE","7":"CE","8":"CE","11":"TQ","16":"XCN","19":"PL","20":"XCN","25":"CE"},"FT1":{"7":"CE","16":"PL","20":"XCN","21":"XCN","25":"CE"},"DG1":{"3":"CE"},"ZDS":{"1":"RP"}};
 
 // HL7-defined tables behind the pick-lists in the Fields view (subset; sites may use more values, so typing stays free).
-const HL7_TABLES = {"0119":{"title":"Order control","codes":[["NW","New order (IS Link: add order)"],["SC","Status changed (IS Link: update order)"],["CA","Cancel order request (IS Link: cancel order)"],["XO","Change order request (not in the IS Link table; applied like SC on the system tested)"],["XX","Order changed, unsolicited"],["XR","Changed as requested"],["UX","Unable to change"],["OK","Order accepted and OK"],["UA","Unable to accept order"],["OC","Order canceled"],["CR","Canceled as requested"],["UC","Unable to cancel"],["DC","Discontinue order request"],["OD","Order discontinued"],["DR","Discontinued as requested"],["UD","Unable to discontinue"],["HD","Hold order request"],["OH","Order held"],["UH","Unable to put on hold"],["HR","On hold as requested"],["RL","Release previous hold"],["OE","Order released"],["OR","Released as requested"],["UR","Unable to release"],["RP","Order replace request"],["RQ","Replaced as requested"],["RU","Replaced unsolicited"],["UM","Unable to replace"],["PA","Parent order"],["CH","Child order"],["RO","Replacement order"],["RE","Observations to follow"],["RR","Request received"],["SR","Response to send order status request"],["SS","Send order status request"],["SN","Send order number"],["NA","Number assigned"],["CN","Combined result"],["DE","Data errors"]]},"0038":{"title":"Order status","codes":[["SC","In process, scheduled"],["IP","In process, unspecified"],["A","Some, but not all, results available"],["CM","Order is completed"],["CA","Order was canceled"],["DC","Order was discontinued"],["HD","Order is on hold"],["RP","Order has been replaced"],["ER","Error, order not found"]]},"0123":{"title":"Result status","codes":[["O","Order received"],["I","Procedure incomplete"],["S","Scheduled, not done"],["A","Some results available"],["P","Preliminary"],["R","Results stored, not verified"],["F","Final"],["C","Corrected, final"],["M","Corrected, not final"],["N","Done, results pending"],["X","Order cancelled"],["SC","Not a result status: used in an earlier Vue test"]]},"0027":{"title":"Priority","codes":[["S","Stat (highest priority)"],["A","ASAP"],["R","Routine"],["P","Preop"],["C","Callback"],["T","Timing critical"]]},"0065":{"title":"Specimen action code","codes":[["A","Add ordered tests to the existing specimen"],["G","Generated order; reflex order"],["L","Lab to obtain specimen from patient"],["O","Specimen obtained by service other than lab"],["P","Pending specimen; order sent prior to delivery"],["R","Revised order"],["S","Schedule the tests specified below"]]},"0001":{"title":"Administrative sex","codes":[["F","Female"],["M","Male"],["O","Other"],["U","Unknown"],["A","Ambiguous"],["N","Not applicable"]]},"0002":{"title":"Marital status","codes":[["S","Single"],["M","Married"],["D","Divorced"],["W","Widowed"],["A","Separated"],["E","Legally separated"],["C","Common law"],["G","Living together"],["P","Domestic partner"],["R","Registered domestic partner"],["N","Annulled"],["I","Interlocked"],["B","Unreported"],["T","Unreported"],["O","Other"],["U","Unknown"]]},"0004":{"title":"Patient class","codes":[["I","Inpatient"],["O","Outpatient"],["E","Emergency"],["P","Preadmit"],["R","Recurring patient"],["B","Obstetrics"],["C","Commercial account"],["N","Not applicable"],["U","Unknown"]]},"0103":{"title":"Processing ID","codes":[["P","Production"],["T","Training"],["D","Debugging"]]},"0104":{"title":"Version ID","codes":[["2.3","Release 2.3"],["2.3.1","Release 2.3.1"],["2.4","Release 2.4"],["2.5","Release 2.5"],["2.5.1","Release 2.5.1"],["2.6","Release 2.6"],["2.7","Release 2.7"]]},"0155":{"title":"Acknowledgment condition","codes":[["AL","Always"],["NE","Never"],["ER","Error/reject conditions only"],["SU","Successful completion only"]]},"0211":{"title":"Character set","codes":[["ASCII","7-bit ASCII"],["8859/1","Latin-1, Western European"],["8859/2","Latin-2, Eastern European"],["8859/5","Cyrillic"],["UNICODE UTF-8","UTF-8"]]},"0008":{"title":"Acknowledgment code","codes":[["AA","Application accept"],["AE","Application error"],["AR","Application reject"],["CA","Commit accept"],["CE","Commit error"],["CR","Commit reject"]]},"0125":{"title":"Value type","codes":[["ST","String"],["NM","Numeric"],["TX","Text"],["FT","Formatted text"],["CE","Coded entry"],["DT","Date"],["TM","Time"],["TS","Time stamp"],["SN","Structured numeric"],["ED","Encapsulated data"],["RP","Reference pointer"],["CX","Extended composite ID"],["XCN","Extended composite ID and name"],["XPN","Extended person name"],["XAD","Extended address"],["XTN","Extended telephone number"],["XON","Extended organization name"],["PN","Person name"],["TQ","Timing/quantity"]]},"0085":{"title":"Observation result status","codes":[["F","Final"],["P","Preliminary"],["C","Correction to a final result"],["D","Deletes the OBX record"],["I","Specimen in lab, results pending"],["N","Not asked"],["O","Order detail only, no result"],["R","Results entered, not verified"],["S","Partial results"],["U","Status changed to final without resending"],["W","Post original as wrong"],["X","Results cannot be obtained"]]},"0136":{"title":"Yes/no","codes":[["Y","Yes"],["N","No"]]},"0076":{"title":"Message type","codes":[["ORM","Order message"],["ORU","Observation result"],["ORR","Order response"],["ACK","General acknowledgment"],["ADT","Admit, discharge, transfer"],["SIU","Scheduling information"],["MDM","Medical document management"],["QRY","Query"],["DFT","Detail financial transaction"],["VXU","Vaccination update"]]},"0003":{"title":"Event type","codes":[["O01","Order message"],["R01","Unsolicited observation message"],["A01","Admit / visit notification"],["A02","Transfer a patient"],["A03","Discharge / end visit"],["A04","Register a patient"],["A05","Pre-admit a patient"],["A08","Update patient information"],["A11","Cancel admit"],["A13","Cancel discharge"],["A28","Add person information"],["A31","Update person information"],["A40","Merge patient"],["S12","Notification of new appointment booking"],["S13","Notification of appointment rescheduling"],["S15","Notification of appointment cancellation"],["S26","Notification that patient did not show up"],["T02","Original document notification and content"]]}};
-const HL7_TABLE_FIELDS = {"ORC-1":"0119","ORC-5":"0038","OBR-25":"0123","OBR-5":"0027","OBR-11":"0065","PID-8":"0001","PID-16":"0002","PV1-2":"0004","MSH-11.1":"0103","MSH-12.1":"0104","MSH-15":"0155","MSH-16":"0155","MSH-18":"0211","MSA-1":"0008","OBX-2":"0125","OBX-11":"0085","PID-30":"0136","PD1-12":"0136","MSH-9.1":"0076","MSH-9.2":"0003"};
+const HL7_TABLES = {"0119":{"title":"Order control","codes":[["NW","New order (IS Link: add order)"],["SC","Status changed (IS Link: update order)"],["CA","Cancel order request (IS Link: cancel order)"],["XO","Change order request (not in the IS Link table; applied like SC on the system tested)"],["XX","Order changed, unsolicited"],["XR","Changed as requested"],["UX","Unable to change"],["OK","Order accepted and OK"],["UA","Unable to accept order"],["OC","Order canceled"],["CR","Canceled as requested"],["UC","Unable to cancel"],["DC","Discontinue order request"],["OD","Order discontinued"],["DR","Discontinued as requested"],["UD","Unable to discontinue"],["HD","Hold order request"],["OH","Order held"],["UH","Unable to put on hold"],["HR","On hold as requested"],["RL","Release previous hold"],["OE","Order released"],["OR","Released as requested"],["UR","Unable to release"],["RP","Order replace request"],["RQ","Replaced as requested"],["RU","Replaced unsolicited"],["UM","Unable to replace"],["PA","Parent order"],["CH","Child order"],["RO","Replacement order"],["RE","Observations to follow"],["RR","Request received"],["SR","Response to send order status request"],["SS","Send order status request"],["SN","Send order number"],["NA","Number assigned"],["CN","Combined result"],["DE","Data errors"]]},"0038":{"title":"Order status","codes":[["SC","In process, scheduled"],["IP","In process, unspecified"],["A","Some, but not all, results available"],["CM","Order is completed"],["CA","Order was canceled"],["DC","Order was discontinued"],["HD","Order is on hold"],["RP","Order has been replaced"],["ER","Error, order not found"]]},"0123":{"title":"Result status","codes":[["O","Order received"],["I","Procedure incomplete"],["S","Scheduled, not done"],["A","Some results available"],["P","Preliminary"],["R","Results stored, not verified"],["F","Final"],["C","Corrected, final"],["M","Corrected, not final"],["N","Done, results pending"],["X","Order cancelled"],["SC","Not a result status: used in an earlier Vue test"]]},"0027":{"title":"Priority","codes":[["S","Stat (highest priority)"],["A","ASAP"],["R","Routine"],["P","Preop"],["C","Callback"],["T","Timing critical"]]},"0065":{"title":"Specimen action code","codes":[["A","Add ordered tests to the existing specimen"],["G","Generated order; reflex order"],["L","Lab to obtain specimen from patient"],["O","Specimen obtained by service other than lab"],["P","Pending specimen; order sent prior to delivery"],["R","Revised order"],["S","Schedule the tests specified below"]]},"0001":{"title":"Administrative sex","codes":[["F","Female"],["M","Male"],["O","Other"],["U","Unknown"],["A","Ambiguous"],["N","Not applicable"]]},"0002":{"title":"Marital status","codes":[["S","Single"],["M","Married"],["D","Divorced"],["W","Widowed"],["A","Separated"],["E","Legally separated"],["C","Common law"],["G","Living together"],["P","Domestic partner"],["R","Registered domestic partner"],["N","Annulled"],["I","Interlocked"],["B","Unreported"],["T","Unreported"],["O","Other"],["U","Unknown"]]},"0004":{"title":"Patient class","codes":[["I","Inpatient"],["O","Outpatient"],["E","Emergency"],["P","Preadmit"],["R","Recurring patient"],["B","Obstetrics"],["C","Commercial account"],["N","Not applicable"],["U","Unknown"]]},"0103":{"title":"Processing ID","codes":[["P","Production"],["T","Training"],["D","Debugging"]]},"0104":{"title":"Version ID","codes":[["2.3","Release 2.3"],["2.3.1","Release 2.3.1"],["2.4","Release 2.4"],["2.5","Release 2.5"],["2.5.1","Release 2.5.1"],["2.6","Release 2.6"],["2.7","Release 2.7"]]},"0155":{"title":"Acknowledgment condition","codes":[["AL","Always"],["NE","Never"],["ER","Error/reject conditions only"],["SU","Successful completion only"]]},"0211":{"title":"Character set","codes":[["ASCII","7-bit ASCII"],["8859/1","Latin-1, Western European"],["8859/2","Latin-2, Eastern European"],["8859/5","Cyrillic"],["UNICODE UTF-8","UTF-8"]]},"0008":{"title":"Acknowledgment code","codes":[["AA","Application accept"],["AE","Application error"],["AR","Application reject"],["CA","Commit accept"],["CE","Commit error"],["CR","Commit reject"]]},"0125":{"title":"Value type","codes":[["ST","String"],["NM","Numeric"],["TX","Text"],["FT","Formatted text"],["CE","Coded entry"],["DT","Date"],["TM","Time"],["TS","Time stamp"],["SN","Structured numeric"],["ED","Encapsulated data"],["RP","Reference pointer"],["CX","Extended composite ID"],["XCN","Extended composite ID and name"],["XPN","Extended person name"],["XAD","Extended address"],["XTN","Extended telephone number"],["XON","Extended organization name"],["PN","Person name"],["TQ","Timing/quantity"]]},"0085":{"title":"Observation result status","codes":[["F","Final"],["P","Preliminary"],["C","Correction to a final result"],["D","Deletes the OBX record"],["I","Specimen in lab, results pending"],["N","Not asked"],["O","Order detail only, no result"],["R","Results entered, not verified"],["S","Partial results"],["U","Status changed to final without resending"],["W","Post original as wrong"],["X","Results cannot be obtained"]]},"0078":{"title":"Abnormal flags","codes":[["N","Normal"],["L","Below normal"],["H","Above normal"],["LL","Below lower panic limit"],["HH","Above upper panic limit"],["<","Below absolute low"],[">","Above absolute high"],["A","Abnormal"],["AA","Very abnormal"],["S","Susceptible"],["R","Resistant"],["I","Intermediate"],["NEG","Negative"],["POS","Positive"]]},"0136":{"title":"Yes/no","codes":[["Y","Yes"],["N","No"]]},"0076":{"title":"Message type","codes":[["ORM","Order message"],["ORU","Observation result"],["ORR","Order response"],["ACK","General acknowledgment"],["ADT","Admit, discharge, transfer"],["SIU","Scheduling information"],["MDM","Medical document management"],["QRY","Query"],["DFT","Detail financial transaction"],["VXU","Vaccination update"]]},"0003":{"title":"Event type","codes":[["O01","Order message"],["R01","Unsolicited observation message"],["A01","Admit / visit notification"],["A02","Transfer a patient"],["A03","Discharge / end visit"],["A04","Register a patient"],["A05","Pre-admit a patient"],["A08","Update patient information"],["A11","Cancel admit"],["A13","Cancel discharge"],["A28","Add person information"],["A31","Update person information"],["A40","Merge patient"],["S12","Notification of new appointment booking"],["S13","Notification of appointment rescheduling"],["S15","Notification of appointment cancellation"],["S26","Notification that patient did not show up"],["T02","Original document notification and content"]]}};
+const HL7_TABLE_FIELDS = {"ORC-1":"0119","ORC-5":"0038","OBR-25":"0123","OBR-5":"0027","OBR-11":"0065","PID-8":"0001","PID-16":"0002","PV1-2":"0004","MSH-11.1":"0103","MSH-12.1":"0104","MSH-15":"0155","MSH-16":"0155","MSH-18":"0211","MSA-1":"0008","OBX-2":"0125","OBX-11":"0085","OBX-8":"0078","PID-30":"0136","PD1-12":"0136","MSH-9.1":"0076","MSH-9.2":"0003"};
 
 // The delimiters a message declares in MSH (defaults when there is no MSH).
 function hl7Delimiters(text) {
@@ -1470,6 +1470,84 @@ function initHl7Editor(root) {
     return out;
   }
 
+  // ORU (result) messages: one OBR and a number of OBX lines.
+  function segmentsOf(id) {
+    return fieldModel.map((segment, index) => ({ index, segment })).filter((item) => item.segment.id === id);
+  }
+
+  function resultSuggestions() {
+    const out = [];
+    const type = valueIn(fieldModel, "MSH", 9).split(fieldDelims.comp)[0].toUpperCase();
+    if (type !== "ORU") {
+      return out;
+    }
+    const observations = segmentsOf("OBX");
+    const obrStatus = valueIn(fieldModel, "OBR", 25).split(fieldDelims.comp)[0].toUpperCase();
+    const fieldOf = (item, n) => item.segment.fields.find((f) => f.n === n)?.value || "";
+    if (!firstSegment(fieldModel, "OBR")) {
+      out.push({ key: "oru-obr", kind: "warn", text: "MSH-9 says ORU (a result) but the message has no OBR segment.", note: "" });
+    }
+    if (observations.length === 0) {
+      out.push({ key: "oru-obx", kind: "warn", text: "MSH-9 says ORU (a result) but the message has no OBX line. The report text goes in OBX-5.", note: "" });
+    }
+    // OBR-25 and OBX-11 should tell the same story (F final, P preliminary, C corrected, X cancelled).
+    const same = ["F", "P", "C", "X"];
+    const mismatched = observations.filter((item) => {
+      const status = fieldOf(item, 11).toUpperCase();
+      return status !== "" && obrStatus !== "" && same.includes(obrStatus) && status !== obrStatus;
+    });
+    if (mismatched.length && (changedField("OBR", 25) || changedField("OBX", 11))) {
+      out.push({
+        key: `obx11-${obrStatus}`,
+        kind: "suggest",
+        text: `OBR-25 is ${obrStatus} but ${mismatched.length} OBX line${mismatched.length === 1 ? " has" : "s have"} a different OBX-11. Set OBX-11 to ${obrStatus} on all OBX lines?`,
+        note: "Standard HL7. A viewer often shows the OBX status, not the OBR one.",
+        apply: () => observations.forEach((item) => setFieldValue(item.index, 11, obrStatus)),
+      });
+    }
+    if (obrStatus === "" && observations.length) {
+      out.push({ key: "oru-obr25", kind: "warn", text: "OBR-25 (result status) is empty on an ORU. Most systems expect F, P or C there.", note: "" });
+    }
+    const numbers = observations.map((item) => fieldOf(item, 1));
+    const wanted = observations.map((_, i) => String(i + 1));
+    if (observations.length && numbers.join("|") !== wanted.join("|")) {
+      out.push({
+        key: `obx1-${numbers.join(",")}`,
+        kind: "suggest",
+        text: `The OBX Set IDs (OBX-1) are ${numbers.map((n) => n || "empty").join(", ")}; they normally count 1, 2, 3 ...`,
+        note: "",
+        apply: () => observations.forEach((item, i) => setFieldValue(item.index, 1, String(i + 1))),
+      });
+    }
+    observations.forEach((item, i) => {
+      const valueType = fieldOf(item, 2).split(fieldDelims.comp)[0].toUpperCase();
+      const result = fieldOf(item, 5);
+      if (valueType === "NM" && result !== "" && !result.includes("{") && Number.isNaN(Number(result))) {
+        out.push({ key: `obx-nm-${i}-${result}`, kind: "warn", text: `OBX ${i + 1} has value type NM (numeric) but OBX-5 is "${result.slice(0, 30)}". Use ST or TX for text.`, note: "" });
+      }
+      if (valueType === "" && result !== "") {
+        out.push({ key: `obx-type-${i}`, kind: "warn", text: `OBX ${i + 1} has a result in OBX-5 but no value type in OBX-2 (TX for report text, NM for a number).`, note: "" });
+      }
+    });
+    return out;
+  }
+
+  // Adds an OBX line after the last one, so a report with several lines can be extended here.
+  function addObxLine() {
+    const observations = segmentsOf("OBX");
+    const at = observations.length ? observations[observations.length - 1].index + 1 : fieldModel.length;
+    // Same result status as the other OBX lines (or as OBR-25) and an empty text result.
+    const status = (observations.length ? valueIn(fieldModel, "OBX", 11) : valueIn(fieldModel, "OBR", 25)).split(fieldDelims.comp)[0];
+    const cells = ["OBX", String(observations.length + 1), "TX", "", "", "", "", "", "", "", status];
+    const segment = hl7SegmentModel(cells.join(fieldDelims.field), fieldDelims);
+    fieldModel.splice(at, 0, segment);
+    fieldOriginal.splice(at, 0, JSON.parse(JSON.stringify(segment)));
+    openSegments.clear();
+    openSegments.add(at);
+    commitFields();
+    renderFields();
+  }
+
   // 3. A resend that still looks like the old message.
   function resendSuggestions() {
     const out = [];
@@ -1532,7 +1610,7 @@ function initHl7Editor(root) {
     if (!(suggestBox instanceof HTMLElement) || !suggestBox.isConnected) {
       return;
     }
-    const items = [...sameValueSuggestions(), ...orderStatusSuggestions(), ...resendSuggestions(), ...warnings()].filter(
+    const items = [...sameValueSuggestions(), ...orderStatusSuggestions(), ...resultSuggestions(), ...resendSuggestions(), ...warnings()].filter(
       (item) => !ignoredSuggestions.has(item.key) && !appliedSuggestions.has(item.key)
     );
     suggestBox.replaceChildren();
@@ -1635,7 +1713,15 @@ function initHl7Editor(root) {
     const hint = document.createElement("span");
     hint.className = "hint";
     hint.textContent = "Changed fields are marked; the arrow puts the value back to what it was when you opened Fields.";
-    bar.append(showLabel, expand, collapse, hint);
+    const addObx = document.createElement("button");
+    addObx.type = "button";
+    addObx.className = "link-button";
+    addObx.textContent = "Add OBX line";
+    addObx.title = "Add one more result line (OBX) after the last one";
+    addObx.hidden = !firstSegment(fieldModel, "OBR");
+    addObx.setAttribute("data-hl7-add-obx", "");
+    addObx.addEventListener("click", addObxLine);
+    bar.append(showLabel, expand, collapse, addObx, hint);
     fieldsBox.append(bar);
     suggestBox = document.createElement("div");
     suggestBox.className = "hl7-suggest";

@@ -22,6 +22,39 @@ def sample_adt_a01(*, sending_app: str = "DICOMM", timestamp: str | None = None)
     )
 
 
+def _obr(fields: dict[int, str]) -> str:
+    """An OBR line with the given field numbers filled in and the rest empty."""
+    last = max(fields)
+    return "|".join(["OBR"] + [fields.get(n, "") for n in range(1, last + 1)])
+
+
+def sample_orm_o01(*, sending_app: str = "DICOMM", timestamp: str | None = None) -> str:
+    """A tiny test ORM^O01 (new order) the user can edit. Made-up values."""
+    stamp = timestamp or datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
+    return (
+        f"MSH|^~\\&|{sending_app}|ARNPRO|RECVAPP|RECVFAC|{stamp}||ORM^O01|MSG00001|P|2.4\r"
+        "PID|||PT1^^^HOSP^MR||TEST^DICOMMUNICATE||19800101|U\r"
+        f"ORC|NW|ACC1234||||||||{stamp}\r"
+        + _obr({1: "1", 2: "ACC1234", 4: "CT^CT chest", 7: stamp})
+    )
+
+
+def sample_oru_r01(*, sending_app: str = "DICOMM", timestamp: str | None = None) -> str:
+    """A tiny test ORU^R01 (a final radiology report as several OBX lines). Made-up names, shaped like a result
+    message sent to a hospital information system: structure ORU_R01, processing T, accept/application acks AL/NE,
+    country NLD, character set Windows-1252, language NL."""
+    stamp = timestamp or datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
+    return (
+        f"MSH|^~\\&|{sending_app}|SITE|RECVAPP|RECVFAC|{stamp}||ORU^R01^ORU_R01|MSG00001|T|2.4|||AL|NE|NLD|Windows-1252|NL\r"
+        "PID|||PT1^^^HOSP^MR||TEST^DICOMMUNICATE||19800101|U\r"
+        "ORC|RE|ACC1234|ACC1234\r"
+        + _obr({1: "1", 2: "ACC1234", 3: "ACC1234", 4: "CT^CT chest", 7: stamp, 22: stamp, 25: "F"})
+        + "\r"
+        "OBX|1|TX|REPORT^Report||Findings: no abnormality.||||||F\r"
+        "OBX|2|TX|REPORT^Report||Conclusion: normal CT of the chest.||||||F"
+    )
+
+
 def normalize_hl7(text: str) -> str:
     """HL7 v2 segments are CR-separated. Accept pasted LF / CRLF in the textarea."""
     text = (text or "").replace("\r\n", "\n").replace("\r", "\n")
@@ -402,6 +435,40 @@ def _routing_hint(message: str, ack: str = "", port: int | None = None) -> str |
     )
 
 
+def _oru_hints(message: str) -> list[str]:
+    """Things worth a look in an ORU (result) message. Not a validator."""
+    if msh_field(message, 9).split("^", 1)[0].strip().upper() != "ORU":
+        return []
+    hints: list[str] = []
+    segments = _segments(message)
+    obx = [seg.split("|") for seg in segments if seg.startswith("OBX|")]
+    if not any(seg.startswith("OBR|") for seg in segments):
+        hints.append("This is an ORU but has no OBR. A result needs an OBR that says which order it belongs to (OBR-2 / OBR-3).")
+    if not obx:
+        hints.append("This is an ORU but has no OBX. The result text goes in OBX-5, one line per OBX.")
+    obr = next((seg.split("|") for seg in segments if seg.startswith("OBR|")), [])
+    obr_status_value = obr[25].split("^", 1)[0].strip().upper() if len(obr) > 25 else ""
+    obx_status = {(row[11].split("^", 1)[0].strip().upper() if len(row) > 11 else "") for row in obx}
+    if obx and obr_status_value in {"F", "P", "C", "X"} and obx_status - {"", obr_status_value}:
+        hints.append(
+            f"OBR-25 is {obr_status_value} but OBX-11 differs on some lines. A viewer often shows the OBX status, not the OBR one."
+        )
+    ids = [row[1] if len(row) > 1 else "" for row in obx]
+    if ids and ids != [str(i + 1) for i in range(len(ids))]:
+        hints.append("The OBX Set IDs (OBX-1) do not count 1, 2, 3 ... Some receivers use them to keep the lines in order.")
+    for number, row in enumerate(obx, start=1):
+        value_type = row[2].split("^", 1)[0].strip().upper() if len(row) > 2 else ""
+        result = row[5] if len(row) > 5 else ""
+        if value_type == "NM" and result:
+            try:
+                float(result)
+            except ValueError:
+                hints.append(f"OBX {number} has value type NM (numeric) but OBX-5 is not a number. Use ST or TX for text.")
+        if result and not value_type:
+            hints.append(f"OBX {number} has a result but no value type in OBX-2 (TX for report text, NM for a number).")
+    return hints
+
+
 def send_wire_hints(message: str, ack: str = "", port: int | None = None) -> list[str]:
     """Likely reasons an ACK AA still leaves PACS unchanged. Not a validator."""
     hints: list[str] = []
@@ -432,6 +499,7 @@ def send_wire_hints(message: str, ack: str = "", port: int | None = None) -> lis
         hints.append(
             "OBR-31 has an empty identifier (^text). Many PACS read only the id; on one IS Link system Vue wrote only the id to DICOM, so a ^text reason never arrived. Turn on Reason for Study (OBR-31) under Adjust before sending so it becomes id^text."
         )
+    hints.extend(_oru_hints(message))
     status = obr_status(message)
     status_id = status.split("^", 1)[0].strip().upper()
     if status_id in {"COMPLETED", "COMPLETE", "CM"}:
