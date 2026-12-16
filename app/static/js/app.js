@@ -1674,10 +1674,11 @@ function initHl7Editor(root) {
       const header = document.createElement("div");
       header.className = "hl7-fields-header";
       header.setAttribute("aria-hidden", "true");
-      header.append(document.createElement("span"), document.createElement("span"), document.createElement("span"));
-      header.children[0].textContent = "Field";
-      header.children[1].textContent = "Value";
-      header.children[2].textContent = "Meaning";
+      ["Field", "Component", "Value", "Meaning"].forEach((text) => {
+        const cellNode = document.createElement("span");
+        cellNode.textContent = text;
+        header.append(cellNode);
+      });
       card.append(header);
       const dict = HL7_FIELD_NAMES[segment.id] || {};
       const known = Object.keys(dict).map(Number);
@@ -1700,14 +1701,12 @@ function initHl7Editor(root) {
   }
 
   // A pick-list next to a coded field, and what the current value means. Typing any other value stays possible.
-  function attachTable(input, key, meaningHost, prefix = "") {
+  function attachTable(input, key, meaning, prefix = "") {
     const table = HL7_TABLES[HL7_TABLE_FIELDS[key]];
     if (!table) {
       return;
     }
     const number = HL7_TABLE_FIELDS[key];
-    const meaning = document.createElement("small");
-    meaning.className = "hl7-meaning";
     const pick = document.createElement("select");
     pick.className = "hl7-pick";
     pick.setAttribute("aria-label", `Pick a value for ${key} (HL7 table ${number}, ${table.title})`);
@@ -1744,7 +1743,6 @@ function initHl7Editor(root) {
     row.className = "hl7-pickrow";
     input.before(row);
     row.append(input, pick);
-    meaningHost.append(meaning);
     describe();
   }
 
@@ -1775,8 +1773,12 @@ function initHl7Editor(root) {
     const d = fieldDelims;
     const inputsRow = document.createElement("div");
     inputsRow.className = "hl7-fld-inputs";
-    const meanings = document.createElement("div");
-    meanings.className = "hl7-fld-meaning";
+    // One row per component: its name, the value (with a pick-list for coded values) and what the value means.
+    const cell = (tag, cls) => {
+      const node = document.createElement(tag);
+      node.className = cls;
+      return node;
+    };
     const typeName = HL7_FIELD_TYPES[segment.id]?.[n];
     const names = typeName ? HL7_DATATYPES[typeName] : null;
     if (typeName) {
@@ -1793,19 +1795,17 @@ function initHl7Editor(root) {
         box.classList.add("is-wide");
       }
       const inputs = parts.map((part, i) => {
-        const wrap = document.createElement("label");
-        wrap.className = "hl7-comp";
         const compName = names && names[i] ? names[i] : "";
-        const tag = document.createElement("span");
+        const tag = cell("span", "hl7-comp");
         tag.textContent = compName ? `${i + 1} · ${compName}` : String(i + 1);
         const input = document.createElement("input");
         input.type = "text";
         input.value = part;
         input.spellcheck = false;
         input.setAttribute("aria-label", `${segment.id}-${n}.${i + 1}${compName ? ` ${compName}` : ""}`);
-        wrap.append(tag, input);
-        attachTable(input, `${segment.id}-${n}.${i + 1}`, meanings, parts.length > 1 ? `${i + 1} · ` : "");
-        inputsRow.append(wrap);
+        const meaning = cell("small", "hl7-meaning");
+        inputsRow.append(tag, input, meaning);
+        attachTable(input, `${segment.id}-${n}.${i + 1}`, meaning);
         return input;
       });
       inputs.forEach((input) =>
@@ -1828,10 +1828,11 @@ function initHl7Editor(root) {
       input.addEventListener("input", () => {
         setFieldValue(segIndex, n, input.value.split(d.field).join(" ").replace(/[\r\n]/g, " "));
       });
-      inputsRow.append(input);
-      attachTable(input, `${segment.id}-${n}`, meanings);
+      const meaning = cell("small", "hl7-meaning");
+      inputsRow.append(cell("span", "hl7-comp"), input, meaning);
+      attachTable(input, `${segment.id}-${n}`, meaning);
     }
-    box.append(inputsRow, meanings);
+    box.append(inputsRow);
     return box;
   }
 
