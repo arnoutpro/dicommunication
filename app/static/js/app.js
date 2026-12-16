@@ -1674,9 +1674,10 @@ function initHl7Editor(root) {
       const header = document.createElement("div");
       header.className = "hl7-fields-header";
       header.setAttribute("aria-hidden", "true");
-      header.append(document.createElement("span"), document.createElement("span"));
+      header.append(document.createElement("span"), document.createElement("span"), document.createElement("span"));
       header.children[0].textContent = "Field";
       header.children[1].textContent = "Value";
+      header.children[2].textContent = "Meaning";
       card.append(header);
       const dict = HL7_FIELD_NAMES[segment.id] || {};
       const known = Object.keys(dict).map(Number);
@@ -1699,7 +1700,7 @@ function initHl7Editor(root) {
   }
 
   // A pick-list next to a coded field, and what the current value means. Typing any other value stays possible.
-  function attachTable(input, key, holder) {
+  function attachTable(input, key, meaningHost, prefix = "") {
     const table = HL7_TABLES[HL7_TABLE_FIELDS[key]];
     if (!table) {
       return;
@@ -1728,7 +1729,7 @@ function initHl7Editor(root) {
         return;
       }
       const hit = table.codes.find(([code]) => code === value) || table.codes.find(([code]) => code.toUpperCase() === value.toUpperCase());
-      meaning.textContent = hit ? hit[1] : `Not in HL7 table ${number} (${table.title}); sent as it is.`;
+      meaning.textContent = prefix + (hit ? hit[1] : `Not in HL7 table ${number} (${table.title}); sent as it is.`);
     }
     pick.addEventListener("change", () => {
       if (pick.value) {
@@ -1743,7 +1744,7 @@ function initHl7Editor(root) {
     row.className = "hl7-pickrow";
     input.before(row);
     row.append(input, pick);
-    holder.append(meaning);
+    meaningHost.append(meaning);
     describe();
   }
 
@@ -1774,6 +1775,8 @@ function initHl7Editor(root) {
     const d = fieldDelims;
     const inputsRow = document.createElement("div");
     inputsRow.className = "hl7-fld-inputs";
+    const meanings = document.createElement("div");
+    meanings.className = "hl7-fld-meaning";
     const typeName = HL7_FIELD_TYPES[segment.id]?.[n];
     const names = typeName ? HL7_DATATYPES[typeName] : null;
     if (typeName) {
@@ -1801,7 +1804,7 @@ function initHl7Editor(root) {
         input.spellcheck = false;
         input.setAttribute("aria-label", `${segment.id}-${n}.${i + 1}${compName ? ` ${compName}` : ""}`);
         wrap.append(tag, input);
-        attachTable(input, `${segment.id}-${n}.${i + 1}`, wrap);
+        attachTable(input, `${segment.id}-${n}.${i + 1}`, meanings, parts.length > 1 ? `${i + 1} · ` : "");
         inputsRow.append(wrap);
         return input;
       });
@@ -1826,9 +1829,9 @@ function initHl7Editor(root) {
         setFieldValue(segIndex, n, input.value.split(d.field).join(" ").replace(/[\r\n]/g, " "));
       });
       inputsRow.append(input);
-      attachTable(input, `${segment.id}-${n}`, inputsRow);
+      attachTable(input, `${segment.id}-${n}`, meanings);
     }
-    box.append(inputsRow);
+    box.append(inputsRow, meanings);
     return box;
   }
 

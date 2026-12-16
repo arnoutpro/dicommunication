@@ -980,7 +980,7 @@ textarea.hl7-body {
 .hl7-fseg.has-changes > summary .hl7-fseg-count { color: var(--accent); }
 .hl7-fields-header {
   display: grid;
-  grid-template-columns: 17rem minmax(0, 1fr);
+  grid-template-columns: 17rem minmax(0, 1fr) 14rem;
   padding: 0.18rem 0.5rem;
   background: var(--glass-strong);
   border-bottom: 1px solid var(--line-strong);
@@ -990,8 +990,9 @@ textarea.hl7-body {
 }
 .hl7-fld {
   display: grid;
-  grid-template-columns: 17rem minmax(0, 1fr);
+  grid-template-columns: 17rem minmax(0, 1fr) 14rem;
   align-items: center;
+  column-gap: 0.5rem;
   min-width: 0;
   padding: 0.12rem 0.5rem;
   border-bottom: 1px solid var(--line);
@@ -1020,11 +1021,13 @@ textarea.hl7-body {
 }
 @media (max-width: 40rem) {
   .hl7-fld, .hl7-fields-header { grid-template-columns: minmax(0, 1fr); }
+  .hl7-fld-meaning { padding-left: 0; }
 }
 .hl7-pickrow { display: flex; gap: 0.3rem; align-items: stretch; width: 100%; min-width: 0; }
 .hl7-pickrow > input { flex: 1 1 auto; min-width: 0; width: auto; }
 .hl7-pick { width: 5.5rem; flex: 0 0 5.5rem; height: auto; font-size: var(--text-sm); }
-.hl7-meaning { flex: 1 1 100%; display: block; min-height: 0; color: var(--muted); font-size: var(--text-xs); }
+.hl7-fld-meaning { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; padding-left: 0.4rem; }
+.hl7-meaning { display: block; min-height: 0; overflow-wrap: anywhere; color: var(--muted); font-size: var(--text-xs); }
 .hl7-fld-inputs > input { flex: 1 1 8rem; width: auto; }
 .hl7-fld-inputs > .hl7-pickrow { flex: 1 1 100%; }
 .hl7-comp { display: flex; flex-direction: column; flex: 1 1 8rem; min-width: 0; font-size: var(--text-xs); color: var(--muted); }
