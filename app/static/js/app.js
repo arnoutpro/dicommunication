@@ -1205,6 +1205,46 @@ function resizeHl7Field(node) {
   node.style.height = `${Math.max(node.scrollHeight, 42)}px`;
 }
 
+// Field names for the HL7 "Fields" view, taken from the HL7 Analyzer's field table.
+const HL7_FIELD_NAMES = {"MSH":{"1":"Field Separator","2":"Encoding Characters","3":"Sending Application","4":"Sending Facility","5":"Receiving Application","6":"Receiving Facility","7":"Date/Time of Message","8":"Security","9":"Message Type","10":"Message Control ID","11":"Processing ID","12":"Version ID","13":"Sequence Number","15":"Accept Acknowledgment Type","16":"Application Acknowledgment Type","17":"Country Code","18":"Character Set","19":"Principal Language Of Message","21":"Message Profile Identifier"},"EVN":{"1":"Event Type Code","2":"Recorded Date/Time","3":"Date/Time Planned Event","4":"Event Reason Code","5":"Operator ID","6":"Event Occurred","7":"Event Facility"},"PID":{"1":"Set ID","2":"Patient ID (External)","3":"Patient Identifier List","4":"Alternate Patient ID","5":"Patient Name","6":"Mother’s Maiden Name","7":"Date/Time of Birth","8":"Administrative Sex","10":"Race","11":"Patient Address","13":"Phone Number — Home","14":"Phone Number — Business","15":"Primary Language","16":"Marital Status","18":"Patient Account Number","19":"SSN Number — Patient","20":"Driver’s License Number","22":"Ethnic Group","29":"Patient Death Date and Time","30":"Patient Death Indicator"},"PD1":{"3":"Patient Primary Facility","4":"Patient Primary Care Provider","12":"Protection Indicator"},"PV1":{"1":"Set ID","2":"Patient Class","3":"Assigned Patient Location","4":"Admission Type","6":"Prior Patient Location","7":"Attending Doctor","8":"Referring Doctor","9":"Consulting Doctor","10":"Hospital Service","14":"Admit Source","18":"Patient Type","19":"Visit Number","36":"Discharge Disposition","39":"Servicing Facility","44":"Admit Date/Time","45":"Discharge Date/Time"},"MRG":{"1":"Prior Patient Identifier List","2":"Prior Alternate Patient ID","3":"Prior Patient Account Number","5":"Prior Visit Number","7":"Prior Patient Name"},"ORC":{"1":"Order Control","2":"Placer Order Number","3":"Filler Order Number","4":"Placer Group Number","5":"Order Status","7":"Quantity/Timing","9":"Date/Time of Transaction","10":"Entered By","12":"Ordering Provider","13":"Enterer’s Location","15":"Order Effective Date/Time","16":"Order Control Code Reason","17":"Entering Organization","21":"Ordering Facility Name"},"OBR":{"1":"Set ID","2":"Placer Order Number","3":"Filler Order Number","4":"Universal Service Identifier","5":"Priority","6":"Requested Date/Time","7":"Observation Date/Time","8":"Observation End Date/Time","11":"Specimen Action Code","13":"Relevant Clinical Info","14":"Specimen Received Date/Time","15":"Specimen Source","16":"Ordering Provider","18":"Placer Field 1","19":"Placer Field 2","20":"Filler Field 1","21":"Filler Field 2","22":"Results Rpt/Status Chng Date/Time","24":"Diagnostic Serv Sect ID","25":"Result Status","27":"Quantity/Timing","31":"Reason for Study","32":"Principal Result Interpreter","34":"Technician","36":"Scheduled Date/Time","44":"Procedure Code","45":"Procedure Code Modifier"},"OBX":{"1":"Set ID","2":"Value Type","3":"Observation Identifier","4":"Observation Sub-ID","5":"Observation Value","6":"Units","7":"References Range","8":"Abnormal Flags","11":"Observation Result Status","14":"Date/Time of the Observation","15":"Producer’s ID","16":"Responsible Observer","17":"Observation Method","18":"Equipment Instance Identifier","19":"Date/Time of the Analysis"},"MSA":{"1":"Acknowledgment Code","2":"Message Control ID","3":"Text Message","4":"Expected Sequence Number","6":"Error Condition"},"ERR":{"1":"Error Code and Location","2":"Error Location","3":"HL7 Error Code","4":"Severity","5":"Application Error Code","6":"Application Error Parameter","7":"Diagnostic Information","8":"User Message"},"NTE":{"1":"Set ID","2":"Source of Comment","3":"Comment","4":"Comment Type"},"TQ1":{"1":"Set ID","2":"Quantity","3":"Repeat Pattern","7":"Start Date/Time","8":"End Date/Time","9":"Priority","12":"Conjunction"},"SCH":{"1":"Placer Appointment ID","2":"Filler Appointment ID","6":"Event Reason","7":"Appointment Reason","8":"Appointment Type","11":"Appointment Timing Quantity","16":"Filler Contact Person","19":"Filler Contact Location","20":"Entered By Person","25":"Filler Status Code"},"FT1":{"1":"Set ID","2":"Transaction ID","4":"Transaction Date","6":"Transaction Type","7":"Transaction Code","10":"Transaction Quantity","11":"Transaction Amount — Extended","16":"Assigned Patient Location","20":"Performed By Code","21":"Ordered By Code","25":"Procedure Code"},"DG1":{"1":"Set ID","2":"Diagnosis Coding Method","3":"Diagnosis Code","4":"Diagnosis Description","5":"Diagnosis Date/Time","6":"Diagnosis Type"},"ZDS":{"1":"Study Instance UID"}};
+const HL7_SEGMENT_TITLES = {"MSH":"Message Header","EVN":"Event Type","PID":"Patient Identification","PD1":"Patient Additional Demographics","PV1":"Patient Visit","MRG":"Merge Patient Information","ORC":"Common Order","OBR":"Observation Request","OBX":"Observation / Result","MSA":"Message Acknowledgment","ERR":"Error","NTE":"Notes and Comments","TQ1":"Timing / Quantity","SCH":"Scheduling Activity","FT1":"Financial Transaction","DG1":"Diagnosis","ZDS":"Study Instance UID (site segment)"};
+
+// The delimiters a message declares in MSH (defaults when there is no MSH).
+function hl7Delimiters(text) {
+  const msh = splitHl7Lines(text).find((line) => line.startsWith("MSH")) || "";
+  const field = msh[3] || "|";
+  const end = msh.indexOf(field, 4);
+  const encoding = end > 4 ? msh.slice(4, end) : "^~\\&";
+  return { field, comp: encoding[0] || "^", rep: encoding[1] || "~" };
+}
+
+// One segment line as numbered fields. MSH-1 is the separator itself, so its numbering is shifted.
+function hl7SegmentModel(line, delims) {
+  const parts = String(line || "").replace(/\r/g, "").split(delims.field);
+  const id = parts[0] || "";
+  if (!/^[A-Z][A-Z0-9]{2}$/.test(id)) {
+    return { id: "", line: parts.join(delims.field), fields: [] };
+  }
+  const fields =
+    id === "MSH"
+      ? [{ n: 1, value: delims.field, fixed: true }, { n: 2, value: parts[1] || "", fixed: true }].concat(
+          parts.slice(2).map((value, i) => ({ n: i + 3, value }))
+        )
+      : parts.slice(1).map((value, i) => ({ n: i + 1, value }));
+  return { id, line: "", fields };
+}
+
+function hl7SegmentLine(segment, delims) {
+  if (!segment.id) {
+    return segment.line;
+  }
+  const values = segment.fields.map((f) => f.value);
+  if (segment.id === "MSH") {
+    return ["MSH", values[1] || "", ...values.slice(2)].join(delims.field);
+  }
+  return [segment.id, ...values].join(delims.field);
+}
+
 function initHl7Editor(root) {
   if (!(root instanceof HTMLElement) || root.dataset.hl7Ready === "1") {
     return;
@@ -1220,9 +1260,184 @@ function initHl7Editor(root) {
   root.classList.add("is-ready");
   let view = "segments";
 
+  // "Fields" view: one box per field (and per component), named, with what you changed marked.
+  const fieldsBox = root.querySelector("[data-hl7-fields]");
+  let fieldModel = [];
+  let fieldOriginal = [];
+  let fieldDelims = hl7Delimiters("");
+  let showEmpty = false;
+
+  function fieldValueOriginal(segIndex, n) {
+    const seg = fieldOriginal[segIndex];
+    const same = seg && fieldModel[segIndex] && seg.id === fieldModel[segIndex].id;
+    return same ? seg.fields.find((f) => f.n === n)?.value || "" : null;
+  }
+
+  function commitFields() {
+    raw.value = fieldModel.map((segment) => hl7SegmentLine(segment, fieldDelims)).join("\n");
+    fieldsBox?.querySelectorAll("[data-fld]").forEach((box) => {
+      const [segIndex, n] = box.getAttribute("data-fld").split(":").map(Number);
+      const current = fieldModel[segIndex]?.fields.find((f) => f.n === n)?.value || "";
+      const was = fieldValueOriginal(segIndex, n);
+      box.classList.toggle("is-changed", was !== null && was !== current);
+    });
+  }
+
+  function setFieldValue(segIndex, n, value) {
+    const fields = fieldModel[segIndex].fields;
+    let field = fields.find((f) => f.n === n);
+    if (!field) {
+      while (fields.length < n - 1) {
+        fields.push({ n: fields.length + 1, value: "" });
+      }
+      field = { n, value: "" };
+      fields.push(field);
+    }
+    field.value = value;
+    commitFields();
+  }
+
+  function buildFields() {
+    if (!(fieldsBox instanceof HTMLElement)) {
+      return;
+    }
+    fieldDelims = hl7Delimiters(raw.value);
+    fieldModel = splitHl7Lines(raw.value)
+      .filter((line) => line.trim() !== "")
+      .map((line) => hl7SegmentModel(line, fieldDelims));
+    fieldOriginal = JSON.parse(JSON.stringify(fieldModel));
+    renderFields();
+  }
+
+  function renderFields() {
+    fieldsBox.replaceChildren();
+    const bar = document.createElement("label");
+    bar.className = "hl7-fields-bar";
+    const toggle = document.createElement("input");
+    toggle.type = "checkbox";
+    toggle.checked = showEmpty;
+    toggle.setAttribute("data-hl7-show-empty", "");
+    toggle.addEventListener("change", () => {
+      showEmpty = toggle.checked;
+      renderFields();
+    });
+    bar.append(toggle, " Show empty fields");
+    const hint = document.createElement("span");
+    hint.className = "hint";
+    hint.textContent = " Changed fields are marked; the arrow puts the value back to what it was when you opened Fields.";
+    bar.append(hint);
+    fieldsBox.append(bar);
+
+    fieldModel.forEach((segment, segIndex) => {
+      const card = document.createElement("section");
+      card.className = "hl7-fields-seg";
+      if (!segment.id) {
+        const note = document.createElement("p");
+        note.className = "hint";
+        note.textContent = `Not a segment (kept as it is): ${segment.line.slice(0, 60)}`;
+        card.append(note);
+        fieldsBox.append(card);
+        return;
+      }
+      const head = document.createElement("h3");
+      head.className = "hl7-fields-title";
+      const title = HL7_SEGMENT_TITLES[segment.id];
+      head.textContent = title ? `${segment.id} · ${title}` : segment.id;
+      card.append(head);
+      const grid = document.createElement("div");
+      grid.className = "hl7-fields-grid";
+      const dict = HL7_FIELD_NAMES[segment.id] || {};
+      const known = Object.keys(dict).map(Number);
+      const lastShown = showEmpty ? Math.max(segment.fields.length, ...known, 0) : segment.fields.length;
+      for (let n = 1; n <= lastShown; n += 1) {
+        const field = segment.fields.find((f) => f.n === n);
+        const value = field ? field.value : "";
+        const was = fieldValueOriginal(segIndex, n);
+        const named = dict[n];
+        const present =
+          value !== "" || (was !== null && was !== "") || (showEmpty && (field !== undefined || Boolean(named)));
+        if (!present) {
+          continue;
+        }
+        grid.append(fieldControl(segment, segIndex, n, value, named));
+      }
+      card.append(grid);
+      fieldsBox.append(card);
+    });
+    commitFields();
+  }
+
+  function fieldControl(segment, segIndex, n, value, named) {
+    const box = document.createElement("div");
+    box.className = "hl7-fld";
+    box.setAttribute("data-fld", `${segIndex}:${n}`);
+    const label = document.createElement("div");
+    label.className = "hl7-fld-label";
+    const code = document.createElement("code");
+    code.textContent = `${segment.id}-${n}`;
+    label.append(code, named ? ` ${named}` : "");
+    const reset = document.createElement("button");
+    reset.type = "button";
+    reset.className = "link-button hl7-fld-reset";
+    reset.title = "Put back the original value";
+    reset.setAttribute("aria-label", `Put back ${segment.id}-${n}`);
+    reset.textContent = "↶";
+    reset.addEventListener("click", () => {
+      const was = fieldValueOriginal(segIndex, n);
+      setFieldValue(segIndex, n, was === null ? "" : was);
+      renderFields();
+    });
+    label.append(reset);
+    box.append(label);
+
+    const fixed = segment.fields.find((f) => f.n === n)?.fixed === true;
+    const d = fieldDelims;
+    const inputsRow = document.createElement("div");
+    inputsRow.className = "hl7-fld-inputs";
+    const hasComponents = !fixed && value.includes(d.comp) && !value.includes(d.rep);
+    if (hasComponents) {
+      box.classList.add("is-wide");
+      const parts = value.split(d.comp);
+      const inputs = parts.map((part, i) => {
+        const wrap = document.createElement("label");
+        wrap.className = "hl7-comp";
+        const tag = document.createElement("span");
+        tag.textContent = String(i + 1);
+        const input = document.createElement("input");
+        input.type = "text";
+        input.value = part;
+        input.spellcheck = false;
+        input.setAttribute("aria-label", `${segment.id}-${n}.${i + 1}`);
+        wrap.append(tag, input);
+        inputsRow.append(wrap);
+        return input;
+      });
+      inputs.forEach((input) =>
+        input.addEventListener("input", () => {
+          const clean = (text) => text.split(d.field).join(" ").split(d.comp).join(" ").replace(/[\r\n]/g, " ");
+          setFieldValue(segIndex, n, inputs.map((i) => clean(i.value)).join(d.comp));
+        })
+      );
+    } else {
+      const input = document.createElement("input");
+      input.type = "text";
+      input.value = value;
+      input.spellcheck = false;
+      input.disabled = fixed;
+      input.setAttribute("aria-label", `${segment.id}-${n}`);
+      input.addEventListener("input", () => {
+        setFieldValue(segIndex, n, input.value.split(d.field).join(" ").replace(/[\r\n]/g, " "));
+      });
+      inputsRow.append(input);
+    }
+    box.append(inputsRow);
+    return box;
+  }
+
   function setView(next) {
-    view = next === "raw" ? "raw" : "segments";
+    view = next === "raw" ? "raw" : next === "fields" ? "fields" : "segments";
     root.classList.toggle("is-raw", view === "raw");
+    root.classList.toggle("is-fields", view === "fields");
     root.querySelectorAll("[data-hl7-view]").forEach((btn) => {
       const active = btn.getAttribute("data-hl7-view") === view;
       btn.classList.toggle("is-active", active);
@@ -1230,6 +1445,9 @@ function initHl7Editor(root) {
     });
     if (view === "segments") {
       rebuildRows();
+    }
+    if (view === "fields") {
+      buildFields();
     }
   }
 

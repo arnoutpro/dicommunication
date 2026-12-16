@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **HL7 Send: Fields view.** Next to *Segments* and *Raw*, a *Fields* button shows the message as one named box per field (`PID-3 Patient Identifier List`) and one box per component (the id and the text of `OBR-31`). Change a few values and send; the rest of the message is left exactly as it was. Changed fields are marked, an arrow puts one back, and empty fields are folded away until you ask for them. The names come from the HL7 Analyzer's field table. Raw, Segments and Fields edit the same message.
+
 ## 0.25.3
 
 This release makes HL7 Send more useful for testing a listener such as Philips IS Link, based on a first real acceptance test, and adds a PowerShell version of the IS Link test kit.

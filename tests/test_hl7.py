@@ -577,6 +577,8 @@ def test_hl7_page_has_wrapping_segment_editor(client) -> None:
     assert b'data-hl7-editor' in page.content
     assert b'data-hl7-view="segments"' in page.content
     assert b'data-hl7-view="raw"' in page.content
+    assert b'data-hl7-view="fields"' in page.content
+    assert b'data-hl7-fields' in page.content
     assert b'data-hl7-segments' in page.content
     assert b'wrap="soft"' in page.content
     css = (Path(__file__).resolve().parents[1] / "app" / "static" / "css" / "app.css").read_text(
@@ -857,3 +859,10 @@ def test_hl7_destination_page_flow(client, store) -> None:
     )
     assert removed.status_code == 303
     assert all(item.id != dest.id for item in store.list_hl7_destinations())
+
+
+def test_fields_view_script_has_field_names() -> None:
+    script = (Path(__file__).resolve().parent.parent / "app" / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    assert "HL7_FIELD_NAMES" in script
+    for name in ("Patient Identifier List", "Placer Order Number", "Reason for Study", "Sending Application"):
+        assert name in script
