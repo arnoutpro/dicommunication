@@ -1,0 +1,52 @@
+{# The All tags panel of the quick viewer. Built by routes/viewer.py (viewer_tags) from app/tag_dump.py. #}
+{% if gone %}
+<p class="viewer-note fail">This series is no longer held. Open the viewer again.</p>
+{% else %}
+<form class="viewer-tags-form" hx-get="{{ href('/tools/c-find-advanced/view/' ~ token ~ '/tags') }}"
+      hx-target="[data-viewer-tags-box]" hx-swap="innerHTML" hx-trigger="change">
+  <label>Dump of instance
+    <select name="instance" aria-label="Instance to dump">
+      {% for label in labels %}<option value="{{ loop.index0 }}"{% if loop.index0 == current %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  <label><input type="hidden" name="mask" value="0"><input type="checkbox" name="mask" value="1"{% if masked %} checked{% endif %}> Hide values that identify a person</label>
+</form>
+<p class="viewer-tags-summary">
+  <strong>{{ report.rows | length }}</strong> tags in <strong>{{ report.instances }}</strong> image{{ "" if report.instances == 1 else "s" }}
+  · <strong>{{ report.private_count }}</strong> private
+  {% if report.instances > 1 %}· <strong>{{ report.varying_count }}</strong> differ between images · <strong>{{ report.partial_count }}</strong> not in every image{% endif %}
+</p>
+{% if truncated %}<p class="hint">The series is longer than the viewer holds: only the first {{ report.instances }} images are read.</p>{% endif %}
+{% if report.cut %}<p class="hint">Only the first {{ report.rows | length }} different tags are listed.</p>{% endif %}
+<div class="viewer-tags-tools">
+  <input type="search" placeholder="Filter by tag or name, e.g. 0019 or Private" aria-label="Filter tags" data-tags-filter>
+  <label><input type="checkbox" data-tags-varies> Only tags that differ between images</label>
+  <button type="button" class="button compact" data-tags-copy>Copy dump of this instance</button>
+  <span class="muted" data-tags-copied hidden>Copied</span>
+</div>
+<div class="table-wrap">
+  <table class="context-table viewer-attributes viewer-tags-table">
+    <thead><tr><th>Tag</th><th>Name</th><th>VR</th>{% if report.instances > 1 %}<th>In</th>{% endif %}<th>Value</th></tr></thead>
+    <tbody>
+      {% for row in report.rows %}
+      <tr data-tags-row data-varies="{{ 1 if row.varies else 0 }}" data-text="{{ (row.tag ~ ' ' ~ row.name ~ ' ' ~ row.path) | lower }}">
+        <td><code>{{ row.tag }}</code></td>
+        <td style="padding-left: {{ row.depth * 1.1 + 0.4 }}rem">{{ row.name }}{% if row.private %} <span class="badge">private</span>{% endif %}</td>
+        <td>{{ row.vr }}</td>
+        {% if report.instances > 1 %}<td{% if row.instances < report.instances %} class="muted"{% endif %}>{{ row.instances }}/{{ report.instances }}</td>{% endif %}
+        <td>
+          {% if row.hidden and masked %}<span class="muted">{{ mask_text }}</span>
+          {% elif row.varies %}<span title="{{ row.distinct.values() | list | join(' | ') }}">{{ row.distinct_count }} different values, e.g. {{ row.first }}</span>
+          {% else %}{{ row.first }}{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<details class="viewer-details">
+  <summary>Dump of {{ labels[current] }} for DICOM Tag Compare</summary>
+  <textarea class="viewer-tags-dump" readonly spellcheck="false" rows="12" data-tags-dump aria-label="Tag dump">{{ dump }}</textarea>
+  <p class="hint">Paste this into dataset A or B of DICOM Tag Compare. It is a text dump without the pixel data. The text of a private value can still name the patient, and that cannot be hidden here.</p>
+</details>
+{% endif %}

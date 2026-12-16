@@ -21,6 +21,7 @@ from app.tools.dicom_preview import PreviewError
 from app.mwl_scp import STORAGE_INBOX
 from app.sr import MAX_SR_ITEMS, is_structured_report, parse_sr
 from app.raw_inspect import inventory, payload_bytes, payload_text, payloads
+from app import tag_dump
 from app.viewer import MAX_VIEW_INSTANCES, _uid_name, sort_instances, RETRIEVE_LOCK, VIEWS, first_image_series, retrieve_details
 
 router = APIRouter()
@@ -85,14 +86,15 @@ def _load_stage(
         patient_id=str(getattr(first, "PatientID", "") or ""),
         accession=str(getattr(first, "AccessionNumber", "") or ""),
     )
+    token, view = VIEWS.put(datasets)  # held for the pictures, and for the All tags panel of every kind of series
     reports = [ds for ds in sort_instances(datasets) if is_structured_report(ds)]
     if reports:
         # A report is text, not a picture: show what it says.
+        ctx["token"] = token
         ctx["reports"] = [parse_sr(ds) for ds in reports[:MAX_REPORTS]]
         ctx["reports_cut"] = len(reports) > MAX_REPORTS
         ctx["reports_item_cap"] = MAX_SR_ITEMS
         return ctx
-    token, view = VIEWS.put(datasets)
     if not view.pages and view.pdfs():
         ctx.update(token=token, documents=len(view.pdfs()))
         return ctx
@@ -240,3 +242,27 @@ async def viewer_release(request: Request) -> Response:
     form = await request.form()
     VIEWS.release([str(token) for token in form.getlist("token")])
     return Response(status_code=204)
+
+
+@router.get("/tools/c-find-advanced/view/{token}/tags")
+async def viewer_tags(request: Request, token: str, instance: int = 0, mask: int = 1) -> HTMLResponse:
+    """Every tag of the series held under ``token``: the union over all its instances, and a dump of one."""
+    view = VIEWS.get(token)
+    if view is None or not view.datasets:
+        return templates.TemplateResponse(
+            request, "partials/viewer_tags.html", _ctx(request, gone=True), status_code=410, headers=NO_STORE
+        )
+    index = instance if 0 <= instance < len(view.datasets) else 0
+    masked = bool(mask)
+    report = await run_in_threadpool(tag_dump.collect, view.datasets)
+    text = await run_in_threadpool(tag_dump.dump, view.datasets[index], mask=masked)
+    return templates.TemplateResponse(
+        request,
+        "partials/viewer_tags.html",
+        _ctx(
+            request, token=token, report=report, dump=text, masked=masked, current=index,
+            labels=[tag_dump.instance_label(i, ds) for i, ds in enumerate(view.datasets)],
+            truncated=view.truncated, mask_text=tag_dump.MASK,
+        ),
+        headers=NO_STORE,
+    )

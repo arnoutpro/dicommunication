@@ -4010,6 +4010,57 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+// "All tags" panel of the quick viewer: filter the tag table, show only tags that differ, copy the dump.
+function viewerTagsFilter(box) {
+  const text = (box.querySelector("[data-tags-filter]")?.value || "").trim().toLowerCase();
+  const varies = Boolean(box.querySelector("[data-tags-varies]")?.checked);
+  box.querySelectorAll("[data-tags-row]").forEach((row) => {
+    const hit = !text || (row.getAttribute("data-text") || "").includes(text);
+    row.hidden = !(hit && (!varies || row.getAttribute("data-varies") === "1"));
+  });
+}
+
+document.addEventListener("input", (event) => {
+  const box = event.target instanceof Element && event.target.matches("[data-tags-filter]") ? event.target.closest("[data-viewer-tags-box]") : null;
+  if (box) {
+    viewerTagsFilter(box);
+  }
+});
+
+document.addEventListener("change", (event) => {
+  const box = event.target instanceof Element && event.target.matches("[data-tags-varies]") ? event.target.closest("[data-viewer-tags-box]") : null;
+  if (box) {
+    viewerTagsFilter(box);
+  }
+});
+
+document.addEventListener("click", async (event) => {
+  const button = event.target instanceof Element ? event.target.closest("[data-tags-copy]") : null;
+  if (!button) {
+    return;
+  }
+  const box = button.closest("[data-viewer-tags-box]");
+  const dump = box ? box.querySelector("[data-tags-dump]") : null;
+  if (!dump) {
+    return;
+  }
+  let done = false;
+  try {
+    await navigator.clipboard.writeText(dump.value);
+    done = true;
+  } catch (error) {
+    dump.closest("details").open = true;
+    dump.select();
+    done = document.execCommand("copy");
+  }
+  const note = box.querySelector("[data-tags-copied]");
+  if (note) {
+    note.textContent = done ? "Copied" : "Copy failed: select the dump below and copy it";
+    note.hidden = false;
+    setTimeout(() => { note.hidden = true; }, 3000);
+  }
+});
+
 // Closing the viewer drops what it held right away instead of waiting for the few minutes to pass.
 document.addEventListener(
   "close",

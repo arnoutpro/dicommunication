@@ -3259,3 +3259,10 @@ body.page-find .find-head {
 .strip i { display: block; width: 3px; height: 14px; background: var(--glass-strong); }
 .strip i.ok { background: var(--ok); } .strip i.fail { background: var(--fail); }
 .dash-next { margin: 0; display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start; line-height: 1.45; }
+
+.viewer-tags-form { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: center; margin: 0.4rem 0; }
+.viewer-tags-summary { margin: 0.3rem 0; }
+.viewer-tags-tools { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin: 0.4rem 0; }
+.viewer-tags-tools input[type="search"] { min-width: 16rem; }
+.viewer-tags-table { font-size: 0.82rem; }
+.viewer-tags-dump { width: 100%; font-family: ui-monospace, monospace; font-size: 0.78rem; white-space: pre; }
