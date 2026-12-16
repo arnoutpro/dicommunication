@@ -959,41 +959,67 @@ textarea.hl7-body {
 .hl7-sug.is-warn { border-left-color: var(--warn, #b45309); }
 .hl7-sug-body { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; flex: 1 1 20rem; }
 .hl7-sug-actions { display: flex; align-items: center; gap: 0.5rem; }
-.hl7-fields-seg {
-  border: 1px solid var(--border, #d0d7de);
-  padding: 0.5rem 0.7rem 0.7rem;
+/* The Fields view, laid out like the Dicomtag Analytics key table: a header, then one thin-ruled row per field,
+   with the segments folded until opened. */
+.hl7-fseg { border: 1px solid var(--line); }
+.hl7-fseg > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 0.2rem;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.35rem 0.6rem;
+  background: var(--glass);
+  color: var(--text);
+  font-size: var(--text-md);
+  cursor: pointer;
 }
-.hl7-fields-title {
-  margin: 0 0 0.45rem;
-  font-size: var(--text-sm);
-  font-weight: 700;
-  letter-spacing: 0.03em;
-}
-.hl7-fields-grid {
+.hl7-fseg > summary:hover { color: var(--accent); }
+.hl7-fseg-name { font-weight: 600; }
+.hl7-fseg-count { color: var(--muted); font-weight: 400; font-size: var(--text-sm); }
+.hl7-fseg.has-changes > summary .hl7-fseg-count { color: var(--accent); }
+.hl7-fields-header {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: 0.5rem 0.8rem;
+  grid-template-columns: 17rem minmax(0, 1fr);
+  padding: 0.18rem 0.5rem;
+  background: var(--glass-strong);
+  border-bottom: 1px solid var(--line-strong);
+  color: var(--subtle);
+  font-size: var(--text-xs);
+  font-weight: 600;
 }
-.hl7-fld { min-width: 0; padding: 0.15rem 0.3rem; border-left: 3px solid transparent; }
-.hl7-fld.is-wide { grid-column: 1 / -1; }
+.hl7-fld {
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 1fr);
+  align-items: center;
+  min-width: 0;
+  padding: 0.12rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+  border-left: 3px solid transparent;
+}
+.hl7-fld:hover { background: var(--glass); }
 .hl7-fld.is-changed { background: color-mix(in srgb, var(--accent, #2563eb) 9%, transparent); border-left-color: var(--accent, #2563eb); }
 .hl7-fld-label {
   display: flex;
   align-items: baseline;
-  gap: 0.3rem;
-  margin-bottom: 0.15rem;
-  font-size: var(--text-xs);
-  color: var(--muted);
-  font-weight: 600;
+  gap: 0.35rem;
+  min-width: 0;
+  padding-right: 0.5rem;
+  font-size: var(--text-md);
+  color: var(--text);
+  font-weight: 400;
 }
-.hl7-fld-label code { color: inherit; font-weight: 700; }
+.hl7-fld-label code { color: var(--muted); font-size: var(--text-xs); font-weight: 700; flex: none; }
 .hl7-fld-reset { display: none; margin-left: auto; font-size: var(--text-sm); }
 .hl7-fld.is-changed .hl7-fld-reset { display: inline; }
-.hl7-fld-inputs { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.hl7-fld-inputs { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.3rem; }
 .hl7-fld-inputs input {
   width: 100%;
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   font-size: var(--text-sm);
+}
+@media (max-width: 40rem) {
+  .hl7-fld, .hl7-fields-header { grid-template-columns: minmax(0, 1fr); }
 }
 .hl7-pick { width: 5.5rem; flex: 0 0 5.5rem; font-size: var(--text-sm); }
 .hl7-meaning { flex: 1 1 100%; min-height: 1em; color: var(--muted); font-size: var(--text-xs); }

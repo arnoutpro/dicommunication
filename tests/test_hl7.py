@@ -895,3 +895,9 @@ def test_fields_view_script_has_code_tables() -> None:
     # the same order-control codes the Adjust list offers must be in the table
     for code in ORC_CONTROL_CODES:
         assert f'["{code}",' in script, code
+
+
+def test_fields_view_groups_segments_like_the_key_table():
+    script = (Path(__file__).resolve().parent.parent / "app" / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    assert "hl7-fseg" in script and "Expand all" in script and "Collapse all" in script
+    assert "updateSegmentCounts" in script and "filled" in script

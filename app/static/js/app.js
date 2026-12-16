@@ -1276,6 +1276,7 @@ function initHl7Editor(root) {
   let showEmpty = false;
   let suggestBox = null;
   const ignoredSuggestions = new Set();
+  const openSegments = new Set(); // segments the user has opened; the rest stay folded
   const appliedSuggestions = new Set(); // kept across views, forgotten when the message is sent
 
   function fieldValueOriginal(segIndex, n) {
@@ -1292,7 +1293,26 @@ function initHl7Editor(root) {
       const was = fieldValueOriginal(segIndex, n);
       box.classList.toggle("is-changed", was !== null && was !== current);
     });
+    updateSegmentCounts();
     updateSuggestions();
+  }
+
+  // The folded segment still says how many fields it has, how many hold a value and how many you changed.
+  function updateSegmentCounts() {
+    fieldsBox?.querySelectorAll("[data-seg]").forEach((card) => {
+      const segIndex = Number(card.getAttribute("data-seg"));
+      const fields = (fieldModel[segIndex]?.fields || []).filter((f) => !f.fixed);
+      const filled = fields.filter((f) => f.value !== "").length;
+      const changed = fields.filter((f) => {
+        const was = fieldValueOriginal(segIndex, f.n);
+        return was !== null && was !== f.value;
+      }).length;
+      const node = card.querySelector("[data-seg-count]");
+      if (node) {
+        node.textContent = ` · ${fields.length} field${fields.length === 1 ? "" : "s"} · ${filled} filled${changed ? ` · ${changed} changed` : ""}`;
+      }
+      card.classList.toggle("has-changes", changed > 0);
+    });
   }
 
   function setFieldValue(segIndex, n, value) {
@@ -1576,8 +1596,9 @@ function initHl7Editor(root) {
 
   function renderFields() {
     fieldsBox.replaceChildren();
-    const bar = document.createElement("label");
+    const bar = document.createElement("div");
     bar.className = "hl7-fields-bar";
+    const showLabel = document.createElement("label");
     const toggle = document.createElement("input");
     toggle.type = "checkbox";
     toggle.checked = showEmpty;
@@ -1586,11 +1607,35 @@ function initHl7Editor(root) {
       showEmpty = toggle.checked;
       renderFields();
     });
-    bar.append(toggle, " Show empty fields");
+    showLabel.append(toggle, " Show empty fields");
+    const setAll = (open) => {
+      fieldModel.forEach((segment, index) => {
+        if (segment.id) {
+          if (open) {
+            openSegments.add(index);
+          } else {
+            openSegments.delete(index);
+          }
+        }
+      });
+      fieldsBox.querySelectorAll("[data-seg]").forEach((node) => {
+        node.open = open;
+      });
+    };
+    const expand = document.createElement("button");
+    expand.type = "button";
+    expand.className = "link-button";
+    expand.textContent = "Expand all";
+    expand.addEventListener("click", () => setAll(true));
+    const collapse = document.createElement("button");
+    collapse.type = "button";
+    collapse.className = "link-button";
+    collapse.textContent = "Collapse all";
+    collapse.addEventListener("click", () => setAll(false));
     const hint = document.createElement("span");
     hint.className = "hint";
-    hint.textContent = " Changed fields are marked; the arrow puts the value back to what it was when you opened Fields.";
-    bar.append(hint);
+    hint.textContent = "Changed fields are marked; the arrow puts the value back to what it was when you opened Fields.";
+    bar.append(showLabel, expand, collapse, hint);
     fieldsBox.append(bar);
     suggestBox = document.createElement("div");
     suggestBox.className = "hl7-suggest";
@@ -1598,23 +1643,41 @@ function initHl7Editor(root) {
     fieldsBox.append(suggestBox);
 
     fieldModel.forEach((segment, segIndex) => {
-      const card = document.createElement("section");
-      card.className = "hl7-fields-seg";
       if (!segment.id) {
         const note = document.createElement("p");
         note.className = "hint";
         note.textContent = `Not a segment (kept as it is): ${segment.line.slice(0, 60)}`;
-        card.append(note);
-        fieldsBox.append(card);
+        fieldsBox.append(note);
         return;
       }
-      const head = document.createElement("h3");
-      head.className = "hl7-fields-title";
+      const card = document.createElement("details");
+      card.className = "hl7-fseg";
+      card.setAttribute("data-seg", String(segIndex));
+      card.open = openSegments.has(segIndex);
+      card.addEventListener("toggle", () => {
+        if (card.open) {
+          openSegments.add(segIndex);
+        } else {
+          openSegments.delete(segIndex);
+        }
+      });
+      const head = document.createElement("summary");
+      const name = document.createElement("span");
+      name.className = "hl7-fseg-name";
       const title = HL7_SEGMENT_TITLES[segment.id];
-      head.textContent = title ? `${segment.id} · ${title}` : segment.id;
+      name.textContent = title ? `${segment.id} · ${title}` : segment.id;
+      const count = document.createElement("span");
+      count.className = "hl7-fseg-count";
+      count.setAttribute("data-seg-count", "");
+      head.append(name, count);
       card.append(head);
-      const grid = document.createElement("div");
-      grid.className = "hl7-fields-grid";
+      const header = document.createElement("div");
+      header.className = "hl7-fields-header";
+      header.setAttribute("aria-hidden", "true");
+      header.append(document.createElement("span"), document.createElement("span"));
+      header.children[0].textContent = "Field";
+      header.children[1].textContent = "Value";
+      card.append(header);
       const dict = HL7_FIELD_NAMES[segment.id] || {};
       const known = Object.keys(dict).map(Number);
       const lastShown = showEmpty ? Math.max(segment.fields.length, ...known, 0) : segment.fields.length;
@@ -1628,9 +1691,8 @@ function initHl7Editor(root) {
         if (!present) {
           continue;
         }
-        grid.append(fieldControl(segment, segIndex, n, value, named));
+        card.append(fieldControl(segment, segIndex, n, value, named));
       }
-      card.append(grid);
       fieldsBox.append(card);
     });
     commitFields();
