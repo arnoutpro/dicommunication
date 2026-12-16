@@ -139,7 +139,7 @@ def msh_control_id(message: str) -> str:
 
 def new_message_control_id(*, timestamp: str | None = None) -> str:
     stamp = timestamp or datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
-    return f"D{stamp}{uuid.uuid4().hex[:3]}"
+    return f"D{stamp}{uuid.uuid4().hex[:5]}"
 
 
 def stamp_new_control_id(
