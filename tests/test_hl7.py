@@ -872,3 +872,16 @@ def test_fields_view_script_has_field_names() -> None:
     assert '"PID":{"2":"CX","3":"CX"' in script
     assert '"OBR":{"2":"EI","3":"EI","4":"CE"' in script
     assert '"31":"CE"' in script
+
+
+def test_fields_view_script_has_suggestions() -> None:
+    script = (Path(__file__).resolve().parent.parent / "app" / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    for text in (
+        "Change it there too?",
+        "Set ORC-5 to CA?",
+        "Set OBR-25 to X (order cancelled)?",
+        "Give this message a new control ID and time?",
+        "is not an HL7 date/time",
+        "had no visible effect on the IS Link we tested",
+    ):
+        assert text in script

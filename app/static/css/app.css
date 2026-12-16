@@ -942,6 +942,23 @@ textarea.hl7-body {
   font-size: var(--text-sm);
 }
 .hl7-fields-bar input { width: auto; }
+.hl7-suggest { display: flex; flex-direction: column; gap: 0.4rem; }
+.hl7-suggest[hidden] { display: none; }
+.hl7-sug {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--border, #d0d7de);
+  border-left-width: 4px;
+  font-size: var(--text-sm);
+}
+.hl7-sug.is-suggest { border-left-color: var(--accent, #2563eb); }
+.hl7-sug.is-warn { border-left-color: var(--warn, #b45309); }
+.hl7-sug-body { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; flex: 1 1 20rem; }
+.hl7-sug-actions { display: flex; align-items: center; gap: 0.5rem; }
 .hl7-fields-seg {
   border: 1px solid var(--border, #d0d7de);
   padding: 0.5rem 0.7rem 0.7rem;

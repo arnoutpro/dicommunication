@@ -1270,6 +1270,9 @@ function initHl7Editor(root) {
   let fieldOriginal = [];
   let fieldDelims = hl7Delimiters("");
   let showEmpty = false;
+  let suggestBox = null;
+  const ignoredSuggestions = new Set();
+  const appliedSuggestions = new Set(); // kept across views, forgotten when the message is sent
 
   function fieldValueOriginal(segIndex, n) {
     const seg = fieldOriginal[segIndex];
@@ -1285,6 +1288,7 @@ function initHl7Editor(root) {
       const was = fieldValueOriginal(segIndex, n);
       box.classList.toggle("is-changed", was !== null && was !== current);
     });
+    updateSuggestions();
   }
 
   function setFieldValue(segIndex, n, value) {
@@ -1301,6 +1305,258 @@ function initHl7Editor(root) {
     commitFields();
   }
 
+  // Suggestions and warnings. Nothing is changed unless you press Apply.
+  const DATE_FIELDS = { MSH: [7], ORC: [9, 15], OBR: [6, 7, 8, 14, 22, 36], PID: [7], PV1: [44, 45], EVN: [2, 3, 6] };
+  const HL7_TIME = /^\d{4}(\d{2}(\d{2}(\d{2}(\d{2}(\d{2}(\.\d+)?)?)?)?)?)?([+-]\d{4})?$/;
+
+  function utcStamp() {
+    return new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+  }
+
+  function firstSegment(model, id) {
+    const index = model.findIndex((segment) => segment.id === id);
+    return index < 0 ? null : { index, segment: model[index] };
+  }
+
+  function valueIn(model, id, n) {
+    const found = firstSegment(model, id);
+    return found ? found.segment.fields.find((f) => f.n === n)?.value || "" : "";
+  }
+
+  function changedField(id, n) {
+    return valueIn(fieldModel, id, n) !== valueIn(fieldOriginal, id, n);
+  }
+
+  function setNamedField(id, n, value) {
+    const found = firstSegment(fieldModel, id);
+    if (found) {
+      setFieldValue(found.index, n, value);
+    }
+  }
+
+  function adjustOn(name) {
+    const box = form?.elements.namedItem(name);
+    return box instanceof HTMLInputElement && box.checked;
+  }
+
+  // 1. A value you changed that is also somewhere else in the message.
+  function sameValueSuggestions() {
+    const out = [];
+    const d = fieldDelims;
+    fieldModel.forEach((segment, si) => {
+      if (!segment.id) {
+        return;
+      }
+      segment.fields.forEach((field) => {
+        const was = fieldValueOriginal(si, field.n);
+        if (field.fixed || was === null || was === "" || was === field.value) {
+          return;
+        }
+        if ((DATE_FIELDS[segment.id] || []).includes(field.n) || (segment.id === "MSH" && field.n === 10)) {
+          return;
+        }
+        const oldParts = was.split(d.comp);
+        const newParts = field.value.split(d.comp);
+        oldParts.forEach((oldPart, ci) => {
+          const newPart = newParts[ci] || "";
+          if (oldPart === newPart || oldPart.length < 4 || newPart === "") {
+            return;
+          }
+          const hits = [];
+          fieldModel.forEach((other, sj) => {
+            if (!other.id) {
+              return;
+            }
+            other.fields.forEach((g) => {
+              const gWas = fieldValueOriginal(sj, g.n);
+              const edited = gWas !== null && gWas !== g.value;
+              const skipTarget = other.id === "MSH" && (g.n === 10 || g.n === 7);
+              if (g.fixed || skipTarget || (sj === si && g.n === field.n) || edited || !g.value.includes(oldPart)) {
+                return;
+              }
+              hits.push({ sj, n: g.n, label: `${other.id}-${g.n}` });
+            });
+          });
+          if (hits.length) {
+            const where = `${segment.id}-${field.n}${oldParts.length > 1 ? `.${ci + 1}` : ""}`;
+            out.push({
+              key: `same:${si}:${field.n}:${ci}:${oldPart}:${newPart}`,
+              kind: "suggest",
+              text: `${where} changed from ${oldPart} to ${newPart}. The old value is also in ${hits.map((h) => h.label).join(", ")}. Change it there too?`,
+              note: "A mismatch between these fields is a common reason an order is ignored.",
+              apply: () => hits.forEach((h) => {
+                const current = fieldModel[h.sj].fields.find((f) => f.n === h.n)?.value || "";
+                setFieldValue(h.sj, h.n, current.split(oldPart).join(newPart));
+              }),
+            });
+          }
+        });
+      });
+    });
+    return out;
+  }
+
+  // 2. The order control and the statuses that go with it.
+  function orderStatusSuggestions() {
+    const out = [];
+    if (!firstSegment(fieldModel, "ORC") || !(changedField("ORC", 1) || changedField("ORC", 5) || changedField("OBR", 25))) {
+      return out;
+    }
+    const control = valueIn(fieldModel, "ORC", 1).split(fieldDelims.comp)[0].toUpperCase();
+    const orderStatus = valueIn(fieldModel, "ORC", 5);
+    const resultStatus = valueIn(fieldModel, "OBR", 25);
+    const hasObr = Boolean(firstSegment(fieldModel, "OBR"));
+    if (control === "CA") {
+      if (orderStatus !== "CA") {
+        out.push({
+          key: "ca-orc5",
+          kind: "suggest",
+          text: `ORC-1 is CA (cancel) but ORC-5 is ${orderStatus || "empty"}. Set ORC-5 to CA?`,
+          note: "Not tested yet on IS Link: the one CA test kept ORC-5 IP and the later updates were still applied.",
+          apply: () => setNamedField("ORC", 5, "CA"),
+        });
+      }
+      if (hasObr && resultStatus !== "X") {
+        out.push({
+          key: "ca-obr25",
+          kind: "suggest",
+          text: `ORC-1 is CA (cancel) but OBR-25 is ${resultStatus || "empty"}. Set OBR-25 to X (order cancelled)?`,
+          note: "Standard HL7. OBR-25 had no visible effect on the IS Link we tested.",
+          apply: () => setNamedField("OBR", 25, "X"),
+        });
+      }
+    }
+    if (control === "NW" && hasObr && resultStatus === "") {
+      out.push({
+        key: "nw-obr25",
+        kind: "suggest",
+        text: "ORC-1 is NW (new order) and OBR-25 is empty. Set OBR-25 to O (order received)?",
+        note: "Standard HL7. OBR-25 had no visible effect on the IS Link we tested.",
+        apply: () => setNamedField("OBR", 25, "O"),
+      });
+    }
+    if ((control === "SC" || control === "XO") && ["F", "C", "X"].includes(resultStatus.toUpperCase())) {
+      out.push({
+        key: "update-final",
+        kind: "warn",
+        text: `ORC-1 is ${control} (update) but OBR-25 is ${resultStatus} (${{ F: "final", C: "corrected", X: "cancelled" }[resultStatus.toUpperCase()]}). An update to a finished or cancelled exam may be skipped.`,
+        note: "Standard HL7; not tested on IS Link.",
+      });
+    }
+    return out;
+  }
+
+  // 3. A resend that still looks like the old message.
+  function resendSuggestions() {
+    const out = [];
+    const edited = fieldModel.some((segment, si) => segment.fields.some((f) => {
+      const was = fieldValueOriginal(si, f.n);
+      return was !== null && was !== f.value;
+    }));
+    if (!edited) {
+      return out;
+    }
+    const controlId = valueIn(fieldModel, "MSH", 10);
+    if (controlId && !controlId.includes("{") && !changedField("MSH", 10) && !adjustOn("new_control_id")) {
+      out.push({
+        key: "new-control-id",
+        kind: "suggest",
+        text: `MSH-10 is still ${controlId}. Give this message a new control ID and time?`,
+        note: "A repeated message is often ACKed and then ignored as a duplicate. Adjust before sending has a switch for this too.",
+        apply: () => {
+          const stamp = utcStamp();
+          setNamedField("MSH", 10, `D${stamp}${Math.floor(Math.random() * 4096).toString(16).padStart(3, "0")}`);
+          setNamedField("MSH", 7, stamp);
+        },
+      });
+    }
+    const txn = valueIn(fieldModel, "ORC", 9);
+    if (txn && !txn.includes("{") && changedField("ORC", 1) && !changedField("ORC", 9) && !adjustOn("change_order")) {
+      out.push({
+        key: "txn-time",
+        kind: "suggest",
+        text: `ORC-1 changed, but ORC-9 (transaction time) is still ${txn}. Set it to now?`,
+        note: "Adjust before sending sets it automatically when Change existing order is on.",
+        apply: () => setNamedField("ORC", 9, utcStamp()),
+      });
+    }
+    return out;
+  }
+
+  // 4. Things that look wrong. Only a warning.
+  function warnings() {
+    const out = [];
+    const type = valueIn(fieldModel, "MSH", 9).split(fieldDelims.comp)[0].toUpperCase();
+    if (type === "ORM" && (!firstSegment(fieldModel, "ORC") || !firstSegment(fieldModel, "OBR"))) {
+      out.push({ key: "orm-segments", kind: "warn", text: "MSH-9 says ORM (an order) but the message has no ORC or no OBR segment.", note: "" });
+    }
+    if (firstSegment(fieldModel, "PID") && valueIn(fieldModel, "PID", 3).split(fieldDelims.comp)[0] === "") {
+      out.push({ key: "pid3-empty", kind: "warn", text: "PID-3 (patient identifier) is empty.", note: "" });
+    }
+    Object.entries(DATE_FIELDS).forEach(([id, numbers]) => {
+      numbers.forEach((n) => {
+        const value = valueIn(fieldModel, id, n).split(fieldDelims.comp)[0];
+        if (value && !value.includes("{") && !HL7_TIME.test(value)) {
+          out.push({ key: `time:${id}-${n}:${value}`, kind: "warn", text: `${id}-${n} is ${value}, which is not an HL7 date/time (YYYYMMDD or YYYYMMDDHHMMSS).`, note: "" });
+        }
+      });
+    });
+    return out;
+  }
+
+  function updateSuggestions() {
+    if (!(suggestBox instanceof HTMLElement) || !suggestBox.isConnected) {
+      return;
+    }
+    const items = [...sameValueSuggestions(), ...orderStatusSuggestions(), ...resendSuggestions(), ...warnings()].filter(
+      (item) => !ignoredSuggestions.has(item.key) && !appliedSuggestions.has(item.key)
+    );
+    suggestBox.replaceChildren();
+    suggestBox.hidden = items.length === 0;
+    items.forEach((item) => {
+      const row = document.createElement("div");
+      row.className = `hl7-sug ${item.kind === "warn" ? "is-warn" : "is-suggest"}`;
+      const body = document.createElement("div");
+      body.className = "hl7-sug-body";
+      const text = document.createElement("span");
+      text.textContent = `${item.kind === "warn" ? "Check: " : "Suggestion: "}${item.text}`;
+      body.append(text);
+      if (item.note) {
+        const note = document.createElement("small");
+        note.className = "hint";
+        note.textContent = item.note;
+        body.append(note);
+      }
+      const actions = document.createElement("div");
+      actions.className = "hl7-sug-actions";
+      if (item.apply) {
+        const apply = document.createElement("button");
+        apply.type = "button";
+        apply.className = "button compact";
+        apply.textContent = "Apply";
+        apply.addEventListener("click", () => {
+          item.apply();
+          if (item.key === "new-control-id" || item.key === "txn-time") {
+            appliedSuggestions.add(item.key);
+          }
+          renderFields();
+        });
+        actions.append(apply);
+      }
+      const ignore = document.createElement("button");
+      ignore.type = "button";
+      ignore.className = "link-button";
+      ignore.textContent = "Ignore";
+      ignore.addEventListener("click", () => {
+        ignoredSuggestions.add(item.key);
+        updateSuggestions();
+      });
+      actions.append(ignore);
+      row.append(body, actions);
+      suggestBox.append(row);
+    });
+  }
+
   function buildFields() {
     if (!(fieldsBox instanceof HTMLElement)) {
       return;
@@ -1310,6 +1566,7 @@ function initHl7Editor(root) {
       .filter((line) => line.trim() !== "")
       .map((line) => hl7SegmentModel(line, fieldDelims));
     fieldOriginal = JSON.parse(JSON.stringify(fieldModel));
+    ignoredSuggestions.clear();
     renderFields();
   }
 
@@ -1331,6 +1588,10 @@ function initHl7Editor(root) {
     hint.textContent = " Changed fields are marked; the arrow puts the value back to what it was when you opened Fields.";
     bar.append(hint);
     fieldsBox.append(bar);
+    suggestBox = document.createElement("div");
+    suggestBox.className = "hl7-suggest";
+    suggestBox.setAttribute("aria-live", "polite");
+    fieldsBox.append(suggestBox);
 
     fieldModel.forEach((segment, segIndex) => {
       const card = document.createElement("section");
@@ -1566,6 +1827,13 @@ function initHl7Editor(root) {
         syncRawFromRows();
       }
     });
+    // A sent message is a duplicate if it goes out again unchanged, so ask again after a send.
+    const forgetApplied = () => {
+      appliedSuggestions.clear();
+      ignoredSuggestions.clear();
+    };
+    form.addEventListener("submit", forgetApplied);
+    form.addEventListener("htmx:beforeRequest", forgetApplied);
   }
 
   setView("segments");
