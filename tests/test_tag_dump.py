@@ -81,3 +81,16 @@ def test_the_panel_loads_for_a_held_series_and_is_gone_afterwards(tmp_path) -> N
             assert client.get(f"/tools/c-find-advanced/view/{token}/tags").status_code == 410
     finally:
         server.shutdown()
+
+
+def test_the_panel_offers_send_to_tag_compare_with_a_link_to_the_page(tmp_path) -> None:
+    server, app, remote = _app(tmp_path)
+    try:
+        with TestClient(app) as client:
+            opened = client.post("/tools/c-find-advanced/view", data={"remote_id": remote.id, "study_uid": STUDY}).text
+            token = re.search(r'data-viewer-src="[^"]*/view/([A-Za-z0-9_-]+)/"', opened).group(1)
+            panel = client.get(f"/tools/c-find-advanced/view/{token}/tags").text
+            assert "data-tags-send" in panel and 'data-compare-url="/tools/dicom-compare"' in panel
+            assert "Send to Tag Compare" in panel
+    finally:
+        server.shutdown()

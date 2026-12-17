@@ -4061,6 +4061,151 @@ document.addEventListener("click", async (event) => {
   }
 });
 
+// Send to Tag Compare: up to three tag dumps are kept for this browser tab only (sessionStorage, dropped after
+// 30 minutes, when used, or when the tab closes) and filled into A, B and C when DICOM Tag Compare opens.
+const TAGCOMPARE_KEY = "dicomm.tagcompare.slots";
+const TAGCOMPARE_MAX = 3;
+const TAGCOMPARE_TTL_MS = 30 * 60 * 1000;
+const TAGCOMPARE_LETTERS = ["A", "B", "C"];
+
+function tagCompareSlots() {
+  try {
+    const stored = JSON.parse(sessionStorage.getItem(TAGCOMPARE_KEY) || "null");
+    if (stored && Array.isArray(stored.slots) && Date.now() - Number(stored.at || 0) < TAGCOMPARE_TTL_MS) {
+      return stored.slots.slice(0, TAGCOMPARE_MAX);
+    }
+    sessionStorage.removeItem(TAGCOMPARE_KEY);
+  } catch (error) {
+    /* storage unavailable or damaged: no slots */
+  }
+  return [];
+}
+
+function tagCompareSave(slots) {
+  try {
+    if (slots.length) {
+      sessionStorage.setItem(TAGCOMPARE_KEY, JSON.stringify({ at: Date.now(), slots }));
+    } else {
+      sessionStorage.removeItem(TAGCOMPARE_KEY);
+    }
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
+let appToastTimer = 0;
+function appToast(message, { link = "", linkText = "", clear = false, ok = true } = {}) {
+  let toast = document.querySelector("[data-app-toast]");
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.className = "app-toast";
+    toast.setAttribute("data-app-toast", "");
+    toast.setAttribute("role", "status");
+    toast.setAttribute("aria-live", "polite");
+    document.body.appendChild(toast);
+  }
+  toast.classList.toggle("is-error", !ok);
+  toast.textContent = "";
+  const text = document.createElement("span");
+  text.textContent = message;
+  toast.appendChild(text);
+  if (link) {
+    const anchor = document.createElement("a");
+    anchor.href = link;
+    anchor.textContent = linkText;
+    toast.appendChild(anchor);
+  }
+  if (clear) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Clear";
+    button.setAttribute("data-toast-clear-slots", "");
+    toast.appendChild(button);
+  }
+  toast.hidden = false;
+  clearTimeout(appToastTimer);
+  appToastTimer = setTimeout(() => { toast.hidden = true; }, 8000);
+}
+
+function tagCompareSend(box) {
+  const dump = box.querySelector("[data-tags-dump]");
+  const href = box.querySelector("[data-tags-send]")?.getAttribute("data-compare-url") || "/tools/dicom-compare";
+  if (!dump || !dump.value) {
+    return;
+  }
+  const slots = tagCompareSlots();
+  if (slots.length >= TAGCOMPARE_MAX) {
+    appToast(`All ${TAGCOMPARE_MAX} Tag Compare slots are used. Open Tag Compare to use them, or clear them to start again.`, {
+      link: href, linkText: "Open Tag Compare", clear: true, ok: false,
+    });
+    return;
+  }
+  const stage = box.closest("[data-viewer-stage]");
+  const title = stage?.querySelector(".viewer-title strong")?.textContent.trim() || "Series";
+  const instance = box.querySelector("select[name=instance] option:checked")?.textContent.trim() || "";
+  slots.push({ label: [title, instance].filter(Boolean).join(" · ").slice(0, 60), text: dump.value });
+  if (!tagCompareSave(slots)) {
+    appToast("This browser would not keep the dump. Use Copy dump and paste it into Tag Compare instead.", { ok: false });
+    return;
+  }
+  const left = TAGCOMPARE_MAX - slots.length;
+  appToast(
+    `Copied to Tag Compare ${slots.length} (dataset ${TAGCOMPARE_LETTERS[slots.length - 1]}).` +
+      (left ? ` You can add ${left} more.` : " All three slots are used."),
+    { link: href, linkText: "Open Tag Compare" },
+  );
+}
+
+document.addEventListener("click", (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  const send = target?.closest("[data-tags-send]");
+  if (send) {
+    const box = send.closest("[data-viewer-tags-box]");
+    if (box) {
+      tagCompareSend(box);
+    }
+    return;
+  }
+  if (target?.closest("[data-toast-clear-slots]")) {
+    tagCompareSave([]);
+    appToast("Tag Compare slots cleared.");
+  }
+});
+
+// On the Tag Compare page: fill what was sent. The dumps are taken out of storage as they are used.
+function tagCompareFill() {
+  const app = document.getElementById("dcmp-workbench");
+  const slots = app ? tagCompareSlots() : [];
+  if (!app || !slots.length) {
+    return;
+  }
+  tagCompareSave([]);
+  const keys = ["a", "b", "c"];
+  if (slots.length > 1) {
+    app.querySelector("[data-dcmp-add-b]")?.click();
+  }
+  if (slots.length > 2) {
+    app.querySelector("[data-dcmp-add-c]")?.click();
+  }
+  slots.forEach((slot, index) => {
+    const area = app.querySelector(`[data-dcmp-input="${keys[index]}"]`);
+    const name = app.querySelector(`[data-dcmp-name="${keys[index]}"]`);
+    if (name) {
+      name.value = slot.label || "";
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    if (area) {
+      area.value = slot.text || "";
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  });
+  setTimeout(() => app.querySelector("[data-dcmp-compare]")?.click(), 400);
+  appToast(`Filled ${slots.length === 1 ? "dataset A" : "datasets " + TAGCOMPARE_LETTERS.slice(0, slots.length).join(", ")} from Analytics.`);
+}
+
+tagCompareFill();
+
 // Closing the viewer drops what it held right away instead of waiting for the few minutes to pass.
 document.addEventListener(
   "close",

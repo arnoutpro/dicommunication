@@ -3266,3 +3266,8 @@ body.page-find .find-head {
 .viewer-tags-tools input[type="search"] { min-width: 16rem; }
 .viewer-tags-table { font-size: 0.82rem; }
 .viewer-tags-dump { width: 100%; font-family: ui-monospace, monospace; font-size: 0.78rem; white-space: pre; }
+
+.app-toast { position: fixed; right: 1rem; bottom: 1rem; z-index: 1000; display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: center; max-width: 28rem; padding: 0.6rem 0.9rem; border: 1px solid var(--line); border-radius: 6px; background: var(--panel, #fff); color: inherit; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25); }
+.app-toast[hidden] { display: none; }
+.app-toast.is-error { border-color: #c0392b; }
+.app-toast a { font-weight: 600; }

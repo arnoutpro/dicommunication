@@ -22,6 +22,7 @@
   <input type="search" placeholder="Filter by tag or name, e.g. 0019 or Private" aria-label="Filter tags" data-tags-filter>
   <label><input type="checkbox" data-tags-varies> Only tags that differ between images</label>
   <button type="button" class="button compact" data-tags-copy>Copy dump of this instance</button>
+  <button type="button" class="button compact" data-tags-send data-compare-url="{{ href('/tools/dicom-compare') }}" title="Keep this dump for DICOM Tag Compare; up to three can be collected">Send to Tag Compare</button>
   <span class="muted" data-tags-copied hidden>Copied</span>
 </div>
 <div class="table-wrap">
@@ -47,6 +48,6 @@
 <details class="viewer-details">
   <summary>Dump of {{ labels[current] }} for DICOM Tag Compare</summary>
   <textarea class="viewer-tags-dump" readonly spellcheck="false" rows="12" data-tags-dump aria-label="Tag dump">{{ dump }}</textarea>
-  <p class="hint">Paste this into dataset A or B of DICOM Tag Compare. It is a text dump without the pixel data. The text of a private value can still name the patient, and that cannot be hidden here.</p>
+  <p class="hint">Use <em>Send to Tag Compare</em> (up to three dumps, A, B and C), or paste this into a dataset of DICOM Tag Compare yourself. It is a text dump without the pixel data. The text of a private value can still name the patient, and that cannot be hidden here.</p>
 </details>
 {% endif %}
