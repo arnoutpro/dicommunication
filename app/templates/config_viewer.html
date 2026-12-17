@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Quick View · {{ product_name }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="page-head-hero">
+    {% include "partials/page_icon.html" %}
+    <div>
+    <h1>Quick View</h1>
+    <p class="lede">Where the quick view of Dicomtag Analytics opens when someone clicks View on a result row.</p>
+    </div>
+  </div>
+</header>
+{% if saved %}<div class="flash ok" data-autohide>Quick View settings saved.</div>{% endif %}
+{% if error %}<div class="flash fail">{{ error }}</div>{% endif %}
+
+<form method="post" action="{{ href('/config/viewer') }}" autocomplete="off">
+  <section class="panel step">
+    <header class="panel-head"><h2 class="step-title">Open the quick view in</h2></header>
+    <fieldset class="fields">
+      {% for value, label, hint in [
+        ("dialog", "The same tab", "A pop-up on top of the result. The result stays visible behind it, and the viewer closes when you click Close."),
+        ("tab", "A new tab", "The result stays in its own tab. Pop-up blockers may need to allow this site."),
+        ("window", "A new window", "A separate window you can move to another screen. Pop-up blockers may need to allow this site."),
+      ] %}
+      <label class="checkbox">
+        <input type="radio" name="open_mode" value="{{ value }}" {% if config.viewer.open_mode == value %}checked{% endif %}>
+        <span><strong>{{ label }}</strong> <span class="muted">{{ hint }}</span></span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    <p class="hint">This applies to everyone who uses this installation, the next time they click View.</p>
+    <div class="form-actions"><button class="button primary" type="submit">Save</button></div>
+  </section>
+</form>
+{% endblock %}

@@ -165,6 +165,13 @@ class ConfigStore:
             self._write_json(self.config_path, config.model_dump(mode="json"))
             return config
 
+    def save_viewer(self, settings) -> AppConfig:
+        with self._lock:
+            config = self._load_unlocked()
+            config.viewer = settings
+            self._write_json(self.config_path, config.model_dump(mode="json"))
+            return config
+
     def add_remote(self, remote: RemoteNode) -> AppConfig:
         with self._lock:
             config = self._load_unlocked()

@@ -620,11 +620,18 @@ class LoggingSettings(BaseModel):
         return max(1, round(self.max_bytes / (1024 * 1024)))
 
 
+class ViewerSettings(BaseModel):
+    """Where the Dicomtag Analytics quick view opens: in a dialog on the page, a new tab or a new window."""
+
+    open_mode: Literal["dialog", "tab", "window"] = "dialog"
+
+
 class AppConfig(BaseModel):
     local: LocalAE = Field(default_factory=LocalAE)
     identities: list[VirtualAE] = Field(default_factory=list)
     remotes: list[RemoteNode] = Field(default_factory=list)
     logging: LoggingSettings = Field(default_factory=LoggingSettings)
+    viewer: ViewerSettings = Field(default_factory=ViewerSettings)
 
     def get_remote(self, remote_id: str) -> RemoteNode | None:
         for remote in self.remotes:

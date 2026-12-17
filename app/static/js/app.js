@@ -3890,6 +3890,22 @@ function openFindViewer(button, result) {
     const input = form.querySelector(`[name="${name}"]`);
     return input ? input.value : "";
   };
+  const mode = dialog.getAttribute("data-viewer-mode") || "dialog";
+  if (mode === "tab" || mode === "window") {
+    // Opened straight from the click so the pop-up blocker allows it. The page asks for the viewer itself.
+    const query = new URLSearchParams({
+      remote_id: field("remote_id"),
+      identity_id: field("identity_id"),
+      study_uid: button.getAttribute("data-study-uid") || "",
+      series_uid: button.getAttribute("data-series-uid") || "",
+    });
+    const url = `${dialog.getAttribute("data-viewer-page-url")}?${query}`;
+    const features = mode === "window" ? "popup=yes,width=1280,height=900" : "";
+    if (window.open(url, "_blank", features)) {
+      return;
+    }
+    // Blocked: fall back to the dialog so the click still shows something.
+  }
   body.innerHTML = '<p class="hint viewer-note">Fetching the series list and the first images…</p>';
   if (!dialog.open) {
     dialog.showModal();
@@ -4070,11 +4086,11 @@ const TAGCOMPARE_LETTERS = ["A", "B", "C"];
 
 function tagCompareSlots() {
   try {
-    const stored = JSON.parse(sessionStorage.getItem(TAGCOMPARE_KEY) || "null");
+    const stored = JSON.parse(localStorage.getItem(TAGCOMPARE_KEY) || "null");
     if (stored && Array.isArray(stored.slots) && Date.now() - Number(stored.at || 0) < TAGCOMPARE_TTL_MS) {
       return stored.slots.slice(0, TAGCOMPARE_MAX);
     }
-    sessionStorage.removeItem(TAGCOMPARE_KEY);
+    localStorage.removeItem(TAGCOMPARE_KEY);
   } catch (error) {
     /* storage unavailable or damaged: no slots */
   }
@@ -4084,9 +4100,9 @@ function tagCompareSlots() {
 function tagCompareSave(slots) {
   try {
     if (slots.length) {
-      sessionStorage.setItem(TAGCOMPARE_KEY, JSON.stringify({ at: Date.now(), slots }));
+      localStorage.setItem(TAGCOMPARE_KEY, JSON.stringify({ at: Date.now(), slots }));
     } else {
-      sessionStorage.removeItem(TAGCOMPARE_KEY);
+      localStorage.removeItem(TAGCOMPARE_KEY);
     }
     return true;
   } catch (error) {
@@ -4103,7 +4119,11 @@ function appToast(message, { link = "", linkText = "", clear = false, ok = true 
     toast.setAttribute("data-app-toast", "");
     toast.setAttribute("role", "status");
     toast.setAttribute("aria-live", "polite");
-    document.body.appendChild(toast);
+  }
+  // A modal dialog sits in the top layer above the page, so the toast goes inside it while one is open.
+  const host = document.querySelector("dialog[open]") || document.body;
+  if (toast.parentElement !== host) {
+    host.appendChild(toast);
   }
   toast.classList.toggle("is-error", !ok);
   toast.textContent = "";
@@ -4205,6 +4225,26 @@ function tagCompareFill() {
 }
 
 tagCompareFill();
+
+// The viewer as a page of its own (new tab or window): drop what it held when the page goes, and let Close work.
+(function viewerPage() {
+  const root = document.querySelector("[data-viewer-page]");
+  if (!root) {
+    return;
+  }
+  const release = () => {
+    const tokens = [...root.querySelectorAll("[data-viewer-token]")].map((input) => input.value);
+    if (tokens.length && navigator.sendBeacon) {
+      const data = new URLSearchParams();
+      tokens.forEach((token) => data.append("token", token));
+      navigator.sendBeacon(root.getAttribute("data-viewer-release-url"), data);
+    }
+  };
+  window.addEventListener("pagehide", release);
+  document.querySelector("[data-viewer-page-close]")?.addEventListener("click", () => {
+    window.close();
+  });
+})();
 
 // Closing the viewer drops what it held right away instead of waiting for the few minutes to pass.
 document.addEventListener(

@@ -52,7 +52,7 @@
     </div>
   </div>
   {% if can_view %}
-  <dialog class="find-diag find-viewer" data-find-viewer-dialog data-viewer-url="{{ href('/tools/c-find-advanced/view') }}" data-viewer-release-url="{{ href('/tools/c-find-advanced/view/release') }}">
+  <dialog class="find-diag find-viewer" data-find-viewer-dialog data-viewer-mode="{{ config.viewer.open_mode if config is defined else 'dialog' }}" data-viewer-page-url="{{ href('/tools/c-find-advanced/view/page') }}" data-viewer-url="{{ href('/tools/c-find-advanced/view') }}" data-viewer-release-url="{{ href('/tools/c-find-advanced/view/release') }}">
     <header class="find-diag-head">
       <h2>Quick view</h2>
       <form method="dialog"><button class="button compact" type="submit">Close</button></form>

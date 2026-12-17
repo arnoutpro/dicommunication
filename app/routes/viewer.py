@@ -10,11 +10,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Form, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from app.routes._shared import _href, templates
+from app.models import ViewerSettings
+from app.routes._shared import _href, page, templates
 from app.routes.pixel_redact import _preview_options, _resolve_local_remote
 from app.tools.pixel_redact import browse_study_series, retrieve_series, storage_gate
 from app.tools.dicom_preview import PreviewError
@@ -266,3 +267,40 @@ async def viewer_tags(request: Request, token: str, instance: int = 0, mask: int
         ),
         headers=NO_STORE,
     )
+
+
+@router.get("/tools/c-find-advanced/view/page", response_class=HTMLResponse)
+async def viewer_page(
+    request: Request, remote_id: str = "", identity_id: str = "", study_uid: str = "", series_uid: str = ""
+) -> HTMLResponse:
+    """The quick viewer as a page of its own (a new tab or window). The page asks for the viewer body on load."""
+    return templates.TemplateResponse(
+        request,
+        "viewer_page.html",
+        page(
+            request, nav="analytics", remote_id=remote_id, identity_id=identity_id,
+            study_uid=study_uid, series_uid=series_uid,
+        ),
+        headers=NO_STORE,
+    )
+
+
+def _settings_page(request: Request, *, saved: bool = False, error: str = "", status_code: int = 200) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request, "config_viewer.html", page(request, nav="config-viewer", saved=saved, error=error), status_code=status_code
+    )
+
+
+@router.get("/config/viewer", response_class=HTMLResponse)
+def viewer_settings_page(request: Request, saved: str = "") -> HTMLResponse:
+    return _settings_page(request, saved=bool(saved))
+
+
+@router.post("/config/viewer")
+def viewer_settings_save(request: Request, open_mode: str = Form("dialog")):
+    try:
+        settings = ViewerSettings(open_mode=open_mode)  # type: ignore[arg-type]
+    except ValueError:
+        return _settings_page(request, error="Choose one of the three ways to open the quick view.", status_code=400)
+    request.app.state.store.save_viewer(settings)
+    return RedirectResponse("/config/viewer?saved=1", status_code=303)

@@ -1,0 +1,30 @@
+{# The quick viewer as a page of its own (a new tab or window). No sidebar: it is only the viewer. #}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Quick view · {{ product_name }}</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <script src="{{ static_url('js/theme-init.js') }}"></script>
+  <link rel="stylesheet" href="{{ static_url('css/app.css') }}">
+  <script src="/static/vendor/htmx-2.0.4.min.js" defer></script>
+</head>
+<body class="page-viewer" data-product-name="{{ product_name }}">
+  <main class="viewer-page" data-viewer-page data-viewer-release-url="{{ href('/tools/c-find-advanced/view/release') }}">
+    <header class="viewer-page-head">
+      <h1>Quick view</h1>
+      <button class="button compact" type="button" data-viewer-page-close>Close</button>
+    </header>
+    <div class="find-viewer-body" data-find-viewer-body
+         hx-post="{{ href('/tools/c-find-advanced/view') }}"
+         hx-trigger="load"
+         hx-swap="innerHTML"
+         hx-vals='{{ {"remote_id": remote_id, "identity_id": identity_id, "study_uid": study_uid, "series_uid": series_uid} | tojson }}'>
+      <p class="hint viewer-note">Fetching the series list and the first images…</p>
+    </div>
+  </main>
+  <script src="{{ static_url('js/app.js') }}"></script>
+</body>
+</html>
