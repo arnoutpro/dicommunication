@@ -188,7 +188,8 @@ def test_stow_stores_a_test_instance_and_reads_it_back_only_when_asked(server) -
 def test_bad_urls_are_refused_before_anything_is_sent(url, expected) -> None:
     result = _run(url)
     assert not result.ok and expected in result.summary and not result.steps
-    assert "secret" not in result.model_dump_json() and "abc" not in result.model_dump_json()
+    shown = result.model_dump_json(exclude={"id", "started_at"})  # the random id can hold "abc" by chance
+    assert "secret" not in shown and "abc" not in shown
 
 
 def test_a_closed_port_fails_at_connect() -> None:
