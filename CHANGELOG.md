@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Gleamer AI result tags in Dicomtag Analytics.** Eight private Gleamer tags from their DICOM Conformance Statement can be added as search or return keys under *More filters*, at Image level: Global Result Code and Observations (`(1337,1001)`, `(1337,1002)`, creator `AI_RESULTS_02`), and Products Description, Proxy Version, Study Result Code, Study Confidence, Address and Instructions For Use (`(3679,xxxx)`). The `(3679,xxxx)` tags are sent by their full number, because the creator of that block is the product description and differs per product. Gleamer writes Implicit VR, so the types are assumed. `(1337,1003)` is not in the statement and is not included. Off by default; not tested against a PACS.
+
 ## 0.25.5
 
 - **Fix: message control IDs could repeat.** The random part of a generated MSH-10 was three characters, so two messages made in the same second sometimes got the same ID and could be ignored as a duplicate. It is five now; the ID is still 20 characters, the HL7 limit.
