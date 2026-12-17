@@ -1,0 +1,14 @@
+{# One cell of the All tags table: add a tag to the default tags of Dicomtag Analytics, or take it out again. #}
+<td data-preset-cell>
+  {% if state == "saved" %}
+  <span class="badge">preset</span>
+  <button type="button" class="link-button danger" hx-post="{{ href('/tools/c-find-advanced/presets') }}"
+          hx-vals='{"keyword": {{ keyword | tojson | forceescape }}, "action": "remove"}' hx-target="closest td" hx-swap="outerHTML"
+          title="Dicomtag Analytics stops asking for this tag by default">Remove</button>
+  {% elif state == "available" %}
+  <button type="button" class="button compact" hx-post="{{ href('/tools/c-find-advanced/presets') }}"
+          hx-vals='{"keyword": {{ keyword | tojson | forceescape }}, "action": "add"}' hx-target="closest td" hx-swap="outerHTML"
+          title="Dicomtag Analytics will ask the PACS for this tag and show it as a column">Add as preset</button>
+  {% elif state == "builtin" %}<span class="muted">in Analytics</span>
+  {% endif %}
+</td>

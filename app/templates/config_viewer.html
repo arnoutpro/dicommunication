@@ -32,4 +32,24 @@
     <div class="form-actions"><button class="button primary" type="submit">Save</button></div>
   </section>
 </form>
+
+<section class="panel step">
+  <header class="panel-head"><h2 class="step-title">Preset tags of Dicomtag Analytics</h2></header>
+  {% if config.analytics_tags %}
+  <p class="hint">Dicomtag Analytics asks the PACS for these tags on a new query and shows them as columns. Add one from the All tags panel of the Quick View.</p>
+  <ul>
+    {% for keyword in config.analytics_tags %}
+    <li>
+      <code>{{ keyword }}</code>
+      <form method="post" action="{{ href('/config/viewer/tags/remove') }}" style="display:inline">
+        <input type="hidden" name="keyword" value="{{ keyword }}">
+        <button class="link-button danger" type="submit">Remove</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="hint">None yet. Open a series in the Quick View, choose All tags, and use Add as preset on a tag.</p>
+  {% endif %}
+</section>
 {% endblock %}

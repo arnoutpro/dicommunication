@@ -547,6 +547,10 @@ def _c_find_advanced_page(
     find_extra_rows = (
         extra_rows(extra_keywords, saved_query.include, saved_query.values) if saved_query else []
     )
+    if not saved_query:
+        # A blank form starts with the tags saved as presets, ticked to be returned.
+        preset_tags = request.app.state.store.load().analytics_tags
+        find_extra_rows = extra_rows(preset_tags, preset_tags, {})
     return templates.TemplateResponse(
         request,
         tool.template,

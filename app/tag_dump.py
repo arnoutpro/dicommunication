@@ -23,6 +23,7 @@ from pydicom.dataset import Dataset
 from pydicom.multival import MultiValue
 
 from app.raw_inspect import IDENTIFYING, PIXEL_DATA
+from app.tools.find_keys import private_keyword
 
 MAX_DEPTH = 8
 MAX_ROWS = 4000
@@ -92,6 +93,7 @@ class TagRow:
     depth: int
     private: bool
     hidden: bool  # identifies a person
+    keyword: str = ""  # the Dicomtag Analytics key for this tag (top level only); empty when it cannot be one
     instances: int = 0
     first: str = ""
     distinct: dict[str, str] = field(default_factory=dict)  # signature -> shown value (capped)
@@ -121,6 +123,22 @@ class TagReport:
         return sum(1 for row in self.rows if row.instances < self.instances)
 
 
+def analytics_keyword(ds: Dataset, elem: DataElement) -> str:
+    """The key string Dicomtag Analytics uses for ``elem`` of ``ds``, or "" if it cannot ask for it.
+
+    A standard tag is its DICOM keyword. A private tag is ``(gggg,eeee)@CREATOR:VR`` and needs the creator
+    element of its block, which the dataset holds at (gggg, 00xx).
+    """
+    tag = elem.tag
+    if not tag.is_private:
+        return elem.keyword or ""
+    if tag.is_private_creator or tag.element < 0x1000:
+        return ""
+    creator = ds.get((tag.group, tag.element >> 8))
+    name = str(creator.value).strip() if creator is not None and creator.value else ""
+    return private_keyword(f"{tag.group:04X}", f"{tag.element:04X}", name, elem.VR) if name else ""
+
+
 def collect(datasets: list[Dataset]) -> TagReport:
     """The union of the tags of all ``datasets``, in tag order."""
     rows: dict[str, TagRow] = {}
@@ -141,6 +159,7 @@ def collect(datasets: list[Dataset]) -> TagReport:
                     depth=depth,
                     private=elem.tag.is_private,
                     hidden=identifying(elem),
+                    keyword=analytics_keyword(ds, elem) if depth == 0 else "",
                 )
             if path in seen:
                 continue  # a second item of the same sequence: its tags are merged into the first

@@ -172,6 +172,13 @@ class ConfigStore:
             self._write_json(self.config_path, config.model_dump(mode="json"))
             return config
 
+    def save_analytics_tags(self, tags: list[str]) -> AppConfig:
+        with self._lock:
+            config = self._load_unlocked()
+            config.analytics_tags = list(tags)
+            self._write_json(self.config_path, config.model_dump(mode="json"))
+            return config
+
     def add_remote(self, remote: RemoteNode) -> AppConfig:
         with self._lock:
             config = self._load_unlocked()

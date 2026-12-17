@@ -15,6 +15,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from app.models import ViewerSettings
+from app.tools.find_keys import EXTRA_MAX, is_extra_keyword, lookup_key
 from app.routes._shared import _href, page, templates
 from app.routes.pixel_redact import _preview_options, _resolve_local_remote
 from app.tools.pixel_redact import browse_study_series, retrieve_series, storage_gate
@@ -256,6 +257,7 @@ async def viewer_tags(request: Request, token: str, instance: int = 0, mask: int
     index = instance if 0 <= instance < len(view.datasets) else 0
     masked = bool(mask)
     report = await run_in_threadpool(tag_dump.collect, view.datasets)
+    saved_tags = set(request.app.state.store.load().analytics_tags)
     text = await run_in_threadpool(tag_dump.dump, view.datasets[index], mask=masked)
     return templates.TemplateResponse(
         request,
@@ -263,9 +265,41 @@ async def viewer_tags(request: Request, token: str, instance: int = 0, mask: int
         _ctx(
             request, token=token, report=report, dump=text, masked=masked, current=index,
             labels=[tag_dump.instance_label(i, ds) for i, ds in enumerate(view.datasets)],
-            truncated=view.truncated, mask_text=tag_dump.MASK,
+            truncated=view.truncated, mask_text=tag_dump.MASK, preset_state=_preset_state, saved_tags=saved_tags,
         ),
         headers=NO_STORE,
+    )
+
+
+def _preset_state(keyword: str, saved: set[str]) -> str:
+    """"saved", "builtin" (already a field of Analytics), "available" or "" (cannot be a preset)."""
+    if not keyword:
+        return ""
+    if keyword in saved:
+        return "saved"
+    if is_extra_keyword(keyword):
+        return "available"
+    return "builtin" if lookup_key(keyword) is not None else ""
+
+
+@router.post("/tools/c-find-advanced/presets", response_class=HTMLResponse)
+async def analytics_preset(request: Request, keyword: str = Form(""), action: str = Form("add")) -> HTMLResponse:
+    """Add a tag to (or remove it from) the tags Dicomtag Analytics asks for by default; answers the table cell."""
+    store = request.app.state.store
+    tags = list(store.load().analytics_tags)
+    if not is_extra_keyword(keyword) and keyword not in tags:
+        return HTMLResponse("This tag cannot be added as a preset.", status_code=400)
+    if action == "remove":
+        tags = [tag for tag in tags if tag != keyword]
+    elif keyword not in tags:
+        if len(tags) >= EXTRA_MAX:
+            return HTMLResponse(f"At most {EXTRA_MAX} preset tags can be saved.", status_code=400)
+        tags.append(keyword)
+    store.save_analytics_tags(tags)
+    saved = set(tags)
+    return templates.TemplateResponse(
+        request, "partials/viewer_preset_cell.html",
+        _ctx(request, keyword=keyword, state=_preset_state(keyword, saved)), headers=NO_STORE,
     )
 
 
@@ -294,6 +328,13 @@ def _settings_page(request: Request, *, saved: bool = False, error: str = "", st
 @router.get("/config/viewer", response_class=HTMLResponse)
 def viewer_settings_page(request: Request, saved: str = "") -> HTMLResponse:
     return _settings_page(request, saved=bool(saved))
+
+
+@router.post("/config/viewer/tags/remove")
+def analytics_tag_remove(request: Request, keyword: str = Form("")):
+    store = request.app.state.store
+    store.save_analytics_tags([tag for tag in store.load().analytics_tags if tag != keyword])
+    return RedirectResponse("/config/viewer?saved=1", status_code=303)
 
 
 @router.post("/config/viewer")

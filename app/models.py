@@ -632,6 +632,8 @@ class AppConfig(BaseModel):
     remotes: list[RemoteNode] = Field(default_factory=list)
     logging: LoggingSettings = Field(default_factory=LoggingSettings)
     viewer: ViewerSettings = Field(default_factory=ViewerSettings)
+    # Extra DICOM tags (find_keys keywords) that Dicomtag Analytics asks for on a blank form, saved from the Quick View.
+    analytics_tags: list[str] = Field(default_factory=list)
 
     def get_remote(self, remote_id: str) -> RemoteNode | None:
         for remote in self.remotes:

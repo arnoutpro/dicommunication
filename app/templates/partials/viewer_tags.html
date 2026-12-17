@@ -27,7 +27,7 @@
 </div>
 <div class="table-wrap">
   <table class="context-table viewer-attributes viewer-tags-table">
-    <thead><tr><th>Tag</th><th>Name</th><th>VR</th>{% if report.instances > 1 %}<th>In</th>{% endif %}<th>Value</th></tr></thead>
+    <thead><tr><th>Tag</th><th>Name</th><th>VR</th>{% if report.instances > 1 %}<th>In</th>{% endif %}<th>Value</th><th>Preset</th></tr></thead>
     <tbody>
       {% for row in report.rows %}
       <tr data-tags-row data-varies="{{ 1 if row.varies else 0 }}" data-text="{{ (row.tag ~ ' ' ~ row.name ~ ' ' ~ row.path) | lower }}">
@@ -40,11 +40,13 @@
           {% elif row.varies %}<span title="{{ row.distinct.values() | list | join(' | ') }}">{{ row.distinct_count }} different values, e.g. {{ row.first }}</span>
           {% else %}{{ row.first }}{% endif %}
         </td>
+        {% set state = preset_state(row.keyword, saved_tags) %}{% set keyword = row.keyword %}{% include "partials/viewer_preset_cell.html" %}
       </tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
+<p class="hint">A preset adds the tag to Dicomtag Analytics as a column it asks the PACS for. Only tags at the top of the image can be added, and a PACS may ignore a tag it does not index. Presets are listed under Configuration, Quick View.</p>
 <details class="viewer-details">
   <summary>Dump of {{ labels[current] }} for DICOM Tag Compare</summary>
   <textarea class="viewer-tags-dump" readonly spellcheck="false" rows="12" data-tags-dump aria-label="Tag dump">{{ dump }}</textarea>
