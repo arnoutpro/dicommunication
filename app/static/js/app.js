@@ -3901,7 +3901,10 @@ function openFindViewer(button, result) {
     });
     const url = `${dialog.getAttribute("data-viewer-page-url")}?${query}`;
     const features = mode === "window" ? "popup=yes,width=1280,height=900" : "";
-    if (window.open(url, "_blank", features)) {
+    // One named target: the next row loads into the tab or window that is already open instead of adding another.
+    const target = window.open(url, "dicomm-quick-view", features);
+    if (target) {
+      target.focus();
       return;
     }
     // Blocked: fall back to the dialog so the click still shows something.
