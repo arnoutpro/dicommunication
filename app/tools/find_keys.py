@@ -1391,6 +1391,29 @@ def search_dictionary(query: str, limit: int = 50) -> dict[str, Any]:
     return {"results": results, "total": len(hits)}
 
 
+@lru_cache(maxsize=1)
+def tag_catalog() -> dict[str, Any]:
+    """Every tag the page can offer to add, for the browsable list: the standard dictionary and the catalog's
+    vendor (Vue, ELSCINT1) keys. Kept small: a flag that is false, and a placeholder that follows from the VR,
+    are left out. ``in_form`` marks the curated keys already in the form."""
+    items: list[dict[str, Any]] = []
+    for entry in _dictionary_tags():
+        item: dict[str, Any] = {"keyword": entry.keyword, "tag": entry.tag, "name": entry.name, "vr": entry.vr}
+        if entry.retired:
+            item["retired"] = 1
+        if entry.keyword in _KEYS_BY_KEYWORD:
+            item["in_form"] = 1
+        items.append(item)
+    for key in KEYS:
+        if key.private_creator:
+            items.append(
+                {"keyword": key.keyword, "tag": key.tag, "name": key.label, "vr": key.vr, "in_form": 1,
+                 "creator": key.private_creator}
+            )
+    items.sort(key=lambda item: item["name"].casefold())
+    return {"tags": items, "placeholders": dict(_VR_PLACEHOLDERS)}
+
+
 def extra_rows(keywords: Iterable[str], included: Iterable[str], values: Mapping[str, str]) -> list[dict[str, Any]]:
     """Form rows for the added tags of a saved query, in order."""
     included_set = set(included)

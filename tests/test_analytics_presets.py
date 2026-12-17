@@ -70,3 +70,20 @@ def test_a_tag_that_cannot_be_a_key_is_refused_and_config_removal_works(tmp_path
             assert moved.status_code == 303 and app.state.store.load().analytics_tags == []
     finally:
         server.shutdown()
+
+
+def test_the_tag_list_offers_every_addable_tag_and_the_vendor_fields(tmp_path) -> None:
+    server, app, remote = _app(tmp_path)
+    try:
+        with TestClient(app) as client:
+            body = client.get("/tools/c-find-advanced/tag-catalog").json()
+            tags = {item["keyword"]: item for item in body["tags"]}
+            assert len(tags) > 3000 and tags["PatientWeight"]["tag"] == "(0010,1030)"
+            assert "PixelData" not in tags and "ReferencedStudySequence" not in tags  # not queryable
+            assert tags["PatientName"].get("in_form") == 1  # already a field of the form
+            vendor = [item for item in body["tags"] if item.get("creator") == "ELSCINT1"]
+            assert vendor and all(item["in_form"] == 1 for item in vendor)
+            page = client.get("/tools/c-find-advanced").text
+            assert "data-find-tag-filter" in page and "data-find-presets=" in page
+    finally:
+        server.shutdown()

@@ -39,6 +39,7 @@ from app.tools.find_keys import (
     is_extra_keyword,
     options_from_form,
     search_dictionary,
+    tag_catalog,
 )
 
 router = APIRouter()
@@ -969,6 +970,12 @@ async def c_find_advanced_run(request: Request):
 def find_tag_search(q: str = ""):
     """Search the standard DICOM data dictionary for tags to add to a query."""
     return JSONResponse(search_dictionary(q))
+
+
+@router.get("/tools/c-find-advanced/tag-catalog")
+def find_tag_catalog():
+    """Every tag that can be added to a query, so the page can list them all and filter in the browser."""
+    return JSONResponse(tag_catalog(), headers={"Cache-Control": "private, max-age=3600"})
 
 
 @router.post("/tools/c-find-advanced/saved")

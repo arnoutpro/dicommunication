@@ -3469,9 +3469,23 @@ function initFindExtraTags(form) {
   const count = root.querySelector("[data-find-extra-count]");
   const privateHint = root.querySelector("[data-find-private-hint]");
   const addButton = root.querySelector("[data-find-tag-add]");
-  let found = [];
+  // The browsable list: every tag the page can add, filtered and searched in the browser.
   let timer = null;
-  let latest = 0;
+  const CHUNK = 150;
+  const MAX_ADDED = 100;
+  const PRIVATE_KEY = /^\(([0-9A-Fa-f]{4}),([0-9A-Fa-f]{4})\)@(.+):([A-Z]{2})$/;
+  const TAG_QUERY = /^\(?\s*([0-9a-f]{4})\s*,\s*([0-9a-f]{0,4})\s*\)?$|^([0-9a-f]{4})([0-9a-f]{4})$/i;
+  const filterSelect = root.querySelector("[data-find-tag-filter]");
+  let presets = new Set();
+  try {
+    presets = new Set(JSON.parse(root.dataset.findPresets || "[]"));
+  } catch (error) {
+    presets = new Set();
+  }
+  let catalog = null;
+  let loading = null;
+  let found = [];
+  let rendered = 0;
   // Tags ticked so far, kept across searches until "Add selected".
   const staged = new Map();
 
@@ -3494,12 +3508,87 @@ function initFindExtraTags(form) {
     return true;
   }
 
-  function renderResults(payload) {
-    // The search answers with "name"; a row (like the server-built ones) uses "label".
-    found = payload.results.map((result) => ({ ...result, label: result.label || result.name }));
-    list.replaceChildren();
+  function privateItem(keyword) {
+    const match = PRIVATE_KEY.exec(keyword);
+    if (!match) {
+      return null;
+    }
+    const tag = `(${match[1].toUpperCase()},${match[2].toUpperCase()})`;
+    return { keyword, tag, name: `${tag} ${match[3]}`, label: `${tag} ${match[3]}`, vr: match[4], creator: match[3] };
+  }
+
+  function allItems() {
+    if (!catalog.items) {
+      catalog.items = catalog.tags.map((tag) => ({ ...tag, label: tag.name, placeholder: catalog.placeholders[tag.vr] || "" }));
+    }
+    const known = new Set(catalog.items.map((item) => item.keyword));
+    const extra = [];
+    new Set([...presets, ...findExtraKeywords(root)]).forEach((keyword) => {
+      const item = known.has(keyword) ? null : privateItem(keyword);
+      if (item) {
+        extra.push(item);
+      }
+    });
+    return extra.length ? [...extra, ...catalog.items] : catalog.items;
+  }
+
+  function matchesFilter(item, mode, added) {
+    if (mode === "preset") {
+      return presets.has(item.keyword);
+    }
+    if (mode === "added") {
+      return added.has(item.keyword);
+    }
+    if (mode === "elscint") {
+      return (item.creator || "").toUpperCase().startsWith("ELSCINT");
+    }
+    if (mode === "standard") {
+      return !item.creator;
+    }
+    return true;
+  }
+
+  function applyFilter() {
+    const text = search.value.trim();
+    const mode = filterSelect ? filterSelect.value : "all";
+    const added = findExtraKeywords(root);
+    const tagMatch = TAG_QUERY.exec(text);
+    const words = text.toLowerCase().replace(/'/g, "").split(/\s+/).filter(Boolean);
+    const hits = [];
+    allItems().forEach((item) => {
+      if (!matchesFilter(item, mode, added)) {
+        return;
+      }
+      let rank = 0;
+      if (text && tagMatch) {
+        const group = (tagMatch[1] || tagMatch[3]).toUpperCase();
+        const element = (tagMatch[1] ? tagMatch[2] : tagMatch[4]).toUpperCase();
+        if (!item.tag.startsWith(`(${group},${element}`)) {
+          return;
+        }
+      } else if (words.length) {
+        const name = item.name.toLowerCase().replace(/'/g, "");
+        const keyword = item.keyword.toLowerCase();
+        if (!words.every((word) => name.includes(word) || keyword.includes(word))) {
+          return;
+        }
+        const joined = words.join(" ");
+        rank = joined === name || joined === keyword ? 0 : name.startsWith(words[0]) ? 1 : 2;
+      }
+      hits.push([rank, item]);
+    });
+    if (words.length && !tagMatch) {
+      hits.sort((a, b) => a[0] - b[0]);
+    }
+    found = hits.map((pair) => pair[1]);
+  }
+
+  function renderChunk() {
     const present = findExtraKeywords(root);
-    found.forEach((item, index) => {
+    const end = Math.min(found.length, rendered + CHUNK);
+    const fragment = document.createDocumentFragment();
+    for (let index = rendered; index < end; index += 1) {
+      const item = found[index];
       const li = findExtraEl("li", "find-tag-item");
       const label = findExtraEl("label", "find-tag-label");
       const box = document.createElement("input");
@@ -3517,44 +3606,79 @@ function initFindExtraTags(form) {
       if (item.retired) {
         label.appendChild(findExtraEl("span", "find-extra-vr", "retired"));
       }
+      if (presets.has(item.keyword)) {
+        label.appendChild(findExtraEl("span", "badge", "preset"));
+      }
       if (note) {
         label.appendChild(findExtraEl("span", "muted small", note));
       }
       li.appendChild(label);
-      list.appendChild(li);
-    });
-    const shown = found.length;
-    status.textContent = shown
-      ? payload.total > shown
-        ? `Showing ${shown} of ${payload.total}. Narrow the search to see more.`
-        : `${shown} found`
-      : "No matching tags";
-    resultsBox.hidden = false;
+      fragment.appendChild(li);
+    }
+    list.appendChild(fragment);
+    rendered = end;
   }
 
-  async function runSearch() {
-    const query = search.value.trim();
-    const ticket = ++latest;
-    if (query.length < 2) {
-      resultsBox.hidden = true;
+  function renderList(keepScroll) {
+    if (!catalog) {
       return;
     }
-    try {
-      const response = await fetch(`/tools/c-find-advanced/tag-search?q=${encodeURIComponent(query)}`);
-      if (!response.ok || ticket !== latest) {
-        return;
-      }
-      renderResults(await response.json());
-    } catch (error) {
-      status.textContent = "Search failed";
-      resultsBox.hidden = false;
+    const top = keepScroll ? list.scrollTop : 0;
+    applyFilter();
+    list.replaceChildren();
+    rendered = 0;
+    renderChunk();
+    while (keepScroll && rendered < found.length && list.scrollHeight < top + list.clientHeight) {
+      renderChunk();
     }
+    list.scrollTop = top;
+    status.textContent = found.length
+      ? `${found.length} of ${catalog.items ? allItems().length : catalog.tags.length} tags`
+      : "No matching tags";
   }
 
+  // The list is long: more rows are made as it is scrolled.
+  list.addEventListener("scroll", () => {
+    if (rendered < found.length && list.scrollTop + list.clientHeight >= list.scrollHeight - 120) {
+      renderChunk();
+    }
+  });
+
+  async function loadCatalog() {
+    if (catalog) {
+      return;
+    }
+    if (!loading) {
+      loading = fetch("/tools/c-find-advanced/tag-catalog")
+        .then((response) => (response.ok ? response.json() : Promise.reject(new Error("tag list"))))
+        .then((payload) => {
+          catalog = payload;
+        })
+        .catch(() => {
+          loading = null;
+          status.textContent = "The tag list could not be loaded. Close and open this section to try again.";
+        });
+    }
+    await loading;
+    renderList(false);
+  }
+
+  if (root.open) {
+    loadCatalog();
+  }
+  root.addEventListener("toggle", () => {
+    if (root.open) {
+      loadCatalog();
+    }
+  });
   search.addEventListener("input", () => {
     clearTimeout(timer);
-    timer = setTimeout(runSearch, 250);
+    timer = setTimeout(() => renderList(false), 150);
   });
+  if (filterSelect) {
+    filterSelect.addEventListener("change", () => renderList(false));
+  }
+
   // Enter in these boxes must not submit the form, which would run the query.
   root.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" || !event.target.matches("input")) {
@@ -3566,7 +3690,7 @@ function initFindExtraTags(form) {
     event.preventDefault();
     if (event.target === search) {
       clearTimeout(timer);
-      runSearch();
+      renderList(false);
     } else if (event.target.closest(".find-private")) {
       root.querySelector("[data-find-private-add]").click();
     }
@@ -3588,11 +3712,26 @@ function initFindExtraTags(form) {
 
   root.addEventListener("click", (event) => {
     if (event.target.closest("[data-find-tag-select-all]")) {
-      list.querySelectorAll("input[type=checkbox]:not(:disabled)").forEach((box) => {
-        box.checked = true;
-        staged.set(found[Number(box.value)].keyword, found[Number(box.value)]);
+      // Every listed tag, not only the rows made so far, up to what one query can hold.
+      const present = findExtraKeywords(root);
+      let room = MAX_ADDED - present.size - staged.size;
+      let skipped = 0;
+      found.forEach((item) => {
+        if (item.in_form || present.has(item.keyword) || staged.has(item.keyword)) {
+          return;
+        }
+        if (room <= 0) {
+          skipped += 1;
+          return;
+        }
+        staged.set(item.keyword, item);
+        room -= 1;
       });
       refreshStaged();
+      renderList(true);
+      if (skipped) {
+        status.textContent = `A query can hold ${MAX_ADDED} added tags: ${skipped} were not ticked. Filter the list to pick others.`;
+      }
       return;
     }
     if (event.target.closest("[data-find-tag-add]")) {
@@ -3604,9 +3743,7 @@ function initFindExtraTags(form) {
       });
       staged.clear();
       refreshStaged();
-      if (!resultsBox.hidden) {
-        renderResults({ results: found, total: found.length });
-      }
+      renderList(true);
       status.textContent = added ? `Added ${added} tag${added === 1 ? "" : "s"}` : "Tick the tags to add first";
       return;
     }
@@ -3636,6 +3773,7 @@ function initFindExtraTags(form) {
       privateHint.textContent = added ? `Added (${group},${element}) ${name}.` : "That tag is already added.";
       if (added) {
         tag.value = "";
+        renderList(true);
       }
       return;
     }
@@ -3643,9 +3781,7 @@ function initFindExtraTags(form) {
     if (remove) {
       remove.closest("[data-find-extra-row]").remove();
       refreshCount();
-      if (!resultsBox.hidden) {
-        runSearch();
-      }
+      renderList(true);
     }
   });
   refreshCount();

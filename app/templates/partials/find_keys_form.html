@@ -165,14 +165,23 @@
         </div>
       </details>
 
-      <details class="find-more-filters find-extra" data-find-extra{% if find_extra_rows | default([]) %} open{% endif %}>
+      <details class="find-more-filters find-extra" data-find-extra{% if find_extra_rows | default([]) %} open{% endif %} data-find-presets='{{ (config.analytics_tags if config is defined else []) | tojson }}'>
         <summary>Add other DICOM tags<span class="find-more-count" data-find-extra-count>{% if find_extra_rows | default([]) %} · {{ find_extra_rows | length }} added{% endif %}</span></summary>
         <div class="find-extra-body">
-          <p class="hint">Search the standard DICOM dictionary, tick one or more tags and add them. An added tag can be returned as a column, matched on a value, or both, at the query level chosen above. A PACS ignores tags it does not support.</p>
-          <input type="search" class="find-extra-search" data-find-tag-search placeholder="Search by name, keyword or tag, e.g. patient weight or 0010,1030" autocomplete="off" spellcheck="false" aria-label="Search DICOM tags">
-          <div class="find-tag-results" data-find-tag-results hidden>
+          <p class="hint">Every tag of the standard DICOM dictionary and the Vue (ELSCINT1) fields are listed here. Filter the list or search it, tick one or more tags and add them. Tags saved as a preset are marked and start on a new query. An added tag can be returned as a column, matched on a value, or both, at the query level chosen above. A PACS ignores tags it does not support.</p>
+          <input type="search" class="find-extra-search" data-find-tag-search placeholder="Search the list by name, keyword or tag, e.g. patient weight or 0010,1030" autocomplete="off" spellcheck="false" aria-label="Search DICOM tags">
+          <div class="find-tag-results" data-find-tag-results>
             <div class="find-tag-results-head">
-              <span class="muted small" data-find-tag-status></span>
+              <label class="find-tag-filter">Show
+                <select data-find-tag-filter aria-label="Which tags to list">
+                  <option value="all">All tags</option>
+                  <option value="preset">Preset tags</option>
+                  <option value="added">Added to this query</option>
+                  <option value="elscint">ELSCINT (Vue) tags</option>
+                  <option value="standard">Standard tags only</option>
+                </select>
+              </label>
+              <span class="muted small" data-find-tag-status>Loading the tag list…</span>
               <button type="button" class="link-button" data-find-tag-select-all>Select all shown</button>
               <button type="button" class="button compact primary" data-find-tag-add>Add selected</button>
             </div>
