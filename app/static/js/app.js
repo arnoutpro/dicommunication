@@ -4137,6 +4137,10 @@ function appToast(message, { link = "", linkText = "", clear = false, ok = true 
     const anchor = document.createElement("a");
     anchor.href = link;
     anchor.textContent = linkText;
+    if (document.querySelector("[data-viewer-page]")) {
+      // In a viewer tab or window: Tag Compare gets a tab of its own (reused next time), so the viewer stays.
+      anchor.target = "dicomm-tag-compare";
+    }
     toast.appendChild(anchor);
   }
   if (clear) {
