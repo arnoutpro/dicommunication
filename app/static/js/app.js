@@ -3955,6 +3955,52 @@ function viewerStep(canvas, delta) {
   viewerShow(canvas, (Number(canvas.dataset.page) || 0) + delta);
 }
 
+// Header buttons "All tags" and "Retrieve details": show that panel in place of the images, click again to go back.
+function viewerFrame(node) {
+  return node instanceof Element ? node.closest("dialog, [data-viewer-page]") : null;
+}
+
+function viewerShowPane(frame, name) {
+  const stage = frame ? frame.querySelector("[data-viewer-stage]") : null;
+  if (!stage) {
+    return;
+  }
+  stage.querySelectorAll("[data-viewer-pane]").forEach((pane) => {
+    pane.hidden = pane.getAttribute("data-viewer-pane") !== name;
+  });
+  frame.querySelectorAll("[data-viewer-show]").forEach((button) => {
+    button.setAttribute("aria-pressed", button.getAttribute("data-viewer-show") === name ? "true" : "false");
+  });
+  if (name === "tags") {
+    stage.querySelector("[data-viewer-tags-load]")?.click(); // loaded the first time it is shown
+  }
+}
+
+function viewerSyncButtons(frame) {
+  const stage = frame ? frame.querySelector("[data-viewer-stage]") : null;
+  frame?.querySelectorAll("[data-viewer-show]").forEach((button) => {
+    const name = button.getAttribute("data-viewer-show");
+    button.disabled = !stage || !stage.querySelector(`[data-viewer-pane="${name}"]`);
+    button.setAttribute("aria-pressed", "false");
+  });
+}
+
+document.addEventListener("click", (event) => {
+  const button = event.target instanceof Element ? event.target.closest("[data-viewer-show]") : null;
+  if (!button || button.disabled) {
+    return;
+  }
+  const name = button.getAttribute("data-viewer-show");
+  viewerShowPane(viewerFrame(button), button.getAttribute("aria-pressed") === "true" ? "images" : name);
+});
+
+document.body.addEventListener("htmx:afterSwap", (event) => {
+  const target = event.detail && event.detail.target;
+  if (target instanceof Element && (target.matches("[data-viewer-stage]") || target.matches("[data-find-viewer-body]"))) {
+    viewerSyncButtons(viewerFrame(target));
+  }
+});
+
 document.body.addEventListener("htmx:afterSwap", (event) => {
   const target = event.detail && event.detail.target;
   const canvas = target instanceof Element ? target.querySelector("[data-viewer-canvas]") : null;

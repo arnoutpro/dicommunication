@@ -1,6 +1,7 @@
 {# What happened while the viewer fetched a series: associations, the C-GET or C-MOVE answer, what arrived. #}
-<details class="viewer-details"{% if open_details %} open{% endif %}>
-  <summary>Retrieve details</summary>
+{% if plain %}<section class="viewer-details viewer-details-plain">
+  <h3 class="viewer-pane-title">Retrieve details</h3>{% else %}<details class="viewer-details"{% if open_details %} open{% endif %}>
+  <summary>Retrieve details</summary>{% endif %}
   <dl class="viewer-facts">
     <dt>This computer</dt><dd>calling AE <code>{{ details.calling_ae }}</code>, listening on <code>{{ details.listener }}</code></dd>
     <dt>PACS</dt><dd>{{ details.remote }}</dd>
@@ -73,4 +74,4 @@
   <h4>Association for the C-MOVE</h4>
   {% with contexts=details.move_contexts %}{% include "partials/contexts.html" %}{% endwith %}
   {% endif %}
-</details>
+{% if plain %}</section>{% else %}</details>{% endif %}

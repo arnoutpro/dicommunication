@@ -18,6 +18,7 @@
   <span><span class="muted">Patient ID</span> {{ stage.patient_id or "—" }}</span>
   <span><span class="muted">Accession</span> {{ stage.accession or "—" }}</span>
 </p>
+<div class="viewer-pane" data-viewer-pane="images">
 {% if stage.reports %}
 <div class="viewer-reports">
   {% for report in stage.reports %}
@@ -119,16 +120,21 @@
 <p class="hint">A quick look, not for diagnosis: images are scaled down and held in memory only for a few minutes. Scroll, use the arrow keys or drag the slider. Burned-in patient text in an image can't be hidden.{% if stage.truncated %} Only the first {{ stage.pages }} of a longer series are loaded.{% endif %}</p>
 {% endif %}
 {% endif %}
+</div>
 {% if stage.token %}
-<details class="viewer-details viewer-tags" data-viewer-tags>
-  <summary>All tags of this series</summary>
+<div class="viewer-pane" data-viewer-pane="tags" hidden>
+  <h3 class="viewer-pane-title">All tags of this series</h3>
   <p class="hint">Reads every tag the modality put in the images, not only your presets, over all the images of the series, so a tag that differs per image shows up.</p>
   <div data-viewer-tags-box>
-    <button type="button" class="button compact"
+    <button type="button" class="button compact" data-viewer-tags-load
             hx-get="{{ href('/tools/c-find-advanced/view/' ~ stage.token ~ '/tags') }}"
             hx-target="[data-viewer-tags-box]" hx-swap="innerHTML">Load all tags</button>
   </div>
-</details>
+</div>
 {% endif %}
-{% if stage.details %}{% with details=stage.details, open_details=false %}{% include "partials/viewer_details.html" %}{% endwith %}{% endif %}
+{% if stage.details %}
+<div class="viewer-pane" data-viewer-pane="details" hidden>
+  {% with details=stage.details, open_details=true, plain=true %}{% include "partials/viewer_details.html" %}{% endwith %}
+</div>
+{% endif %}
 {% endif %}

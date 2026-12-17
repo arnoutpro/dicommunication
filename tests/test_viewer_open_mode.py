@@ -56,3 +56,22 @@ def test_the_result_carries_the_chosen_mode_for_the_view_button(tmp_path) -> Non
             assert 'data-viewer-mode="tab"' in html and "data-viewer-page-url=" in html
     finally:
         server.shutdown()
+
+
+def test_tags_and_retrieve_details_have_header_buttons_and_panes_in_place_of_the_images(tmp_path) -> None:
+    from test_viewer import STUDY, _app
+
+    server, app, remote = _app(tmp_path)
+    try:
+        with TestClient(app) as client:
+            data = {"remote_id": remote.id, "level": "STUDY", "include": ["StudyInstanceUID"], "key_StudyDate": "20260101"}
+            result = client.post("/tools/c-find-advanced/run", data=data, headers={"HX-Request": "true"}).text
+            assert 'data-viewer-show="tags"' in result and 'data-viewer-show="details"' in result  # next to Close
+            opened = client.post("/tools/c-find-advanced/view", data={"remote_id": remote.id, "study_uid": STUDY}).text
+            assert 'data-viewer-pane="images"' in opened
+            assert 'data-viewer-pane="tags"' in opened and "data-viewer-tags-load" in opened
+            assert 'data-viewer-pane="details"' in opened and "Retrieve details" in opened
+            page = client.get("/tools/c-find-advanced/view/page", params={"study_uid": STUDY}).text
+            assert 'data-viewer-show="tags"' in page and 'data-viewer-show="details"' in page
+    finally:
+        server.shutdown()

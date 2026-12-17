@@ -55,7 +55,11 @@
   <dialog class="find-diag find-viewer" data-find-viewer-dialog data-viewer-mode="{{ config.viewer.open_mode if config is defined else 'dialog' }}" data-viewer-page-url="{{ href('/tools/c-find-advanced/view/page') }}" data-viewer-url="{{ href('/tools/c-find-advanced/view') }}" data-viewer-release-url="{{ href('/tools/c-find-advanced/view/release') }}">
     <header class="find-diag-head">
       <h2>Quick view</h2>
+      <div class="viewer-head-actions">
+      <button class="button compact" type="button" data-viewer-show="tags" aria-pressed="false" disabled>All tags</button>
+      <button class="button compact" type="button" data-viewer-show="details" aria-pressed="false" disabled>Retrieve details</button>
       <form method="dialog"><button class="button compact" type="submit">Close</button></form>
+      </div>
     </header>
     <div class="find-viewer-body" data-find-viewer-body></div>
   </dialog>

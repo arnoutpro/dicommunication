@@ -3154,6 +3154,12 @@ body.page-find .find-head {
 .viewer-series-item .muted { grid-column: 3; }
 .viewer-series-desc { overflow-wrap: anywhere; }
 .viewer-stage { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; min-height: 0; padding: 0.5rem 0.75rem; overflow-y: auto; }
+.viewer-head-actions { display: flex; align-items: center; gap: 0.4rem; }
+.viewer-head-actions form { margin: 0; }
+.viewer-head-actions [aria-pressed="true"] { border-color: var(--accent, #2563eb); background: var(--accent-dim); }
+.viewer-pane { display: flex; flex-direction: column; gap: 0.4rem; flex: 1; min-height: 0; }
+.viewer-pane[hidden] { display: none; }
+.viewer-pane-title { margin: 0; font-size: var(--text-md, 1rem); }
 .viewer-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; }
 .viewer-title { display: flex; flex-direction: column; margin-right: auto; }
 .viewer-patient { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; margin: 0; padding: 0.3rem 0.5rem; border: 1px solid var(--line); }
