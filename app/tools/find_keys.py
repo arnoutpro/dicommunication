@@ -52,8 +52,18 @@ GROUPS: tuple[dict[str, Any], ...] = (
         ),
     },
     {"id": "image", "label": "Image", "experimental": False, "hint": ""},
+    {
+        "id": "gleamer",
+        "label": "Gleamer AI results",
+        "experimental": False,
+        "hint": (
+            "Private tags of the Gleamer AI result objects (DICOM Conformance Statement, \u201cResults GLEAMER private fields\u201d). "
+            "They sit on the result images, so they are image-level keys. Gleamer writes Implicit VR, so the types are assumed."
+        ),
+    },
 )
 VUE_CREATOR = "ELSCINT1"
+GLEAMER_RESULTS_CREATOR = "AI_RESULTS_02"
 MAX_RECORDS = 2000
 HTML_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 HTML_DATE_RANGE = re.compile(r"^(\d{4}-\d{2}-\d{2})\s*-\s*(\d{4}-\d{2}-\d{2})$")
@@ -76,6 +86,7 @@ class FindKey:
     modality_in: tuple[str, ...] = ()
     private_creator: str = ""
     match_required: bool = False
+    raw_tag: bool = False  # a private tag addressed by its full number, because its creator text is not fixed
 
 
 def _key(
@@ -93,6 +104,7 @@ def _key(
     modality_in: tuple[str, ...] = (),
     private_creator: str = "",
     match_required: bool = False,
+    raw_tag: bool = False,
 ) -> FindKey:
     return FindKey(
         keyword=keyword,
@@ -109,6 +121,7 @@ def _key(
         modality_in=modality_in,
         private_creator=private_creator,
         match_required=match_required,
+        raw_tag=raw_tag,
     )
 
 
@@ -135,6 +148,35 @@ def _vue(
         default_return=False,
         requires=requires,
         private_creator=VUE_CREATOR,
+    )
+
+
+def _gleamer(
+    keyword: str,
+    tag: str,
+    label: str,
+    vr: str,
+    *,
+    creator: str = "",
+    placeholder: str = "",
+    hint: str = "",
+) -> FindKey:
+    """A Gleamer AI result tag. With a ``creator`` it is a normal private tag of that block; without one
+    (the ``(3679,xxxx)`` tags) it is addressed by its full number, because the block's creator text is the
+    product description and differs per Gleamer product."""
+    return _key(
+        keyword,
+        tag,
+        label,
+        vr,
+        "gleamer",
+        "IMAGE",
+        placeholder=placeholder,
+        hint=hint or "Gleamer private tag. It is on the AI result object, not on the original images; the PACS may omit it.",
+        default_return=False,
+        requires=IMAGE_CHILD,
+        private_creator=creator,
+        raw_tag=not creator,
     )
 
 
@@ -1182,6 +1224,67 @@ KEYS: tuple[FindKey, ...] = (
         "SERIES",
         requires=SERIES_CHILD,
     ),
+    _gleamer(
+        "GleamerGlobalResultCode",
+        "(1337,1001)",
+        "Gleamer Global Result Code",
+        "LO",
+        creator=GLEAMER_RESULTS_CREATOR,
+        placeholder="FINDINGS",
+        hint="Gleamer global result: FINDINGS, DOUBT, NOT APPLICABLE or NO FINDING (private creator AI_RESULTS_02).",
+    ),
+    _gleamer(
+        "GleamerObservations",
+        "(1337,1002)",
+        "Gleamer Observations",
+        "LO",
+        creator=GLEAMER_RESULTS_CREATOR,
+        hint="The pathologies Gleamer searched for (private creator AI_RESULTS_02). The format of the list is not in the conformance statement.",
+    ),
+    _gleamer(
+        "GleamerProductsDescription",
+        "(3679,0020)",
+        "Gleamer Products Description",
+        "LO",
+        hint="Gleamer products description. This is the private creator of the (3679,20xx) block, so its text differs per product.",
+    ),
+    _gleamer(
+        "GleamerProxyVersion",
+        "(3679,2011)",
+        "Gleamer Proxy Version",
+        "LO",
+        hint="Software version of the Gleamer proxy.",
+    ),
+    _gleamer(
+        "GleamerStudyResultCode",
+        "(3679,2020)",
+        "Gleamer Study Result Code",
+        "LO",
+        placeholder="POSITIVE",
+        hint="Gleamer study result: NOT_AVAILABLE, NEGATIVE, DOUBT or POSITIVE.",
+    ),
+    _gleamer(
+        "GleamerStudyConfidence",
+        "(3679,2021)",
+        "Gleamer Study Confidence",
+        "IS",
+        placeholder="0 to 100",
+        hint="Gleamer study confidence, 0 to 100. The value type is assumed; the conformance statement does not give it.",
+    ),
+    _gleamer(
+        "GleamerAddress",
+        "(3679,2030)",
+        "Gleamer Address",
+        "LO",
+        hint="Address of Gleamer's headquarters.",
+    ),
+    _gleamer(
+        "GleamerInstructionsForUse",
+        "(3679,2031)",
+        "Gleamer Instructions For Use",
+        "LO",
+        hint="Normally \u201cRefer to instruction for use\u201d.",
+    ),
 )
 
 _KEYS_BY_KEYWORD = {key.keyword: key for key in KEYS}
@@ -1730,6 +1833,10 @@ def _coerce_vr(vr: str, text: str) -> Any:
 def apply_key(dataset: Dataset, keyword: str, value: str) -> None:
     key = lookup_key(keyword)
     text = normalize_value(keyword, value)
+    if key and key.raw_tag:
+        group, element = _parse_tag(key.tag)
+        dataset.add_new(Tag(group, element), key.vr, _coerce_vr(key.vr, text))
+        return
     if key and key.private_creator:
         group, element = _parse_tag(key.tag)
         block = dataset.private_block(group, key.private_creator, create=True)
@@ -1846,6 +1953,9 @@ def display_record(record: dict[str, str]) -> dict[str, str]:
 
 def _read_key(dataset: Dataset, keyword: str) -> str:
     key = lookup_key(keyword)
+    if key and key.raw_tag:
+        tag = Tag(*_parse_tag(key.tag))
+        return _stringify(dataset[tag].value) if tag in dataset else ""
     if key and key.private_creator:
         group, element = _parse_tag(key.tag)
         try:
