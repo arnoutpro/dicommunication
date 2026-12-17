@@ -140,9 +140,7 @@ def test_saved_query_reopens_with_its_added_tags(client: TestClient, store: Conf
     assert 'data-find-extra-row' in page and 'data-keyword="PatientAge"' in page
     assert 'name="key_PatientAge" value="030Y"' in page
     assert f'data-keyword="{PRIVATE}"' in page
-    assert "data-find-extra open" in page  # the section opens when it has rows
-    # More filters stays closed: the added tags are not catalog filters.
-    assert "data-find-more-filters open" not in page
+    assert "data-find-added open>" in page and "data-find-added open hidden" not in page  # the Added tags group shows when it has rows
 
 
 def test_a_query_with_an_added_tag_reaches_the_pacs_and_comes_back_as_a_column(
