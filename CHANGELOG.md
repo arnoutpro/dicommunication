@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Dicomtag Analytics: one list for all tags.** *More filters* and *Add other DICOM tags* are merged into a single table with a checkbox at the start of each row, then the tag, name, VR and the value to match. A search box above it filters the listed tags as you type and also searches the whole DICOM dictionary; ticking a dictionary match adds it to the same list. Groups (Patient, Study, Series, Image, Gleamer, Vue) can be folded; the Vue ones start closed. The private-tag form stays under the list. Dicom Send uses the same list.
 - **Gleamer AI result tags in Dicomtag Analytics.** Eight private Gleamer tags from their DICOM Conformance Statement can be added as search or return keys under *More filters*, at Image level: Global Result Code and Observations (`(1337,1001)`, `(1337,1002)`, creator `AI_RESULTS_02`), and Products Description, Proxy Version, Study Result Code, Study Confidence, Address and Instructions For Use (`(3679,xxxx)`). The `(3679,xxxx)` tags are sent by their full number, because the creator of that block is the product description and differs per product. Gleamer writes Implicit VR, so the types are assumed. `(1337,1003)` is not in the statement and is not included. Off by default; not tested against a PACS.
 
 ## 0.25.5

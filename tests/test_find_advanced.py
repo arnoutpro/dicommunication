@@ -271,8 +271,7 @@ def test_c_find_advanced_page_and_api(client, store) -> None:
         assert b'value="IMAGE"' in page.content
         assert b"Body Part Examined" in page.content
         assert b"SOP Instance UID" in page.content
-        assert b"find-key-list" in page.content
-        assert b"find-tree" in page.content
+        assert b"find-tags-scroll" in page.content
         assert b"find-workspace" in page.content
         assert b"find-key-grid" not in page.content
         assert b'data-match-required="1"' in page.content
@@ -351,55 +350,39 @@ def test_c_find_advanced_page_and_api(client, store) -> None:
         server.shutdown()
 
 
-def test_primary_filters_always_visible_rest_collapsed_by_default(client, remote) -> None:
-    """Study Date, Accession, Modality and Series Description render once,
-    above the fold; everything else (Patient keys, Vue tags, ...) sits
-    behind a closed "More filters" disclosure so the page isn't a wall of
-    checkboxes on first load.
-    """
+def test_primary_fields_render_once_and_every_other_tag_is_in_one_searchable_list(client, store, remote) -> None:
+    """Study Date, Accession, Modality and Series Description render once, above the fold; every other tag
+    (Patient keys, Vue and Gleamer tags, added tags) is a row of the one tag list under its search box."""
     page = client.get("/tools/c-find-advanced").text
     assert '<div class="find-primary">' in page
     assert page.count('data-find-key="StudyDate"') == 1
     assert page.count('data-find-key="AccessionNumber"') == 1
     assert page.count('data-find-key="ModalitiesInStudy"') == 1
     assert page.count('data-find-key="SeriesDescription"') == 1
-    # The primary section's markup comes before the More filters disclosure.
-    assert page.index('data-find-key="StudyDate"') < page.index("More filters")
-    assert page.index("More filters") < page.index('data-find-key="PatientName"')
-    assert '<details class="find-more-filters" data-find-more-filters>' in page
-    assert "find-more-filters\" data-find-more-filters open>" not in page
+    # The primary section comes first, then the search box, then the rows of the list.
+    assert page.index('data-find-key="StudyDate"') < page.index("data-find-tag-search")
+    assert page.index("data-find-tag-search") < page.index('data-find-key="PatientName"')
+    assert page.count('data-find-key="PatientName"') == 1
+    assert 'data-find-key="GleamerGlobalResultCode"' in page and 'data-find-key="TamarStudyStatus"' in page
+    assert "find-more-filters" not in page and "data-find-extra-open" not in page
 
 
-def test_more_filters_opens_when_saved_query_uses_a_non_primary_field(client, store, remote) -> None:
+def test_the_vue_group_is_closed_until_a_saved_query_uses_it(client, store, remote) -> None:
     from app.models import SavedQuery
 
+    closed = client.get("/tools/c-find-advanced").text
+    assert 'data-open-default="0"' in closed
     saved = store.save_query(
         SavedQuery(
-            name="By referring physician",
+            name="By tamar status",
             remote_id=remote.id,
             level="STUDY",
-            include=["StudyDate", "ReferringPhysicianName"],
-            values={"StudyDate": "20261111", "ReferringPhysicianName": "SMITH*"},
+            include=["StudyDate", "TamarStudyStatus"],
+            values={"StudyDate": "20261111", "TamarStudyStatus": "UNREAD"},
         )
     )
     page = client.get(f"/tools/c-find-advanced?saved={saved.id}").text
-    assert '<details class="find-more-filters" data-find-more-filters open>' in page
-
-
-def test_more_filters_stays_closed_when_saved_query_only_uses_primary_fields(client, store, remote) -> None:
-    from app.models import SavedQuery
-
-    saved = store.save_query(
-        SavedQuery(
-            name="CT today",
-            remote_id=remote.id,
-            level="STUDY",
-            include=["StudyDate", "ModalitiesInStudy"],
-            values={"StudyDate": "20261111", "ModalitiesInStudy": "CT"},
-        )
-    )
-    page = client.get(f"/tools/c-find-advanced?saved={saved.id}").text
-    assert '<details class="find-more-filters" data-find-more-filters>' in page
+    assert page.count('data-open-default="0"') < closed.count('data-open-default="0"')
 
 
 def test_max_records_override_lifts_the_display_cap() -> None:

@@ -2566,23 +2566,30 @@ function syncFindAdvanced(form) {
   syncFindMoreFiltersCount(form);
 }
 
+// The tag table: a group with no row on the chosen query level (or none matching the search) is hidden.
 function syncFindMoreFiltersCount(form) {
-  const countNode = form.querySelector("[data-find-more-count]");
-  const vueExtra = form.querySelector("[data-find-vue-extra]");
-  if (countNode) {
-    const primary = form.querySelector(".find-primary");
-    const visible = [...form.querySelectorAll("[data-find-key]")].filter(
-      (node) => !node.hidden && (!primary || !primary.contains(node)) && (!vueExtra || !vueExtra.contains(node))
-    ).length;
-    countNode.textContent = visible ? ` · ${visible} available` : "";
+  const root = form.querySelector("[data-find-tags]");
+  if (!root) {
+    return;
   }
-  const vueToggle = form.querySelector("[data-find-vue-toggle]");
-  if (vueToggle && vueExtra) {
-    const visibleVue = [...vueExtra.querySelectorAll("[data-find-key]")].filter((node) => !node.hidden).length;
-    vueToggle.hidden = visibleVue === 0;
-    if (vueExtra.hidden) {
-      vueToggle.textContent = `+ show ${visibleVue} more (Vue · ELSCINT1)`;
-    }
+  const searching = Boolean(root.querySelector("[data-find-tag-search]").value.trim());
+  let shown = 0;
+  let total = 0;
+  let otherLevel = 0;
+  root.querySelectorAll("[data-find-tag-group]").forEach((group) => {
+    otherLevel += [...group.querySelectorAll("[data-find-key]")].filter(
+      (row) => row.hidden && !row.classList.contains("is-filtered")
+    ).length;
+    const rows = [...group.querySelectorAll("[data-find-key], [data-find-extra-row]")].filter((row) => !row.hidden);
+    const visible = rows.filter((row) => !row.classList.contains("is-filtered"));
+    group.hidden = visible.length === 0;
+    shown += visible.length;
+    total += rows.length;
+  });
+  const status = root.querySelector("[data-find-tag-status]");
+  if (status) {
+    const other = searching && otherLevel ? `, ${otherLevel} more at another query level` : "";
+    status.textContent = searching ? `${shown} of ${total} listed tags match${other}` : `${total} tags`;
   }
 }
 
@@ -3298,18 +3305,6 @@ function bindFindAdvanced(root) {
           helpToggle.textContent = help.hidden ? "Why?" : "Hide";
         }
       }
-      const vueToggle = event.target.closest("[data-find-vue-toggle]");
-      if (vueToggle) {
-        const vueExtra = target.querySelector("[data-find-vue-extra]");
-        if (vueExtra) {
-          vueExtra.hidden = !vueExtra.hidden;
-          vueToggle.setAttribute("aria-expanded", vueExtra.hidden ? "false" : "true");
-          if (!vueExtra.hidden) {
-            vueToggle.textContent = "Hide Vue · ELSCINT1 fields";
-          }
-          syncFindMoreFiltersCount(target);
-        }
-      }
     });
     target.querySelectorAll("[data-find-modality-chips], [data-find-date-tools]").forEach((box) => {
       // These sit inside the <label class="find-key"> row; without this, a click on
@@ -3425,23 +3420,19 @@ function findExtraKeywords(root) {
 }
 
 function buildFindExtraRow(item) {
-  const row = findExtraEl("div", "find-extra-row");
+  const row = findExtraEl("div", "find-tag-row find-extra-row");
   row.setAttribute("data-find-extra-row", "");
   row.dataset.keyword = item.keyword;
-  const head = findExtraEl("label", "find-extra-head");
-  head.title = `${item.label} ${item.tag}`;
+  row.dataset.search = `${item.label} ${item.keyword} ${item.tag} ${item.vr}`.toLowerCase();
+  row.title = `${item.label} ${item.tag}`;
+  const check = findExtraEl("label", "find-tag-check");
   const include = document.createElement("input");
   include.type = "checkbox";
   include.name = "include";
   include.value = item.keyword;
-  include.checked = true;
+  include.checked = item.checked !== false;
   include.setAttribute("aria-label", `Return ${item.label} as a column`);
-  head.append(
-    include,
-    findExtraEl("span", "find-key-title", item.label),
-    findExtraEl("code", "find-extra-tag", item.tag),
-    findExtraEl("span", "find-extra-vr", item.vr)
-  );
+  check.appendChild(include);
   const value = document.createElement("input");
   value.name = `key_${item.keyword}`;
   value.placeholder = item.placeholder || "";
@@ -3451,38 +3442,42 @@ function buildFindExtraRow(item) {
   const remove = findExtraEl("button", "link-button danger", "Remove");
   remove.type = "button";
   remove.setAttribute("data-find-extra-remove", "");
-  row.append(head, value, remove);
+  row.append(
+    check,
+    findExtraEl("code", "find-tag-num", item.tag),
+    findExtraEl("span", "find-tag-name", item.label),
+    findExtraEl("span", "find-tag-vr", item.vr),
+    value,
+    remove
+  );
   return row;
 }
 
+// One list for every tag: the preset keys, the tags added so far, and (while searching) the matching tags of the
+// whole DICOM dictionary. Typing filters the listed rows at once and asks the server for the dictionary matches;
+// ticking one of those adds it to the list as a row that posts with the form like the others.
 function initFindExtraTags(form) {
-  const root = form.querySelector("[data-find-extra]");
+  const root = form.querySelector("[data-find-tags]");
   if (!root) {
     return;
   }
   const search = root.querySelector("[data-find-tag-search]");
-  const resultsBox = root.querySelector("[data-find-tag-results]");
-  const list = root.querySelector("[data-find-tag-list]");
-  const status = root.querySelector("[data-find-tag-status]");
+  const hits = root.querySelector("[data-find-tag-results]");
+  const hitList = root.querySelector("[data-find-tag-list]");
+  const hitStatus = root.querySelector("[data-find-hit-status]");
   const extraList = root.querySelector("[data-find-extra-list]");
-  const empty = root.querySelector("[data-find-extra-empty]");
+  const addedGroup = root.querySelector("[data-find-added]");
   const count = root.querySelector("[data-find-extra-count]");
   const privateHint = root.querySelector("[data-find-private-hint]");
-  const addButton = root.querySelector("[data-find-tag-add]");
   let found = [];
   let timer = null;
   let latest = 0;
-  // Tags ticked so far, kept across searches until "Add selected".
-  const staged = new Map();
-
-  function refreshStaged() {
-    addButton.textContent = staged.size ? `Add selected (${staged.size})` : "Add selected";
-  }
 
   function refreshCount() {
     const added = extraList.querySelectorAll("[data-find-extra-row]").length;
-    empty.hidden = added > 0;
-    count.textContent = added ? ` · ${added} added` : "";
+    count.textContent = String(added);
+    addedGroup.hidden = added === 0;
+    syncFindMoreFiltersCount(form);
   }
 
   function addItem(item) {
@@ -3490,53 +3485,65 @@ function initFindExtraTags(form) {
       return false;
     }
     extraList.appendChild(buildFindExtraRow(item));
+    addedGroup.open = true;
     refreshCount();
     return true;
   }
 
-  function renderResults(payload) {
-    // The search answers with "name"; a row (like the server-built ones) uses "label".
-    found = payload.results.map((result) => ({ ...result, label: result.label || result.name }));
-    list.replaceChildren();
+  // Show only the listed rows that hold every word typed; open the groups while searching, restore them after.
+  function filterListed() {
+    const words = search.value.trim().toLowerCase().replace(/[()]/g, "").split(/\s+/).filter(Boolean);
+    root.querySelectorAll("[data-find-key], [data-find-extra-row]").forEach((row) => {
+      const text = (row.dataset.search || "").replace(/[()]/g, "");
+      row.classList.toggle("is-filtered", !words.every((word) => text.includes(word)));
+    });
+    root.querySelectorAll("details[data-find-tag-group]").forEach((group) => {
+      if (words.length) {
+        group.open = true;
+      } else if (group.dataset.openDefault !== undefined) {
+        group.open = group.dataset.openDefault === "1";
+      }
+    });
+    syncFindMoreFiltersCount(form);
+  }
+
+  function renderHits(payload) {
     const present = findExtraKeywords(root);
+    found = payload.results
+      .filter((result) => !result.in_form && !present.has(result.keyword))
+      .map((result) => ({ ...result, label: result.label || result.name }));
+    hitList.replaceChildren();
     found.forEach((item, index) => {
-      const li = findExtraEl("li", "find-tag-item");
-      const label = findExtraEl("label", "find-tag-label");
+      const row = findExtraEl("div", "find-tag-row find-tag-hit");
+      const check = findExtraEl("label", "find-tag-check");
       const box = document.createElement("input");
       box.type = "checkbox";
       box.value = String(index);
-      const note = item.in_form ? "already on the form above" : present.has(item.keyword) ? "added" : "";
-      box.disabled = Boolean(note);
-      box.checked = !note && staged.has(item.keyword);
-      label.append(
-        box,
-        findExtraEl("span", "find-key-title", item.name),
-        findExtraEl("code", "find-extra-tag", item.tag),
-        findExtraEl("span", "find-extra-vr", item.vr)
+      box.setAttribute("aria-label", `Add ${item.label} to the list`);
+      check.appendChild(box);
+      row.append(
+        check,
+        findExtraEl("code", "find-tag-num", item.tag),
+        findExtraEl("span", "find-tag-name", item.retired ? `${item.label} (retired)` : item.label),
+        findExtraEl("span", "find-tag-vr", item.vr),
+        findExtraEl("span"),
+        findExtraEl("span")
       );
-      if (item.retired) {
-        label.appendChild(findExtraEl("span", "find-extra-vr", "retired"));
-      }
-      if (note) {
-        label.appendChild(findExtraEl("span", "muted small", note));
-      }
-      li.appendChild(label);
-      list.appendChild(li);
+      hitList.appendChild(row);
     });
-    const shown = found.length;
-    status.textContent = shown
-      ? payload.total > shown
-        ? `Showing ${shown} of ${payload.total}. Narrow the search to see more.`
-        : `${shown} found`
-      : "No matching tags";
-    resultsBox.hidden = false;
+    hitStatus.textContent = found.length
+      ? payload.total > payload.results.length
+        ? `· showing ${payload.results.length} of ${payload.total}, narrow the search to see more`
+        : `· ${found.length} found, tick to add`
+      : "· none";
+    hits.hidden = found.length === 0;
   }
 
   async function runSearch() {
     const query = search.value.trim();
     const ticket = ++latest;
     if (query.length < 2) {
-      resultsBox.hidden = true;
+      hits.hidden = true;
       return;
     }
     try {
@@ -3544,14 +3551,15 @@ function initFindExtraTags(form) {
       if (!response.ok || ticket !== latest) {
         return;
       }
-      renderResults(await response.json());
+      renderHits(await response.json());
     } catch (error) {
-      status.textContent = "Search failed";
-      resultsBox.hidden = false;
+      hitStatus.textContent = "· search failed";
+      hits.hidden = false;
     }
   }
 
   search.addEventListener("input", () => {
+    filterListed();
     clearTimeout(timer);
     timer = setTimeout(runSearch, 250);
   });
@@ -3560,7 +3568,7 @@ function initFindExtraTags(form) {
     if (event.key !== "Enter" || !event.target.matches("input")) {
       return;
     }
-    if (event.target.closest("[data-find-extra-row]")) {
+    if (event.target.closest("[data-find-extra-row]") || event.target.closest("[data-find-key]")) {
       return;
     }
     event.preventDefault();
@@ -3572,44 +3580,23 @@ function initFindExtraTags(form) {
     }
   });
 
-  list.addEventListener("change", (event) => {
+  hitList.addEventListener("change", (event) => {
     const box = event.target;
-    if (!box.matches("input[type=checkbox]")) {
+    if (!box.matches("input[type=checkbox]") || !box.checked) {
       return;
     }
     const item = found[Number(box.value)];
-    if (box.checked) {
-      staged.set(item.keyword, item);
-    } else {
-      staged.delete(item.keyword);
+    if (item && addItem(item)) {
+      box.closest(".find-tag-row").remove();
+      hits.hidden = hitList.children.length === 0;
+      const added = extraList.querySelector(`[data-keyword="${CSS.escape(item.keyword)}"] input[name^="key_"]`);
+      if (added) {
+        added.focus();
+      }
     }
-    refreshStaged();
   });
 
   root.addEventListener("click", (event) => {
-    if (event.target.closest("[data-find-tag-select-all]")) {
-      list.querySelectorAll("input[type=checkbox]:not(:disabled)").forEach((box) => {
-        box.checked = true;
-        staged.set(found[Number(box.value)].keyword, found[Number(box.value)]);
-      });
-      refreshStaged();
-      return;
-    }
-    if (event.target.closest("[data-find-tag-add]")) {
-      let added = 0;
-      staged.forEach((item) => {
-        if (addItem(item)) {
-          added += 1;
-        }
-      });
-      staged.clear();
-      refreshStaged();
-      if (!resultsBox.hidden) {
-        renderResults({ results: found, total: found.length });
-      }
-      status.textContent = added ? `Added ${added} tag${added === 1 ? "" : "s"}` : "Tick the tags to add first";
-      return;
-    }
     if (event.target.closest("[data-find-private-add]")) {
       const tag = root.querySelector("[data-find-private-tag]");
       const creator = root.querySelector("[data-find-private-creator]");
@@ -3643,7 +3630,7 @@ function initFindExtraTags(form) {
     if (remove) {
       remove.closest("[data-find-extra-row]").remove();
       refreshCount();
-      if (!resultsBox.hidden) {
+      if (search.value.trim().length >= 2) {
         runSearch();
       }
     }

@@ -2140,107 +2140,6 @@ body.page-find .find-head {
   gap: 0.15rem 1.2rem;
 }
 .find-primary [data-find-key="StudyDate"] { grid-column: 1 / -1; }
-.find-more-count {
-  font-weight: 600;
-  color: var(--muted);
-}
-.find-tree-wrap { flex: 1; min-height: 0; overflow: auto; margin-top: 0.1rem; }
-.find-tree {
-  display: flex;
-  flex-direction: column;
-}
-.find-vue-toggle {
-  align-self: flex-start;
-  margin: 0.2rem 0.45rem 0.3rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  font-size: var(--text-xs);
-  font-weight: 700;
-  cursor: pointer;
-}
-.find-vue-toggle:hover { color: var(--accent-hover); text-decoration: underline; }
-.find-vue-extra {
-  border-top: 1px solid var(--line);
-  padding-top: 0.2rem;
-}
-.find-vue-extra > .hint {
-  grid-column: 1 / -1;
-  margin: 0;
-  padding: 0.3rem 0.45rem 0.3rem 0.7rem;
-  font-size: var(--text-2xs);
-  line-height: 1.3;
-}
-.find-extra-body {
-  display: grid;
-  gap: 0.5rem;
-  margin-top: 0.4rem;
-  padding: 0.6rem 0.7rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg-elev);
-}
-.find-extra-body > .hint { margin: 0; }
-.find-extra-search { width: 100%; }
-.find-tag-results {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-}
-.find-tag-results-head {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  padding: 0.3rem 0.5rem;
-  border-bottom: 1px solid var(--line);
-}
-.find-tag-results-head > .muted { flex: 1; }
-.find-tag-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  max-height: 16rem;
-  overflow: auto;
-}
-.find-tag-label,
-.find-extra-head {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0.2rem 0.5rem;
-  margin: 0;
-  color: var(--text);
-  font-size: var(--text-xs);
-  font-weight: 600;
-}
-.find-tag-label { padding: 0.2rem 0.5rem; }
-.find-tag-label:hover { background: var(--glass); }
-.find-tag-label input,
-.find-extra-head input { width: auto; margin: 0; align-self: center; }
-.find-extra-tag,
-.find-extra-vr {
-  color: var(--muted);
-  font-size: var(--text-2xs);
-  font-weight: 600;
-}
-.find-extra-list { display: grid; gap: 0.15rem; }
-.find-extra-row .link-button { font-size: var(--text-xs); }
-.find-extra-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(8rem, 14rem) auto;
-  gap: 0.3rem 0.6rem;
-  align-items: center;
-  padding: 0.15rem 0.3rem;
-  border-radius: var(--radius-sm);
-}
-.find-extra-row:hover { background: var(--glass); }
-.find-extra-row > input:not([type=checkbox]) {
-  min-width: 0;
-  padding: 0.16rem 0.35rem;
-  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  font-size: var(--text-2xs);
-}
 .find-private > summary { cursor: pointer; font-size: var(--text-sm); font-weight: 700; color: var(--accent); }
 .find-private-grid {
   display: grid;
@@ -3012,17 +2911,6 @@ body.page-find .find-head {
 .find-toolbar { margin: 0.35rem 0 0.1rem; }
 .find-columns-menu { display: inline-flex; align-items: center; gap: 0.6rem; font-size: var(--text-md); color: var(--text); font-weight: 400; }
 .find-columns-menu .choice, .find-columns-menu select { width: 11rem; }
-.find-advanced-form .find-more-filters { border-top: 1px solid var(--line); margin-top: 0.35rem; }
-.find-advanced-form .find-more-filters > summary {
-  width: 100%;
-  padding: 0.4rem 0;
-  border: 0;
-  color: var(--text);
-  font-size: var(--text-md);
-  font-weight: 600;
-}
-.find-advanced-form .find-more-filters > summary:hover { color: var(--accent); background: none; }
-.find-more-count { font-weight: 400; color: var(--muted); }
 
 /* The Value / Generate menu beside a field, and the plain radio row used by the converted pages. */
 .gen { display: inline-flex; align-items: center; }
@@ -3259,3 +3147,69 @@ body.page-find .find-head {
 .strip i { display: block; width: 3px; height: 14px; background: var(--glass-strong); }
 .strip i.ok { background: var(--ok); } .strip i.fail { background: var(--fail); }
 .dash-next { margin: 0; display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start; line-height: 1.45; }
+
+/* Dicomtag Analytics: one table for every tag. A checkbox to return the tag as a column, its number, name and
+   type, and the value to match. Preset keys, added tags and dictionary hits share the layout. */
+.find-tags { border-top: 1px solid var(--line); margin-top: 0.5rem; padding-top: 0.5rem; display: grid; gap: 0.4rem; }
+.find-tags-bar { display: flex; align-items: center; gap: 0.8rem; }
+.find-tags-search { flex: 1; min-width: 0; }
+.find-tags-scroll {
+  max-height: 34rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+}
+.find-tag-head,
+.find-tag-row {
+  display: grid;
+  grid-template-columns: 2.2rem 7.5rem minmax(0, 1fr) 2.6rem minmax(9rem, 16rem) 4.2rem;
+  column-gap: 0.5rem;
+  align-items: center;
+  padding: 0.1rem 0.5rem;
+}
+.find-tag-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--glass-strong);
+  border-bottom: 1px solid var(--line-strong);
+  color: var(--subtle);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.find-tag-row { border-bottom: 1px solid var(--line); font-size: var(--text-sm); color: var(--text); min-width: 0; }
+.find-tag-row[hidden],
+.find-tag-row.is-filtered,
+.find-tag-group[hidden] { display: none; }
+.find-tag-row:hover { background: var(--accent-dim); }
+.find-tag-row.is-locked { opacity: 0.62; }
+.find-tag-check { display: flex; align-items: center; margin: 0; cursor: pointer; }
+.find-tag-check input { width: auto; margin: 0; }
+.find-tag-num { color: var(--muted); font-size: var(--text-2xs); font-weight: 600; white-space: nowrap; }
+.find-tag-name { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+.find-tag-name .hint { display: none; margin: 0; font-size: var(--text-2xs); }
+.find-tag-row.is-locked .find-tag-name .hint { display: block; }
+.find-tag-vr { color: var(--muted); font-size: var(--text-2xs); font-weight: 600; }
+.find-tag-row > input:not([type=checkbox]) {
+  min-width: 0;
+  padding: 0.14rem 0.35rem;
+  font-size: var(--text-sm);
+}
+.find-tag-row .link-button { font-size: var(--text-xs); justify-self: end; }
+.find-tag-group > summary {
+  position: sticky;
+  top: 1.7rem;
+  z-index: 1;
+  padding: 0.25rem 0.6rem;
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+}
+.find-tag-group > .hint { margin: 0; padding: 0.3rem 0.6rem; font-size: var(--text-2xs); line-height: 1.3; }
+.find-tag-hits-head { padding: 0.3rem 0.6rem; border-bottom: 1px solid var(--line); background: var(--bg-elev); font-size: var(--text-xs); }
+.find-tag-hit { background: var(--glass); }
+.find-extra-body { display: grid; gap: 0.5rem; }
