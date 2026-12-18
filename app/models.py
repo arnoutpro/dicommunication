@@ -53,6 +53,9 @@ class LocalAE(BaseModel):
     station_ae_title: str = ""
     mwl_scp_enabled: bool = False
     storage_scp_enabled: bool = False
+    # Prefer HTJ2K lossless (High-Throughput JPEG 2000) when images come here: offered first by the Storage SCP and
+    # for C-GET, and asked for first over WADO-RS. Uncompressed stays possible for a PACS that cannot send it.
+    htj2k: bool = False
     # Set by the Stop listening / Start listening button: the SCP is switched on above but not running, so the
     # port is free for another program (such as a viewer) until it is started again. Not part of exported settings.
     listener_paused: bool = False

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **HTJ2K lossless (High-Throughput JPEG 2000).** A new switch on the Local AE page, *Prefer HTJ2K lossless*, off by default. When it is on, the Storage SCP and C-GET offer HTJ2K lossless (`1.2.840.10008.1.2.4.201` and the progressive RPCL variant `.202`) before the uncompressed syntaxes, and WADO-RS asks for them first, falling back to uncompressed and then "as stored" on a 406. The lossy-capable HTJ2K syntax (`.203`) is never asked for. The Router now forwards compressed images in their own transfer syntax (a separate presentation context per compressed syntax) and decompresses only for a destination that does not accept it, so HTJ2K is no longer lost or refused on the way. Decoding uses the existing pylibjpeg-openjpeg; Dicommunication does not encode HTJ2K itself. Not tested against a PACS that sends HTJ2K.
+
 ## 0.25.6
 
 - **Dicomtag Analytics: one list for all tags.** *More filters* and *Add other DICOM tags* are merged into a single table with a checkbox at the start of each row, then the tag, name, VR and the value to match. A search box above it filters the listed tags as you type and also searches the whole DICOM dictionary; ticking a dictionary match adds it to the same list. Groups (Patient, Study, Series, Image, Gleamer, Vue) can be folded; the Vue ones start closed. The private-tag form stays under the list. Dicom Send uses the same list.
