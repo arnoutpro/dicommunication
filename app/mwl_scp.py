@@ -10,6 +10,7 @@ from pynetdicom.sop_class import ModalityWorklistInformationFind, Verification
 from app import dicom_tls
 from app.applog import log
 from app.mwl import entry_to_dataset, matches_entry, query_from_identifier
+from app.dicom_client import storage_transfer_syntaxes
 from app.storage_sop_classes import ALL_STORAGE_SOP_CLASSES, is_philips_private, register_philips_storage_class, sop_class_label
 from app.store import ConfigStore
 
@@ -90,8 +91,9 @@ class WorklistSCP:
                 ae.add_supported_context(ModalityWorklistInformationFind)
                 handlers.append((evt.EVT_C_FIND, self._on_find))
             if storage_enabled:
+                syntaxes = storage_transfer_syntaxes(config.local)
                 for sop in ALL_STORAGE_SOP_CLASSES:
-                    ae.add_supported_context(sop)
+                    ae.add_supported_context(sop, syntaxes)
                 handlers.append((evt.EVT_C_STORE, self._on_store))
                 handlers.append((evt.EVT_REQUESTED, self._on_requested))
                 handlers.append((evt.EVT_ESTABLISHED, self._on_association))

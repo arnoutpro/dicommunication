@@ -34,7 +34,7 @@ from pynetdicom.sop_class import (
 )
 
 from app.applog import log
-from app.dicom_client import associate
+from app.dicom_client import associate, associate_store, send_fitted
 from app.retrieve import C_MOVE, Retriever, remote_method
 from app.stow import stow_datasets, use_stow
 from app.qido import qido_datasets, use_qido
@@ -395,11 +395,11 @@ def _forward(local: LocalAE, destination: RemoteNode, datasets: list[Dataset]) -
     stored = 0
     error = ""
     try:
-        _ae, assoc = associate(local, destination, sop_classes)
+        _ae, assoc = associate_store(local, destination, datasets)
         if not _assoc_up(assoc) or not assoc.accepted_contexts:
             return 0, "Storage association was not accepted."
         for ds in datasets:
-            status = assoc.send_c_store(ds)
+            status = send_fitted(assoc, ds)
             if not status:
                 error = "No C-STORE response (timeout, abort, or invalid PDU)."
                 break

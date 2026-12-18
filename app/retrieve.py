@@ -331,7 +331,11 @@ class Retriever:
                 path += f"/instances/{identifier.SOPInstanceUID}"
         timeout = float(self.local.timeout_seconds or 30)
         # Uncompressed first, which every tool here can read; a server that cannot transcode gets "as stored".
-        for syntax in ("1.2.840.10008.1.2.1", "*"):
+        # With HTJ2K on, HTJ2K lossless is asked for before that (smaller, same quality); a 406 moves to the next.
+        syntaxes: tuple[str, ...] = ("1.2.840.10008.1.2.1", "*")
+        if getattr(self.local, "htj2k", False):
+            syntaxes = ("1.2.840.10008.1.2.4.201", "1.2.840.10008.1.2.4.202") + syntaxes
+        for syntax in syntaxes:
             accept = f'multipart/related; type="application/dicom"; transfer-syntax={syntax}'
             response, reply = open_stream(
                 remote.dicomweb_url + path, headers={**node_headers(remote), "Accept": accept}, timeout=timeout,

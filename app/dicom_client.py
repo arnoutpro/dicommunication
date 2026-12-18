@@ -7,12 +7,78 @@ import logging
 from contextlib import contextmanager
 from typing import Any, Iterator
 
-from pydicom.uid import ExplicitVRLittleEndian, ImplicitVRLittleEndian, UID
-from pynetdicom import AE
+from pydicom.uid import ExplicitVRLittleEndian, HTJ2KLossless, HTJ2KLosslessRPCL, ImplicitVRLittleEndian, UID
+from pynetdicom import AE, DEFAULT_TRANSFER_SYNTAXES
 
 from app.models import LocalAE, RemoteNode
 
 PREFERRED_TS = [ImplicitVRLittleEndian, ExplicitVRLittleEndian]
+
+# High-Throughput JPEG 2000, lossless only (the plain and the progressive RPCL variant). HTJ2K (…4.203) is left out
+# on purpose: it may be lossy, and these syntaxes are only offered so images keep their full quality.
+HTJ2K_LOSSLESS_TS = [HTJ2KLossless, HTJ2KLosslessRPCL]
+
+# DICOM allows 128 presentation contexts in one association.
+MAX_CONTEXTS = 128
+
+
+def storage_transfer_syntaxes(local: LocalAE) -> list[str]:
+    """The transfer syntaxes this side takes images in (Storage SCP, C-GET): HTJ2K lossless first when it is on.
+
+    The uncompressed ones stay in the list, so a PACS that cannot send HTJ2K still can send the images.
+    """
+    plain = [str(ts) for ts in DEFAULT_TRANSFER_SYNTAXES]
+    if getattr(local, "htj2k", False):
+        return [str(ts) for ts in HTJ2K_LOSSLESS_TS] + plain
+    return plain
+
+
+def _transfer_syntax(ds: Any) -> UID | None:
+    meta = getattr(ds, "file_meta", None)
+    value = getattr(meta, "TransferSyntaxUID", None) if meta is not None else None
+    return UID(str(value)) if value else None
+
+
+def associate_store(local: LocalAE, remote: RemoteNode, datasets: list[Any]):
+    """Open a C-STORE association for these datasets, keeping compressed images (such as HTJ2K) as they are.
+
+    Per SOP Class one context with the uncompressed syntaxes, plus one context per compressed syntax the images are
+    in, so the destination can accept each on its own. When that would pass the 128-context limit only the
+    uncompressed contexts are offered, and send_fitted() decompresses.
+    """
+    plain: list[str] = []
+    compressed: list[tuple[str, str]] = []
+    for ds in datasets:
+        sop = str(getattr(ds, "SOPClassUID", "") or "")
+        if not sop:
+            continue
+        if sop not in plain:
+            plain.append(sop)
+        ts = _transfer_syntax(ds)
+        if ts is not None and ts.is_compressed and (sop, str(ts)) not in compressed:
+            compressed.append((sop, str(ts)))
+    ae = make_ae(local)
+    for sop in plain:
+        ae.add_requested_context(sop, PREFERRED_TS)
+    if len(plain) + len(compressed) <= MAX_CONTEXTS:
+        for sop, ts in compressed:
+            ae.add_requested_context(sop, [ts])
+    return ae, connect(ae, remote)
+
+
+def send_fitted(assoc: Any, ds: Any):
+    """C-STORE one dataset; a compressed one the destination did not accept in its own syntax is decompressed first."""
+    ts = _transfer_syntax(ds)
+    if ts is not None and ts.is_compressed:
+        sop = str(getattr(ds, "SOPClassUID", "") or "")
+        accepted = {
+            (str(c.abstract_syntax), str(c.transfer_syntax[0]))
+            for c in (getattr(assoc, "accepted_contexts", None) or [])
+            if getattr(c, "transfer_syntax", None)
+        }
+        if (sop, str(ts)) not in accepted:
+            ds.decompress()
+    return assoc.send_c_store(ds)
 
 
 def make_ae(local: LocalAE) -> AE:
@@ -118,8 +184,9 @@ def associate_get(local: LocalAE, remote: RemoteNode, on_store: Any):
     ae = make_ae(local)
     ae.add_requested_context(StudyRootQueryRetrieveInformationModelGet, PREFERRED_TS)
     roles = []
+    syntaxes = storage_transfer_syntaxes(local)
     for sop in ALL_STORAGE_SOP_CLASSES[:MAX_GET_STORAGE_CONTEXTS]:
-        ae.add_requested_context(sop)
+        ae.add_requested_context(sop, syntaxes)
         roles.append(build_role(sop, scp_role=True))
     assoc = connect(ae, remote, ext_neg=roles, evt_handlers=[(evt.EVT_C_STORE, on_store)])
     return ae, assoc
