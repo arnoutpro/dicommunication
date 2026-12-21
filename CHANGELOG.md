@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.26.0
 
 - **Dicom Image Edit: reports in the study, reference warnings and an edit record.** A study-level run no longer fails on the SR, PR, KO or SEG objects that come with the study: they have no pixels, so they are left alone and listed as skipped. When one of them refers to an image that was edited, a *References* note says what that means (still the original with new UIDs; the edited image with Same UID; coordinates out of date after a crop, rotation or flip). New tick box *Store an edit record (SR)*: a Basic Text SR in each edited study with what was done, when, and which original image became which edited one.
 - **Dicom Image Edit: JPEG-LS lossless output.** *Store as* can write JPEG-LS Lossless (`1.2.840.10008.1.2.4.80`), with the `imagecodecs` package that HTJ2K output already uses (CharLS inside), so there is no new dependency. It is offered only where that package is installed, and each image is decoded again and compared before it is sent. Signed images work too: their bit pattern is stored and read back as signed, which both GDCM and pyjpegls do.
