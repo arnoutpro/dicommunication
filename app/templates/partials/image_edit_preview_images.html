@@ -1,0 +1,27 @@
+{% if error %}
+<p class="hint fail-text">{{ error }}</p>
+{% else %}
+<div class="form-grid">
+  <label>
+    Image
+    <select name="image" id="image-edit-preview-select">
+      {% for row in images %}
+      <option value="{{ row.SeriesInstanceUID }}|{{ row.SOPInstanceUID }}">Series {{ row.SeriesInstanceUID[-6:] }} · instance {{ row.InstanceNumber or "?" }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <div class="form-actions">
+    {# The form's own fields (node, edits) are sent along; only the study and the image are added here. #}
+    <button type="button" class="button"
+            hx-post="{{ href('/tools/dicom-image-edit/preview-image') }}"
+            hx-include="closest form"
+            hx-vals='{{ {"study_uid": study_uid} | tojson }}'
+            hx-target="#image-edit-preview-wrap"
+            hx-swap="innerHTML"
+            hx-indicator="#image-edit-preview-busy">
+      Preview edit
+    </button>
+    <span id="image-edit-preview-busy" class="htmx-indicator hint">Retrieving…</span>
+  </div>
+</div>
+{% endif %}

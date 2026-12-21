@@ -16,6 +16,7 @@ from app.shell import (
     TAB_HL7,
     TAB_HOME,
     TAB_IMPORT,
+    TAB_IMAGE_EDIT,
     TAB_ORDER,
     TAB_ROUTER,
     active_tab,
@@ -98,12 +99,21 @@ def test_pixel_redact_tab_active_and_isolated(client) -> None:
     assert "Test a node" not in body
 
 
+def test_image_edit_tab_active_and_isolated(client) -> None:
+    assert active_tab("tools", "dicom-image-edit") == TAB_IMAGE_EDIT
+    body = client.get("/tools/dicom-image-edit").text
+    assert '<a href="/tools/dicom-image-edit" class="tab-item active">' in body
+    assert "</svg>Dicom Image Edit</a>" in body
+    assert "Configured nodes" not in body
+    assert "Test a node" not in body
+
+
 def test_import_tab_is_last_below_the_pixel_redact_and_isolated(client) -> None:
-    assert TAB_ORDER[-2:] == (TAB_PIXEL_REDACT, TAB_IMPORT)
+    assert TAB_ORDER[-3:] == (TAB_PIXEL_REDACT, TAB_IMAGE_EDIT, TAB_IMPORT)
     body = client.get("/tools/dicom-import").text
     assert '<a href="/tools/dicom-import" class="tab-item active">' in body
     assert "</svg>Dicom Import</a>" in body
-    assert body.index("</svg>Dicom Pixel Redact</a>") < body.index("</svg>Dicom Import</a>")
+    assert body.index("</svg>Dicom Pixel Redact</a>") < body.index("</svg>Dicom Image Edit</a>") < body.index("</svg>Dicom Import</a>")
     assert "Configured nodes" not in body
     assert "Test a node" not in body
 

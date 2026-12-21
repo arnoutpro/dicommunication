@@ -1,0 +1,10 @@
+{% if error %}
+<p class="hint fail-text">{{ error }}</p>
+{% else %}
+<div class="image-edit-preview">
+  <figure><figcaption>Before · {{ before_size }}</figcaption><img alt="Image before the edit" src="data:image/png;base64,{{ before }}"></figure>
+  <figure><figcaption>After · {{ after_size }}</figcaption><img alt="Image after the edit" src="data:image/png;base64,{{ after }}"></figure>
+</div>
+<p class="hint">{{ description | capitalize }}. A plain preview, not a diagnostic display; nothing was sent.</p>
+{% for warning in warnings %}<p class="hint fail-text">{{ warning }}</p>{% endfor %}
+{% endif %}

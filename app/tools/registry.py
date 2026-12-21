@@ -15,6 +15,8 @@ BUILTIN_TOOL_MODULES = (
     "anon_tags",
     "anonymize",
     "pixel_redact",
+    "image_edit",
+    "image_edit_engine",
     "dicom_compare",
     "dicom_import",
     "dicom_send",
@@ -92,6 +94,7 @@ TOOL_ORDER = (
     "dicom-compare",
     "anonymize",
     "dicom-pixel-redact",
+    "dicom-image-edit",
 )
 
 
