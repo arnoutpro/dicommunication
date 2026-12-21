@@ -189,3 +189,85 @@ def test_send_edited_keeps_a_compressed_image_compressed_when_the_destination_ac
         assert got == [str(RLELossless)]
     finally:
         server.shutdown()
+
+
+def test_a_compressed_image_decompressed_for_the_destination_keeps_its_sop_instance_uid() -> None:
+    from pynetdicom import AE, evt
+
+    from pydicom.uid import UID
+
+    from app.dicom_client import associate_store, send_fitted
+
+    port = _free_port()
+    seen = []
+
+    def handle_store(event):
+        seen.append((str(event.dataset.SOPInstanceUID), str(event.file_meta.TransferSyntaxUID)))
+        return 0x0000
+
+    instance = _make_instance("1.2.3.8", "1.2.3.8.1", "1.2.3.8.1.1", rows=16, cols=16)
+    instance.compress("1.2.840.10008.1.2.5", generate_instance_uid=False)
+    ae = AE(ae_title="STORE_SCP")
+    ae.add_supported_context(str(instance.SOPClassUID))  # uncompressed only
+    server = ae.start_server(("127.0.0.1", port), block=False, evt_handlers=[(evt.EVT_C_STORE, handle_store)])
+    try:
+        _ae, assoc = associate_store(
+            LocalAE(ae_title="DICOMM", host="127.0.0.1", port=_free_port()),
+            RemoteNode(name="x", ae_title="STORE_SCP", host="127.0.0.1", port=port), [instance],
+        )
+        assert send_fitted(assoc, instance).Status == 0x0000
+        assoc.release()
+        assert seen[0][0] == "1.2.3.8.1.1" and not UID(seen[0][1]).is_compressed
+    finally:
+        server.shutdown()
+
+
+def test_image_edit_store_as_htj2k_offered_and_sent_through_a_pacs_that_takes_it(tmp_path) -> None:
+    import pytest as _pytest
+
+    _pytest.importorskip("imagecodecs")
+    from pydicom.uid import ExplicitVRLittleEndian, HTJ2KLossless
+    from pynetdicom import AE, evt
+
+    from app.tools.image_edit import _send_edited
+    from app.tools.image_edit_engine import EditOps, apply_ops
+
+    port = _free_port()
+    got = []
+
+    def handle_store(event):
+        ds = event.dataset
+        ds.file_meta = event.file_meta
+        got.append((str(event.file_meta.TransferSyntaxUID), ds.pixel_array.copy()))
+        return 0x0000
+
+    instance = _make_instance("1.2.3.7", "1.2.3.7.1", "1.2.3.7.1.1", rows=16, cols=16)
+    ae = AE(ae_title="STORE_SCP")
+    ae.add_supported_context(str(instance.SOPClassUID), [HTJ2KLossless, ExplicitVRLittleEndian])
+    server = ae.start_server(("127.0.0.1", port), block=False, evt_handlers=[(evt.EVT_C_STORE, handle_store)])
+    try:
+        apply_ops(instance, EditOps(flip_v=True, output="htj2k"))
+        expected = instance.pixel_array.copy()
+        stored, error = _send_edited(
+            LocalAE(ae_title="DICOMM", host="127.0.0.1", port=_free_port()),
+            RemoteNode(name="x", ae_title="STORE_SCP", host="127.0.0.1", port=port), [instance],
+        )
+        assert (stored, error) == (1, "")
+        assert got[0][0] == str(HTJ2KLossless) and (got[0][1] == expected).all()
+    finally:
+        server.shutdown()
+
+
+def test_store_as_offers_htj2k_only_where_it_can_be_written(tmp_path, monkeypatch) -> None:
+    import app.routes.image_edit as route
+
+    server, _received, app, remote, *_ = _setup(tmp_path, "6100")
+    try:
+        with TestClient(app) as client:
+            data = {"action": "query", "remote_id": remote.id, "study_date": "2026-01-01"}
+            monkeypatch.setattr(route, "htj2k_available", lambda: True)
+            assert 'value="htj2k"' in client.post("/tools/dicom-image-edit/run", data=data).text
+            monkeypatch.setattr(route, "htj2k_available", lambda: False)
+            assert 'value="htj2k"' not in client.post("/tools/dicom-image-edit/run", data=data).text
+    finally:
+        server.shutdown()

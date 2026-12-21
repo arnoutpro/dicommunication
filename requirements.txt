@@ -14,3 +14,4 @@ argon2-cffi>=25.1.0
 pylibjpeg-openjpeg>=2.6.0
 cryptography>=51.0.1
 certifi>=2026.11.20
+imagecodecs>=2026.11.11

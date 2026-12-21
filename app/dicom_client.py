@@ -77,7 +77,7 @@ def send_fitted(assoc: Any, ds: Any):
             if getattr(c, "transfer_syntax", None)
         }
         if (sop, str(ts)) not in accepted:
-            ds.decompress()
+            ds.decompress(generate_instance_uid=False)  # pydicom would otherwise give the image a new SOP Instance UID
     return assoc.send_c_store(ds)
 
 
