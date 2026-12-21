@@ -10,7 +10,11 @@ The operations always run in one fixed order, whatever order the person ticked t
 Every geometry edit also moves the tags that describe the geometry, because a rotated image with the old tags is
 wrong in a viewer that uses them: Rows/Columns, Pixel Spacing, Imager Pixel Spacing, Pixel Aspect Ratio, Image
 Position/Orientation (Patient) and Patient Orientation. Enhanced multi-frame objects keep that geometry in
-functional-group sequences; those are refused for crop/rotate/flip instead of being half-updated.
+functional-group sequences, per frame or shared; every frame's plane is updated.
+
+Two more modes: ``tags_only`` applies a flip or a 180 degree turn to the orientation tags alone and leaves the pixels as
+they are (for an image whose pixels are right but whose tags are wrong), and ``output`` stores the result with lossless
+compression (JPEG 2000 or RLE). With only ``output`` set, the pixels are re-encoded and nothing else changes.
 
 The result is marked as a derived image (Image Type DERIVED\\SECONDARY, Source Image Sequence, Derivation Description).
 """
@@ -24,6 +28,8 @@ from pydicom.dataset import Dataset
 from pydicom.sequence import Sequence
 
 ROTATIONS = (0, 90, 180, 270)
+# Lossless syntaxes this program can write. HTJ2K lossless can be read and sent on, but pydicom has no encoder for it.
+OUTPUT_SYNTAXES = {"j2k": "JPEG 2000 Lossless", "rle": "RLE Lossless"}
 
 
 class EditError(Exception):
@@ -48,12 +54,18 @@ class EditOps:
     crop: CropBox | None = None
     window: tuple[float, float] | None = None  # (center, width) baked into the pixels
     window_from_image: bool = False  # bake the image's own first window
+    tags_only: bool = False  # flip / turn 180 the orientation tags, leave the pixels
+    output: str = ""  # "" | "j2k" | "rle": lossless compression of the result
 
-    def is_empty(self) -> bool:
-        return not (
+    @property
+    def pixel_edits(self) -> bool:
+        return bool(
             self.rotate or self.flip_h or self.flip_v or self.invert or self.grayscale or self.crop
             or self.window or self.window_from_image
         )
+
+    def is_empty(self) -> bool:
+        return not (self.pixel_edits or self.output)
 
     @property
     def changes_geometry(self) -> bool:
@@ -80,6 +92,10 @@ class EditOps:
             parts.append("pixel values inverted")
         elif self.invert == "photometric":
             parts.append("polarity inverted (Photometric Interpretation)")
+        if self.tags_only and parts:
+            return "orientation tags only (pixels unchanged): " + ", ".join(parts)
+        if self.output:
+            parts.append(f"stored as {OUTPUT_SYNTAXES[self.output]}")
         return ", ".join(parts)
 
 
@@ -125,7 +141,20 @@ def parse_ops(values: dict[str, object]) -> EditOps:
         if width < 1:
             raise ValueError("Window width must be at least 1.")
         window = (center, width)
+    output = str(values.get("output") or "").strip()
+    if output and output not in OUTPUT_SYNTAXES:
+        raise ValueError("Store as must be uncompressed, JPEG 2000 Lossless or RLE Lossless.")
+    tags_only = bool(values.get("tags_only"))
+    if tags_only:
+        if crop or invert or window or window_from_image or bool(values.get("grayscale")) or rotate in (90, 270):
+            raise ValueError(
+                "Orientation tags only works with flips and a 180 degree turn; it cannot be combined with crop, "
+                "a 90 or 270 degree turn, invert, grayscale or a window."
+            )
+        if output:
+            raise ValueError("Orientation tags only leaves the pixels, and the compression, as they are.")
     return EditOps(
+        tags_only=tags_only, output=output,
         rotate=rotate, flip_h=bool(values.get("flip_h")), flip_v=bool(values.get("flip_v")), invert=invert,
         grayscale=bool(values.get("grayscale")), crop=crop, window=window, window_from_image=window_from_image,
     )
@@ -154,34 +183,101 @@ def _set_floats(ds: Dataset, keyword: str, values: list[float]) -> None:
     setattr(ds, keyword, [float(f"{v:.10g}") for v in values])
 
 
+class _Plane:
+    """One frame's geometry, read from and written to wherever the dataset keeps it.
+
+    A classic image keeps Image Position / Orientation (Patient) and Pixel Spacing at the top level. An enhanced
+    multi-frame object keeps them in the functional groups, per frame or shared by all frames. The attribute names
+    are the same in both places, so a plane is just three holders (position, orientation, measures).
+    """
+
+    def __init__(self, position: Dataset | None, orientation: Dataset | None, measures: Dataset | None) -> None:
+        self.position, self.orientation, self.measures = position, orientation, measures
+
+    def read(self) -> tuple[list[float] | None, list[float] | None, list[float] | None]:
+        return (
+            _floats(self.position, "ImagePositionPatient", 3) if self.position is not None else None,
+            _floats(self.orientation, "ImageOrientationPatient", 6) if self.orientation is not None else None,
+            _floats(self.measures, "PixelSpacing", 2) if self.measures is not None else None,
+        )
+
+    def write(self, ipp: list[float] | None, iop: list[float] | None, spacing: list[float] | None) -> None:
+        if ipp is not None and self.position is not None:
+            _set_floats(self.position, "ImagePositionPatient", ipp)
+        if iop is not None and self.orientation is not None:
+            _set_floats(self.orientation, "ImageOrientationPatient", iop)
+        if spacing is not None and self.measures is not None:
+            _set_floats(self.measures, "PixelSpacing", spacing)
+
+
+def _group_item(item: Dataset | None, name: str) -> Dataset | None:
+    sequence = item.get(name) if item is not None else None
+    return sequence[0] if sequence else None
+
+
+def _planes(ds: Dataset) -> list[_Plane]:
+    if not _has_enhanced_geometry(ds):
+        return [_Plane(ds, ds, ds)]
+    shared = next(iter(ds.get("SharedFunctionalGroupsSequence") or []), None)
+    per_frame = list(ds.get("PerFrameFunctionalGroupsSequence") or [])
+    planes: list[_Plane] = []
+    for frame in per_frame or [None]:
+        def holder(name: str) -> Dataset | None:
+            return _group_item(frame, name) or _group_item(shared, name)
+
+        planes.append(_Plane(holder("PlanePositionSequence"), holder("PlaneOrientationSequence"), holder("PixelMeasuresSequence")))
+    return planes
+
+
+def _transform(ds: Dataset, change) -> None:
+    """Apply ``change(ipp, iop, spacing) -> (ipp, iop, spacing)`` to every frame's geometry.
+
+    All frames are read before any is written: a group shared by every frame is then changed once, not once per frame.
+    """
+    planes = _planes(ds)
+    snapshots = [plane.read() for plane in planes]
+    for plane, (ipp, iop, spacing) in zip(planes, snapshots):
+        plane.write(*change(ipp, iop, spacing))
+
+
 def _tags_flip_h(ds: Dataset, cols: int) -> None:
-    ipp, iop, spacing = _floats(ds, "ImagePositionPatient", 3), _floats(ds, "ImageOrientationPatient", 6), _floats(ds, "PixelSpacing", 2)
-    if ipp and iop and spacing:
+    def change(ipp, iop, spacing):
+        if not iop:
+            return None, None, None
         row_dir = iop[:3]
-        _set_floats(ds, "ImagePositionPatient", [p + d * spacing[1] * (cols - 1) for p, d in zip(ipp, row_dir)])
-        _set_floats(ds, "ImageOrientationPatient", [-d for d in row_dir] + iop[3:])
+        moved = [p + d * spacing[1] * (cols - 1) for p, d in zip(ipp, row_dir)] if ipp and spacing else None
+        return moved, [-d for d in row_dir] + iop[3:], None
+
+    _transform(ds, change)
     _patient_orientation(ds, flip_row=True)
 
 
 def _tags_flip_v(ds: Dataset, rows: int) -> None:
-    ipp, iop, spacing = _floats(ds, "ImagePositionPatient", 3), _floats(ds, "ImageOrientationPatient", 6), _floats(ds, "PixelSpacing", 2)
-    if ipp and iop and spacing:
+    def change(ipp, iop, spacing):
+        if not iop:
+            return None, None, None
         col_dir = iop[3:]
-        _set_floats(ds, "ImagePositionPatient", [p + d * spacing[0] * (rows - 1) for p, d in zip(ipp, col_dir)])
-        _set_floats(ds, "ImageOrientationPatient", iop[:3] + [-d for d in col_dir])
+        moved = [p + d * spacing[0] * (rows - 1) for p, d in zip(ipp, col_dir)] if ipp and spacing else None
+        return moved, iop[:3] + [-d for d in col_dir], None
+
+    _transform(ds, change)
     _patient_orientation(ds, flip_col=True)
 
 
 def _tags_rotate_cw(ds: Dataset, rows: int) -> None:
     """One quarter turn clockwise. ``rows`` is the row count before the turn."""
-    ipp, iop, spacing = _floats(ds, "ImagePositionPatient", 3), _floats(ds, "ImageOrientationPatient", 6), _floats(ds, "PixelSpacing", 2)
-    if ipp and iop and spacing:
-        row_dir, col_dir = iop[:3], iop[3:]
-        # The new top-left pixel is the old bottom-left one; new rows run along the old columns' reverse.
-        _set_floats(ds, "ImagePositionPatient", [p + d * spacing[0] * (rows - 1) for p, d in zip(ipp, col_dir)])
-        _set_floats(ds, "ImageOrientationPatient", [-d for d in col_dir] + row_dir)
-    if spacing:
-        _set_floats(ds, "PixelSpacing", [spacing[1], spacing[0]])
+
+    def change(ipp, iop, spacing):
+        moved = new_iop = None
+        if iop:
+            row_dir, col_dir = iop[:3], iop[3:]
+            # The new top-left pixel is the old bottom-left one; new rows run along the old columns' reverse.
+            if ipp and spacing:
+                moved = [p + d * spacing[0] * (rows - 1) for p, d in zip(ipp, col_dir)]
+            new_iop = [-d for d in col_dir] + row_dir
+        return moved, new_iop, [spacing[1], spacing[0]] if spacing else None
+
+    _transform(ds, change)
     imager = _floats(ds, "ImagerPixelSpacing", 2)
     if imager:
         _set_floats(ds, "ImagerPixelSpacing", [imager[1], imager[0]])
@@ -189,6 +285,15 @@ def _tags_rotate_cw(ds: Dataset, rows: int) -> None:
     if ratio:
         ds.PixelAspectRatio = [int(ratio[1]), int(ratio[0])]
     _patient_orientation(ds, rotate=True)
+
+
+def _tags_crop(ds: Dataset, x0: int, y0: int) -> None:
+    def change(ipp, iop, spacing):
+        if not (ipp and iop and spacing):
+            return None, None, None
+        return [p + r * spacing[1] * x0 + k * spacing[0] * y0 for p, r, k in zip(ipp, iop[:3], iop[3:])], None, None
+
+    _transform(ds, change)
 
 
 def _patient_orientation(ds: Dataset, flip_row: bool = False, flip_col: bool = False, rotate: bool = False) -> None:
@@ -338,20 +443,37 @@ def apply_ops(ds: Dataset, ops: EditOps) -> EditReport:
     """Apply ``ops`` to ``ds`` in place. Raises EditError when it cannot be done; ``ds`` is then not fit to send."""
     if ops.is_empty():
         raise EditError("No edit selected.")
-    if ops.changes_geometry and _has_enhanced_geometry(ds):
-        raise EditError(
-            "Enhanced multi-frame objects keep their geometry per frame; crop, rotate and flip are not supported for them "
-            "(invert, grayscale and window are)."
-        )
     if ops.invert == "photometric":
         if str(getattr(ds, "PhotometricInterpretation", "")) not in ("MONOCHROME1", "MONOCHROME2"):
             raise EditError("Inverting the polarity needs a grayscale image (MONOCHROME1 or MONOCHROME2).")
+    if ops.tags_only:
+        return _tags_only(ds, ops)
     if ops.invert == "photometric" and not (
-        ops.changes_geometry or ops.grayscale or ops.window or ops.window_from_image
+        ops.changes_geometry or ops.grayscale or ops.window or ops.window_from_image or ops.output
     ):
         return _photometric_only(ds, ops)
 
     return _apply(ds, ops)  # on EditError ds may be partly changed: the caller drops it, it is never sent
+
+
+def _tags_only(ds: Dataset, ops: EditOps) -> EditReport:
+    """Flip or turn 180 the orientation tags and leave the pixels (and their compression) alone."""
+    rows, cols = int(getattr(ds, "Rows", 0) or 0), int(getattr(ds, "Columns", 0) or 0)
+    if not (rows and cols):
+        raise EditError("No Rows / Columns: not an image instance.")
+    flip_h, flip_v = ops.flip_h != (ops.rotate == 180), ops.flip_v != (ops.rotate == 180)
+    if flip_h:
+        _tags_flip_h(ds, cols)
+    if flip_v:
+        _tags_flip_v(ds, rows)
+    report = EditReport(description=ops.describe())
+    report.warnings.append("Only the orientation tags were changed; the pixels are as they were.")
+    if any(k in ds for k in ("ImageLaterality", "Laterality", "PatientOrientation")):
+        report.warnings.append(
+            "The image carries laterality information; check that this correction is what you intend."
+        )
+    ds.DerivationDescription = f"Orientation tags corrected with Dicommunication: {report.description}"[:1024]
+    return report
 
 
 def _photometric_only(ds: Dataset, ops: EditOps) -> EditReport:
@@ -381,12 +503,7 @@ def _apply(ds: Dataset, ops: EditOps) -> EditReport:
         y1 = rows if not c.height else min(rows, y0 + c.height)
         if x1 <= x0 or y1 <= y0:
             raise EditError("The crop box lies outside the image.")
-        ipp, iop, spacing = _floats(ds, "ImagePositionPatient", 3), _floats(ds, "ImageOrientationPatient", 6), _floats(ds, "PixelSpacing", 2)
-        if ipp and iop and spacing:
-            _set_floats(
-                ds, "ImagePositionPatient",
-                [p + r * spacing[1] * x0 + k * spacing[0] * y0 for p, r, k in zip(ipp, iop[:3], iop[3:])],
-            )
+        _tags_crop(ds, x0, y0)
         array = array[index(y0, y1, x0, x1)]
 
     for _ in range(ops.rotate // 90):
@@ -438,6 +555,10 @@ def _apply(ds: Dataset, ops: EditOps) -> EditReport:
     if ds["PixelData"].VR != ("OW" if int(ds.BitsAllocated) == 16 else "OB"):
         ds["PixelData"].VR = "OW" if int(ds.BitsAllocated) == 16 else "OB"
     report.expected = array
+    if ops.output:
+        note = _compress(ds, ops.output)
+        if note:
+            report.warnings.append(note)
 
     if (ops.flip_h or ops.flip_v or ops.rotate) and any(k in ds for k in ("ImageLaterality", "Laterality", "PatientOrientation")):
         report.warnings.append(
@@ -449,8 +570,22 @@ def _apply(ds: Dataset, ops: EditOps) -> EditReport:
             for tag in overlay_tags:
                 del ds[tag]
             report.warnings.append("Overlay planes were removed: they no longer line up with the edited image.")
-    _mark_derived(ds, report.description)
+    if ops.pixel_edits:
+        _mark_derived(ds, report.description)
     return report
+
+
+def _compress(ds: Dataset, kind: str) -> str:
+    """Compress the pixel data losslessly. "" when it worked, otherwise why it was left uncompressed."""
+    from pydicom.uid import JPEG2000Lossless, RLELossless
+
+    syntax = {"j2k": JPEG2000Lossless, "rle": RLELossless}[kind]
+    try:
+        ds.compress(syntax, generate_instance_uid=False)
+    except Exception as exc:  # noqa: BLE001
+        text = str(exc).strip().splitlines()[-1] if str(exc).strip() else type(exc).__name__
+        return f"Could not store as {OUTPUT_SYNTAXES[kind]} ({text[:120]}); this image is stored uncompressed."
+    return ""
 
 
 def _mark_derived(ds: Dataset, description: str) -> None:

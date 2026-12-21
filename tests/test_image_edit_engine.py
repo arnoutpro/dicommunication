@@ -166,14 +166,118 @@ def test_marked_as_derived_and_references_the_source():
     assert "flipped horizontally" in ds.DerivationDescription
 
 
-def test_enhanced_geometry_refused_for_geometry_edits_only():
+def make_enhanced(frames=3, rows=3, cols=4) -> Dataset:
+    """An enhanced multi-frame object: orientation and spacing shared by all frames, one position per frame."""
+    ds = make(rows=rows, cols=cols, frames=frames, geometry=False)
+    shared = Dataset()
+    orientation = Dataset()
+    orientation.ImageOrientationPatient = [1, 0, 0, 0, 1, 0]
+    measures = Dataset()
+    measures.PixelSpacing = [0.5, 2.0]
+    measures.SliceThickness = 3
+    shared.PlaneOrientationSequence = [orientation]
+    shared.PixelMeasuresSequence = [measures]
+    ds.SharedFunctionalGroupsSequence = [shared]
+    per_frame = []
+    for index in range(frames):
+        item, position = Dataset(), Dataset()
+        position.ImagePositionPatient = [10.0, 20.0, 30.0 + 3 * index]
+        item.PlanePositionSequence = [position]
+        per_frame.append(item)
+    ds.PerFrameFunctionalGroupsSequence = per_frame
+    return ds
+
+
+def _enhanced_position(ds, frame, r, c):
+    shared = ds.SharedFunctionalGroupsSequence[0]
+    iop = np.array(shared.PlaneOrientationSequence[0].ImageOrientationPatient, float)
+    dr, dc = (float(v) for v in shared.PixelMeasuresSequence[0].PixelSpacing)
+    p = np.array(ds.PerFrameFunctionalGroupsSequence[frame].PlanePositionSequence[0].ImagePositionPatient, float)
+    return p + iop[:3] * dc * c + iop[3:] * dr * r
+
+
+def test_enhanced_multiframe_geometry_follows_every_frame():
+    for ops in (
+        EditOps(rotate=90), EditOps(rotate=180), EditOps(rotate=270), EditOps(flip_h=True), EditOps(flip_v=True),
+        EditOps(rotate=90, flip_v=True), EditOps(crop=CropBox(1, 1, 2, 2)),
+    ):
+        ds = make_enhanced()
+        unique = (np.arange(36, dtype=np.uint16) + 100).reshape(3, 3, 4)
+        ds.PixelData = unique.tobytes()
+        where = {int(unique[f, r, c]): _enhanced_position(ds, f, r, c) for f in range(3) for r in range(3) for c in range(4)}
+        apply_ops(ds, ops)
+        after = ds.pixel_array
+        for f in range(after.shape[0]):
+            for r in range(after.shape[1]):
+                for c in range(after.shape[2]):
+                    assert np.allclose(_enhanced_position(ds, f, r, c), where[int(after[f, r, c])]), (ops, f, r, c)
+
+
+def test_enhanced_shared_groups_are_changed_once_and_spacing_swaps_on_a_quarter_turn():
+    ds = make_enhanced()
+    apply_ops(ds, EditOps(rotate=90))
+    shared = ds.SharedFunctionalGroupsSequence[0]
+    assert list(shared.PixelMeasuresSequence[0].PixelSpacing) == [2.0, 0.5]
+    assert list(shared.PlaneOrientationSequence[0].ImageOrientationPatient) == [0, -1, 0, 1, 0, 0]
+    assert (ds.Rows, ds.Columns) == (4, 3)
+
+
+def test_tags_only_changes_the_tags_and_not_the_pixels():
     ds = make()
-    item = Dataset()
-    item.PlanePositionSequence = [Dataset()]
-    ds.PerFrameFunctionalGroupsSequence = [item]
+    raw = bytes(ds.PixelData)
+    flipped = make()
+    apply_ops(flipped, EditOps(flip_h=True))
+    report = apply_ops(ds, EditOps(flip_h=True, tags_only=True))
+    assert bytes(ds.PixelData) == raw and (ds.Rows, ds.Columns) == (3, 4)
+    assert list(ds.ImageOrientationPatient) == list(flipped.ImageOrientationPatient)
+    assert list(ds.ImagePositionPatient) == list(flipped.ImagePositionPatient)
+    assert report.expected is None and any("Only the orientation tags" in w for w in report.warnings)
+    assert "ImageType" not in ds and "orientation tags" in ds.DerivationDescription.lower()
+    turned = make()
+    apply_ops(turned, EditOps(rotate=180, tags_only=True))
+    both = make()
+    apply_ops(both, EditOps(flip_h=True, flip_v=True))
+    assert list(turned.ImageOrientationPatient) == list(both.ImageOrientationPatient)
+    assert list(turned.ImagePositionPatient) == list(both.ImagePositionPatient)
+
+
+def test_tags_only_keeps_a_compressed_image_compressed_and_rejects_other_edits():
+    ds = make(rows=16, cols=20)
+    ds.compress("1.2.840.10008.1.2.5", generate_instance_uid=False)
+    apply_ops(ds, EditOps(flip_v=True, tags_only=True))
+    assert ds.file_meta.TransferSyntaxUID.is_compressed
+    for bad in ({"tags_only": "on", "rotate": "90"}, {"tags_only": "on", "crop_width": "3", "crop_height": "3"},
+                {"tags_only": "on", "invert": "pixels"}, {"tags_only": "on", "grayscale": "on"}, {"tags_only": "on", "output": "rle"}):
+        with pytest.raises(ValueError):
+            parse_ops(bad)
     with pytest.raises(EditError):
-        apply_ops(ds, EditOps(rotate=90))
-    apply_ops(ds, EditOps(invert="pixels"))
+        apply_ops(make(), EditOps(tags_only=True))
+
+
+def test_store_as_rle_and_jpeg2000_are_lossless_and_verified():
+    for kind, uid in (("rle", "1.2.840.10008.1.2.5"), ("j2k", "1.2.840.10008.1.2.4.90")):
+        ds = make(rows=64, cols=64, bits=12)
+        before = pixels(ds)
+        report = apply_ops(ds, EditOps(rotate=90, output=kind))
+        assert str(ds.file_meta.TransferSyntaxUID) == uid
+        assert report.warnings == []
+        assert np.array_equal(ds.pixel_array, np.rot90(before, k=-1))
+        assert verify_edit(ds, report) == ""
+
+
+def test_store_as_alone_only_re_encodes():
+    ds = make(rows=64, cols=64)
+    before = pixels(ds)
+    apply_ops(ds, EditOps(output="rle"))
+    assert np.array_equal(ds.pixel_array, before) and "ImageType" not in ds and "SourceImageSequence" not in ds
+
+
+def test_an_image_too_small_for_jpeg2000_is_stored_uncompressed_with_a_note():
+    ds = make(rows=8, cols=6)
+    report = apply_ops(ds, EditOps(flip_h=True, output="j2k"))
+    assert not ds.file_meta.TransferSyntaxUID.is_compressed
+    assert any("stored uncompressed" in w for w in report.warnings)
+    assert verify_edit(ds, report) == ""
 
 
 def test_laterality_warning_and_overlay_removal():

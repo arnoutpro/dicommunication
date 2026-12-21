@@ -124,3 +124,68 @@ def test_image_edit_page_opens_when_a_remote_node_is_configured(tmp_path) -> Non
             assert page.status_code == 200 and 'name="study_date"' in page.text
     finally:
         server.shutdown()
+
+
+def test_image_edit_store_as_rle_falls_back_to_uncompressed_when_the_pacs_only_takes_that(tmp_path) -> None:
+    server, received, app, remote, study_uid, *_ = _setup(tmp_path, "5900")
+    try:
+        with TestClient(app) as client:
+            run = client.post(
+                "/tools/dicom-image-edit/run",
+                data={"action": "run", "remote_id": remote.id, "level": "STUDY", "study_uid": [study_uid], "flip_h": "on", "output": "rle"},
+            )
+            assert "Edited and sent 1 instance" in run.text, run.text
+            assert len(received) == 1 and not received[0].file_meta.TransferSyntaxUID.is_compressed
+    finally:
+        server.shutdown()
+
+
+def test_image_edit_tags_only_run_sends_unchanged_pixels(tmp_path) -> None:
+    server, received, app, remote, study_uid, _series, _sop, instance = _setup(tmp_path, "6000")
+    original = instance.pixel_array.copy()
+    try:
+        with TestClient(app) as client:
+            run = client.post(
+                "/tools/dicom-image-edit/run",
+                data={"action": "run", "remote_id": remote.id, "level": "STUDY", "study_uid": [study_uid], "flip_h": "on", "tags_only": "on"},
+            )
+            assert "Edited and sent 1 instance" in run.text and "Only the orientation tags were changed" in run.text, run.text
+            assert (received[0].pixel_array == original).all()
+            bad = client.post(
+                "/tools/dicom-image-edit/run",
+                data={"action": "run", "remote_id": remote.id, "level": "STUDY", "study_uid": [study_uid], "rotate": "90", "tags_only": "on"},
+            )
+            assert "cannot be combined" in bad.text
+    finally:
+        server.shutdown()
+
+
+def test_send_edited_keeps_a_compressed_image_compressed_when_the_destination_accepts_it() -> None:
+    from pydicom.uid import ExplicitVRLittleEndian, RLELossless
+    from pynetdicom import AE, evt
+
+    from app.tools.image_edit import _send_edited
+    from app.tools.image_edit_engine import EditOps, apply_ops
+
+    port = _free_port()
+    got = []
+
+    def handle_store(event):
+        got.append(str(event.file_meta.TransferSyntaxUID))
+        return 0x0000
+
+    instance = _make_instance("1.2.3.9", "1.2.3.9.1", "1.2.3.9.1.1", rows=16, cols=16)
+    ae = AE(ae_title="STORE_SCP")
+    ae.add_supported_context(str(instance.SOPClassUID), [RLELossless, ExplicitVRLittleEndian])
+    server = ae.start_server(("127.0.0.1", port), block=False, evt_handlers=[(evt.EVT_C_STORE, handle_store)])
+    try:
+        apply_ops(instance, EditOps(flip_h=True, output="rle"))
+        stored, error = _send_edited(
+            LocalAE(ae_title="DICOMM", host="127.0.0.1", port=_free_port()),
+            RemoteNode(name="x", ae_title="STORE_SCP", host="127.0.0.1", port=port),
+            [instance],
+        )
+        assert (stored, error) == (1, "")
+        assert got == [str(RLELossless)]
+    finally:
+        server.shutdown()

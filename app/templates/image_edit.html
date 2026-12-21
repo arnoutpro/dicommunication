@@ -64,6 +64,7 @@
         </div>
       </div>
       {{ check("Convert to grayscale", "image-edit-grayscale", "grayscale", tip_text="Colour images only.") }}
+      {{ check("Orientation tags only", "image-edit-tags-only", "tags_only", tip_text="Flip (or turn 180°) the orientation tags and leave the pixels as they are. For an image whose pixels are right but whose tags say otherwise. Works with the flip boxes and a 180° turn only; not with crop, 90° turns, invert, grayscale or a window.") }}
       <p class="hint fld-note">Edits run in a fixed order: crop, rotate, flip, grayscale, window, invert. Every edited image is marked as a derived image (Image Type DERIVED\SECONDARY) and refers to the original.</p>
     </div>
 
@@ -138,6 +139,16 @@
       </div>
       {{ check("Confirm: overwrite the originals", "image-edit-confirm-overwrite", "confirm_overwrite", tip_text="Needed only with Same UID. An edited image replaces the original on a PACS that overwrites on a duplicate SOP Instance UID.") }}
       {{ check("New Series UID", "image-edit-new-series", "new_series_uid", tip_text="Groups the edited images into a new series; all images from one source series share one new Series UID. Implies a new SOP Instance UID.") }}
+      <div class="fld">
+        <span class="fld-label">Store as{{ tip("Uncompressed is the safest. The lossless options make the images smaller; each is decoded again and compared before it is sent, and an image that cannot be compressed (a very small one, for instance) is stored uncompressed. If the PACS does not accept the compressed form, the image is sent uncompressed. With only this chosen, nothing else is edited and the images are just re-encoded. Not used with Orientation tags only.") }}</span>
+        <div class="fld-control">
+          <div class="find-level-tabs plain-radios" role="radiogroup" aria-label="Store as">
+            {% for value, label in [("", "Uncompressed"), ("j2k", "JPEG 2000 Lossless"), ("rle", "RLE Lossless")] %}
+            <label class="find-level-tab"><input type="radio" name="output" value="{{ value }}" {% if not value %}checked{% endif %}><span>{{ label }}</span></label>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
       {% call field("Send to", "image-edit-destination") %}
       <select id="image-edit-destination" class="w-lg" name="destination_remote_id">
         <option value="">Same as the source node</option>
