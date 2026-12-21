@@ -100,3 +100,27 @@ def test_image_edit_preview_shows_before_and_after(tmp_path) -> None:
             assert "Before" in preview.text and "After" in preview.text and "8 × 6" in preview.text, preview.text
     finally:
         server.shutdown()
+
+
+def test_image_edit_preview_without_an_edit_shows_the_image_with_a_crop_canvas(tmp_path) -> None:
+    server, _received, app, remote, study_uid, series_uid, sop_uid, _instance = _setup(tmp_path, "5600")
+    try:
+        with TestClient(app) as client:
+            preview = client.post(
+                "/tools/dicom-image-edit/preview-image",
+                data={"remote_id": remote.id, "study_uid": study_uid, "image": f"{series_uid}|{sop_uid}"},
+            )
+            assert "data-image-edit-crop-canvas" in preview.text and 'data-orig-rows="8"' in preview.text and 'data-orig-cols="6"' in preview.text
+            assert "Image after the edit" not in preview.text.replace("Image after the edit. Drag", "")
+    finally:
+        server.shutdown()
+
+
+def test_image_edit_page_opens_when_a_remote_node_is_configured(tmp_path) -> None:
+    server, _received, app, remote, *_ = _setup(tmp_path, "5800")
+    try:
+        with TestClient(app) as client:
+            page = client.get("/tools/dicom-image-edit")
+            assert page.status_code == 200 and 'name="study_date"' in page.text
+    finally:
+        server.shutdown()

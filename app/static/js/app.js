@@ -931,6 +931,94 @@ function initCleanerPreview(scope) {
   });
 }
 
+// Dicom Image Edit: drag a box on the "before" preview to fill in the crop fields. The preview is
+// downscaled, so the box is scaled back up to pixels of the real image.
+function initCropPreview(scope) {
+  const root = scope instanceof Element ? scope : document;
+  const canvas = root.matches?.("[data-image-edit-crop-canvas]")
+    ? root
+    : root.querySelector?.("[data-image-edit-crop-canvas]");
+  if (!(canvas instanceof HTMLCanvasElement) || canvas.dataset.cropBound === "1") {
+    return;
+  }
+  canvas.dataset.cropBound = "1";
+  const form = canvas.closest("form");
+  const field = (name) => form?.querySelector(`[name="${name}"]`);
+  const inputs = { x: field("crop_x"), y: field("crop_y"), w: field("crop_width"), h: field("crop_height") };
+  if (!Object.values(inputs).every((el) => el instanceof HTMLInputElement)) {
+    return;
+  }
+  const ctx = canvas.getContext("2d");
+  const scaleX = (parseFloat(canvas.dataset.origCols) || canvas.width) / canvas.width;
+  const scaleY = (parseFloat(canvas.dataset.origRows) || canvas.height) / canvas.height;
+  const img = new Image();
+  let ready = false;
+
+  function draw(box) {
+    if (!ready) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    if (!box || box.w < 1 || box.h < 1) return;
+    ctx.fillStyle = "rgba(37, 99, 235, 0.25)";
+    ctx.fillRect(box.x, box.y, box.w, box.h);
+    ctx.strokeStyle = "rgba(37, 99, 235, 0.95)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(box.x + 0.5, box.y + 0.5, box.w, box.h);
+  }
+  function boxFromInputs() {
+    const w = parseFloat(inputs.w.value) || 0;
+    const h = parseFloat(inputs.h.value) || 0;
+    return {
+      x: (parseFloat(inputs.x.value) || 0) / scaleX,
+      y: (parseFloat(inputs.y.value) || 0) / scaleY,
+      w: w ? w / scaleX : canvas.width,
+      h: h ? h / scaleY : canvas.height,
+    };
+  }
+  img.addEventListener("load", () => {
+    ready = true;
+    draw(inputs.w.value || inputs.h.value ? boxFromInputs() : null);
+  });
+  img.src = canvas.dataset.imageSrc || "";
+
+  function point(event) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: Math.max(0, Math.min(canvas.width, ((event.clientX - rect.left) / rect.width) * canvas.width)),
+      y: Math.max(0, Math.min(canvas.height, ((event.clientY - rect.top) / rect.height) * canvas.height)),
+    };
+  }
+  function boxFrom(a, b) {
+    return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
+  }
+  let start = null;
+  canvas.addEventListener("pointerdown", (event) => {
+    start = point(event);
+    canvas.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (start) draw(boxFrom(start, point(event)));
+  });
+  function finish(event) {
+    if (!start) return;
+    const box = boxFrom(start, point(event));
+    start = null;
+    if (box.w < 2 || box.h < 2) {
+      draw(null);
+      return;
+    }
+    inputs.x.value = String(Math.round(box.x * scaleX));
+    inputs.y.value = String(Math.round(box.y * scaleY));
+    inputs.w.value = String(Math.max(1, Math.round(box.w * scaleX)));
+    inputs.h.value = String(Math.max(1, Math.round(box.h * scaleY)));
+    inputs.x.closest("details")?.setAttribute("open", "");
+    draw(box);
+  }
+  canvas.addEventListener("pointerup", finish);
+  canvas.addEventListener("pointercancel", () => { start = null; draw(null); });
+}
+
 // Dicom Router rule form: show the daily or the interval schedule fields, and
 // fields that only apply to one choice ([data-reveal-when="name=value"]).
 function initRouteRuleForm() {
@@ -1076,6 +1164,7 @@ initToolRemoteModeForm(document);
 initStudyPick(document);
 initChoiceHints(document);
 initCleanerPreview(document);
+initCropPreview(document);
 initThemePreference();
 enhanceSelectMenus();
 
@@ -2208,6 +2297,7 @@ document.body.addEventListener("htmx:afterSwap", (event) => {
     initHl7Editors(target);
     initPdfStoreForm(document);
     initCleanerPreview(target);
+    initCropPreview(target);
   }
   if (target && target.id === "log-view-panel") {
     const view = document.getElementById("log-view");

@@ -3218,4 +3218,5 @@ body.page-find .find-head {
 .image-edit-preview { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.5rem; }
 .image-edit-preview figure { margin: 0; flex: 1 1 260px; max-width: 420px; }
 .image-edit-preview figcaption { font-size: 0.8em; color: var(--muted, inherit); margin-bottom: 0.25rem; }
+.image-edit-preview canvas { width: 100%; height: auto; border: 1px solid var(--line); background: #000; cursor: crosshair; touch-action: none; display: block; }
 .image-edit-preview img { width: 100%; height: auto; border: 1px solid var(--line); background: #000; }
