@@ -28,8 +28,19 @@ from pydicom.dataset import Dataset
 from pydicom.sequence import Sequence
 
 ROTATIONS = (0, 90, 180, 270)
-# Lossless syntaxes this program can write. HTJ2K lossless can be read and sent on, but pydicom has no encoder for it.
-OUTPUT_SYNTAXES = {"j2k": "JPEG 2000 Lossless", "rle": "RLE Lossless"}
+# Lossless syntaxes this program can write. pydicom has no HTJ2K encoder; that one comes from the optional
+# ``imagecodecs`` package (OpenJPH) and is offered only where it is installed.
+OUTPUT_SYNTAXES = {"j2k": "JPEG 2000 Lossless", "htj2k": "HTJ2K Lossless", "rle": "RLE Lossless"}
+
+
+def htj2k_available() -> bool:
+    """Whether HTJ2K lossless can be written here (the optional ``imagecodecs`` package is installed)."""
+    try:
+        import imagecodecs
+
+        return bool(imagecodecs.HTJ2K.available)
+    except Exception:  # noqa: BLE001 - missing, or a broken build of it
+        return False
 
 
 class EditError(Exception):
@@ -143,7 +154,9 @@ def parse_ops(values: dict[str, object]) -> EditOps:
         window = (center, width)
     output = str(values.get("output") or "").strip()
     if output and output not in OUTPUT_SYNTAXES:
-        raise ValueError("Store as must be uncompressed, JPEG 2000 Lossless or RLE Lossless.")
+        raise ValueError("Store as must be uncompressed, JPEG 2000 Lossless, HTJ2K Lossless or RLE Lossless.")
+    if output == "htj2k" and not htj2k_available():
+        raise ValueError("HTJ2K Lossless is not available here: the imagecodecs package is not installed.")
     tags_only = bool(values.get("tags_only"))
     if tags_only:
         if crop or invert or window or window_from_image or bool(values.get("grayscale")) or rotate in (90, 270):
@@ -579,13 +592,38 @@ def _compress(ds: Dataset, kind: str) -> str:
     """Compress the pixel data losslessly. "" when it worked, otherwise why it was left uncompressed."""
     from pydicom.uid import JPEG2000Lossless, RLELossless
 
-    syntax = {"j2k": JPEG2000Lossless, "rle": RLELossless}[kind]
     try:
-        ds.compress(syntax, generate_instance_uid=False)
+        if kind == "htj2k":
+            _compress_htj2k(ds)
+        else:
+            ds.compress({"j2k": JPEG2000Lossless, "rle": RLELossless}[kind], generate_instance_uid=False)
     except Exception as exc:  # noqa: BLE001
         text = str(exc).strip().splitlines()[-1] if str(exc).strip() else type(exc).__name__
         return f"Could not store as {OUTPUT_SYNTAXES[kind]} ({text[:120]}); this image is stored uncompressed."
     return ""
+
+
+def _compress_htj2k(ds: Dataset) -> None:
+    """Replace the (uncompressed) pixel data with one lossless HTJ2K codestream per frame."""
+    import imagecodecs
+    from pydicom.encaps import encapsulate
+    from pydicom.uid import HTJ2KLossless
+
+    array = ds.pixel_array
+    color = int(getattr(ds, "SamplesPerPixel", 1) or 1) > 1
+    frames = [array] if array.ndim == (3 if color else 2) else list(array)
+    bits = int(getattr(ds, "BitsStored", 0) or 8 * array.dtype.itemsize)
+    # No colour transform: an RGB image stays RGB, as pydicom's own JPEG 2000 encoder leaves it.
+    encoded = [
+        imagecodecs.htj2k_encode(np.ascontiguousarray(frame), bitspersample=bits, rgb=False, reversible=True)
+        for frame in frames
+    ]
+    ds.PixelData = encapsulate(encoded)
+    ds["PixelData"].is_undefined_length = True
+    ds["PixelData"].VR = "OB"
+    if "PlanarConfiguration" in ds:
+        ds.PlanarConfiguration = 0
+    ds.file_meta.TransferSyntaxUID = HTJ2KLossless
 
 
 def _mark_derived(ds: Dataset, description: str) -> None:

@@ -22,7 +22,7 @@ from app.tools import get_tool
 from app.tools.dicom_preview import PreviewError, render_preview_png
 from app.tools.find_keys import normalize_da
 from app.tools.image_edit import ops_code
-from app.tools.image_edit_engine import EditError, apply_ops, parse_ops
+from app.tools.image_edit_engine import EditError, apply_ops, htj2k_available, parse_ops
 from app.tools.pixel_redact import LEVELS, UID_MODES, browse_study_images, browse_study_series, retrieve_preview_instance, storage_gate
 
 router = APIRouter()
@@ -69,7 +69,7 @@ def _image_edit_page(
         page(
             request, nav="tools", tool=get_tool(TOOL_ID), tool_id=TOOL_ID, result=result,
             level=level if level in LEVELS else "STUDY", action=action, remote_id=remote_id,
-            identity_id=identity_id, query=query or {}, dialogs_available=dialogs_available(),
+            identity_id=identity_id, query=query or {}, dialogs_available=dialogs_available(), htj2k_available=htj2k_available(),
         ),
         status_code=status_code,
     )

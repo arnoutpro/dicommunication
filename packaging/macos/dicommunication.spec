@@ -39,6 +39,7 @@ hiddenimports = (
     # out; the plugin's metadata is still bundled, and then pydicom fails at start with "No module named ...".
     + collect_submodules("openjpeg")
     + collect_submodules("libjpeg")  # only when the build machine has pylibjpeg-libjpeg installed
+    + collect_submodules("imagecodecs")  # writes HTJ2K lossless; it loads its codec modules lazily, so PyInstaller cannot see them
     + ["gdcm", "_gdcmswig", "PIL.Image"]  # image decoders pydicom loads on demand (JPEG, JPEG Lossless, JPEG-LS)
     + collect_submodules("_argon2_cffi_bindings")
     + [
