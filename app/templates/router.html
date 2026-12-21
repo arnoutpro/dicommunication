@@ -266,7 +266,7 @@
       </div>
     </details>
 
-    <details class="advanced" {% if values and (values.export_dir or values.status_key) %}open{% endif %}>
+    <details class="advanced" {% if values and (values.export_dir or values.status_key or values.alert_status) %}open{% endif %}>
       <summary>Export matches to a file (optional)</summary>
       <div class="fields">
         {% call field("Export folder", "rule-export", "Where the file is written. With 'One file per day' each run writes (or overwrites) <rule-name>-YYYY-MM-DD.json with that run's matched studies; with 'One file per rule' a single <rule-name>.json keeps every study the rule has matched, each listed once. The fields are: Study Instance UID, Study Date, Accession Number, Modality, Study Description, status. No Patient Name or Patient ID. Meant as a plain data drop for a separate reporting or graphing tool.") %}
@@ -280,6 +280,12 @@
         {% endcall %}
         {% call field("Status check key", "rule-status-key", "Find key to ask the PACS for and count per value, e.g. TamarStudyStatus. The status dashboard shows these counts for the rule's latest run. With an export folder set, every run also rewrites <rule-name>.status.json there for other tools. Counts only, no patient data.") %}
         <input id="rule-status-key" class="w-md" name="status_key" placeholder="TamarStudyStatus" value="{{ values.status_key if values else '' }}">
+        {% endcall %}
+        {% call field("Alert when stuck in status", "rule-alert-status", "Needs a status check key. Exams that stay in this status (for example PENDING FINAL) for longer than the time below are reported once, in a message to the webhook set under Configuration > Node health (Slack, Mattermost, or a Teams Workflows webhook). The message holds counts only, no patient data. Leave empty for no alert.") %}
+        <input id="rule-alert-status" class="w-md" name="alert_status" placeholder="PENDING FINAL" value="{{ values.alert_status if values else '' }}">
+        {% endcall %}
+        {% call field("Stuck after (minutes)", "rule-alert-after", "How long an exam may stay in that status before it counts as stuck. Counted from the first check that saw it there, so it is never shorter than the rule's own interval.") %}
+        <input id="rule-alert-after" class="w-sm" type="number" min="1" max="10080" name="alert_after_minutes" value="{{ values.alert_after_minutes if values else 60 }}">
         {% endcall %}
       </div>
     </details>

@@ -216,6 +216,8 @@ async def add_or_update_route_rule(request: Request):
         "export_dir": str(form.get("export_dir") or ""),
         "export_mode": str(form.get("export_mode") or "daily"),
         "status_key": str(form.get("status_key") or ""),
+        "alert_status": str(form.get("alert_status") or ""),
+        "alert_after_minutes": _int_or_raw(form.get("alert_after_minutes"), 60),
         "extra_query": _extra_query_from_form(form.get("extra_query_json")),
         "kind": str(form.get("kind") or "query"),
         "pdf_folder": str(form.get("pdf_folder") or ""),
