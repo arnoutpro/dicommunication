@@ -268,7 +268,7 @@ def test_store_as_offers_htj2k_and_jpegls_only_where_they_can_be_written(tmp_pat
             monkeypatch.setattr(engine, "htj2k_available", lambda: True)
             monkeypatch.setattr(engine, "jpegls_available", lambda: True)
             page = client.post("/tools/dicom-image-edit/run", data=data).text
-            assert 'value="htj2k"' in page and 'value="jls"' in page
+            assert 'value="htj2k"' in page and 'value="jls"' in page and 'name="edit_record"' in page
             monkeypatch.setattr(engine, "htj2k_available", lambda: False)
             monkeypatch.setattr(engine, "jpegls_available", lambda: False)
             page = client.post("/tools/dicom-image-edit/run", data=data).text
@@ -309,5 +309,168 @@ def test_image_edit_jpegls_sent_to_a_pacs_that_takes_it() -> None:
         )
         assert (stored, error) == (1, "")
         assert got[0][0] == str(JPEGLSLossless) and (got[0][1] == expected).all()
+    finally:
+        server.shutdown()
+
+
+# ---------------------------------------------------------------------------
+# Other objects in the study: reports are skipped, references are noted, an edit record can be stored
+# ---------------------------------------------------------------------------
+
+
+def _report_pointing_at(study_uid: str, series_uid: str, sop_uid: str, image_sop: str, image_sop_class: str):
+    from pydicom.dataset import Dataset, FileMetaDataset
+    from pydicom.uid import BasicTextSRStorage, ExplicitVRLittleEndian
+
+    ds = Dataset()
+    ds.PatientName = "DOE^JANE"
+    ds.PatientID = "12345"
+    ds.StudyInstanceUID, ds.SeriesInstanceUID, ds.SOPInstanceUID = study_uid, series_uid, sop_uid
+    ds.SOPClassUID = BasicTextSRStorage
+    ds.Modality = "SR"
+    ref = Dataset()
+    ref.ReferencedSOPClassUID, ref.ReferencedSOPInstanceUID = image_sop_class, image_sop
+    item = Dataset()
+    item.ValueType = "IMAGE"
+    item.ReferencedSOPSequence = [ref]
+    ds.ContentSequence = [item]
+    ds.file_meta = FileMetaDataset()
+    ds.file_meta.TransferSyntaxUID = ExplicitVRLittleEndian
+    ds.file_meta.MediaStorageSOPClassUID = ds.SOPClassUID
+    ds.file_meta.MediaStorageSOPInstanceUID = sop_uid
+    return ds
+
+
+def _setup_study_with_report(tmp_path, suffix: str, with_image: bool = True):
+    from pydicom.dataset import Dataset
+    from pynetdicom import AE, evt
+    from pynetdicom.presentation import build_context
+    from pynetdicom.sop_class import StudyRootQueryRetrieveInformationModelFind, StudyRootQueryRetrieveInformationModelMove
+
+    find_port, local_port = _free_port(), _free_port()
+    study_uid = f"1.2.826.0.1.3680043.8.498.{suffix}1"
+    image = _make_instance(study_uid, f"1.2.826.0.1.3680043.8.498.{suffix}2", f"1.2.826.0.1.3680043.8.498.{suffix}3", rows=8, cols=6)
+    report = _report_pointing_at(
+        study_uid, f"1.2.826.0.1.3680043.8.498.{suffix}4", f"1.2.826.0.1.3680043.8.498.{suffix}5",
+        str(image.SOPInstanceUID), str(image.SOPClassUID),
+    )
+    instances = [image, report] if with_image else [report]
+    received: list = []
+
+    def handle_find(event):
+        level = str(getattr(event.identifier, "QueryRetrieveLevel", "STUDY"))
+        if level == "STUDY":
+            ds = Dataset()
+            ds.QueryRetrieveLevel = "STUDY"
+            ds.PatientName, ds.PatientID, ds.StudyDate = "DOE^JANE", "12345", "20260101"
+            ds.StudyInstanceUID = study_uid
+            yield 0xFF00, ds
+        elif level == "IMAGE":
+            for stored in list(received):
+                if str(stored.SeriesInstanceUID) == str(getattr(event.identifier, "SeriesInstanceUID", "")):
+                    row = Dataset()
+                    row.QueryRetrieveLevel = "IMAGE"
+                    row.StudyInstanceUID, row.SeriesInstanceUID, row.SOPInstanceUID = stored.StudyInstanceUID, stored.SeriesInstanceUID, stored.SOPInstanceUID
+                    yield 0xFF00, row
+        yield 0x0000, None
+
+    def handle_move(event):
+        yield "127.0.0.1", local_port, {"contexts": [build_context(str(i.SOPClassUID)) for i in instances]}
+        yield len(instances)
+        for item in instances:
+            yield 0xFF00, item
+
+    def handle_store(event):
+        ds = event.dataset
+        ds.file_meta = event.file_meta
+        received.append(ds)
+        return 0x0000
+
+    ae = AE(ae_title="QR_SCP")
+    ae.add_supported_context(StudyRootQueryRetrieveInformationModelFind)
+    ae.add_supported_context(StudyRootQueryRetrieveInformationModelMove)
+    for sop in {str(i.SOPClassUID) for i in instances}:
+        ae.add_supported_context(sop)
+    server = ae.start_server(("127.0.0.1", find_port), block=False, evt_handlers=[
+        (evt.EVT_C_FIND, handle_find), (evt.EVT_C_MOVE, handle_move), (evt.EVT_C_STORE, handle_store)])
+    store = ConfigStore(tmp_path / "config")
+    store.save_local(LocalAE(ae_title="DICOMM", host="127.0.0.1", port=local_port, storage_scp_enabled=True))
+    remote = RemoteNode(name="pacs", ae_title="QR_SCP", host="127.0.0.1", port=find_port)
+    store.add_remote(remote)
+    return server, received, create_app(store), remote, study_uid, image, report
+
+
+def test_a_study_with_a_report_skips_the_report_instead_of_failing_and_warns_about_the_reference(tmp_path) -> None:
+    server, received, app, remote, study_uid, image, report = _setup_study_with_report(tmp_path, "7100")
+    try:
+        with TestClient(app) as client:
+            run = client.post(
+                "/tools/dicom-image-edit/run",
+                data={"action": "run", "remote_id": remote.id, "level": "STUDY", "study_uid": [study_uid], "rotate": "90"},
+            )
+            assert "Edited and sent 1 instance" in run.text, run.text
+            assert "left as they are (SR)" in run.text
+            assert "refer to images that were edited" in run.text and "coordinates of the image before" in run.text
+            assert "Not an image" in run.text and "skipped" in run.text
+            assert [str(r.Modality) for r in received] == ["US"]  # the report was not sent back
+    finally:
+        server.shutdown()
+
+
+def test_the_reference_note_says_the_report_points_at_the_edited_image_with_the_same_uid(tmp_path) -> None:
+    server, received, app, remote, study_uid, *_ = _setup_study_with_report(tmp_path, "7200")
+    try:
+        with TestClient(app) as client:
+            run = client.post(
+                "/tools/dicom-image-edit/run",
+                data={"action": "run", "remote_id": remote.id, "level": "STUDY", "study_uid": [study_uid], "invert": "pixels",
+                      "uid_mode": "same", "confirm_overwrite": "on"},
+            )
+            assert "They now point at the edited images" in run.text, run.text
+            assert "coordinates of the image before" not in run.text  # invert does not move anything
+    finally:
+        server.shutdown()
+
+
+def test_a_selection_with_only_reports_is_a_clear_failure_and_nothing_is_sent(tmp_path) -> None:
+    server, received, app, remote, study_uid, *_ = _setup_study_with_report(tmp_path, "7300", with_image=False)
+    try:
+        with TestClient(app) as client:
+            run = client.post("/tools/dicom-image-edit/run", data={"action": "run", "remote_id": remote.id, "level": "STUDY", "study_uid": [study_uid], "flip_h": "on"})
+            assert "holds no images to edit" in run.text and not received
+    finally:
+        server.shutdown()
+
+
+def test_edit_record_is_stored_as_an_sr_in_the_same_study(tmp_path) -> None:
+    server, received, app, remote, study_uid, image, _report = _setup_study_with_report(tmp_path, "7400")
+    try:
+        with TestClient(app) as client:
+            run = client.post(
+                "/tools/dicom-image-edit/run",
+                data={"action": "run", "remote_id": remote.id, "level": "STUDY", "study_uid": [study_uid], "flip_h": "on", "edit_record": "on"},
+            )
+            assert "Stored 1 of 1 edit record(s)" in run.text and "Edited and sent 1 instance" in run.text, run.text
+            records = [r for r in received if str(r.Modality) == "SR"]
+            edited = [r for r in received if str(r.Modality) == "US"]
+            assert len(records) == 1 and len(edited) == 1
+            record = records[0]
+            assert str(record.StudyInstanceUID) == study_uid and str(record.PatientName) == "DOE^JANE"
+            assert str(record.SeriesInstanceUID) != str(edited[0].SeriesInstanceUID)
+            text = record.ContentSequence[1].TextValue
+            assert f"{image.SOPInstanceUID} -> {edited[0].SOPInstanceUID}" in text
+            assert "flipped horizontally" in record.ContentSequence[0].TextValue
+            ref = record.CurrentRequestedProcedureEvidenceSequence[0].ReferencedSeriesSequence[0].ReferencedSOPSequence[0]
+            assert str(ref.ReferencedSOPInstanceUID) == str(edited[0].SOPInstanceUID)
+    finally:
+        server.shutdown()
+
+
+def test_no_edit_record_unless_asked(tmp_path) -> None:
+    server, received, app, remote, study_uid, *_ = _setup_study_with_report(tmp_path, "7500")
+    try:
+        with TestClient(app) as client:
+            run = client.post("/tools/dicom-image-edit/run", data={"action": "run", "remote_id": remote.id, "level": "STUDY", "study_uid": [study_uid], "flip_h": "on"})
+            assert "Edit record" not in run.text and all(str(r.Modality) != "SR" for r in received)
     finally:
         server.shutdown()

@@ -17,6 +17,7 @@ BUILTIN_TOOL_MODULES = (
     "pixel_redact",
     "image_edit",
     "image_edit_engine",
+    "image_edit_record",
     "dicom_compare",
     "dicom_import",
     "dicom_send",

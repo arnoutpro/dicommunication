@@ -98,6 +98,7 @@ async def image_edit_run(request: Request) -> HTMLResponse:
         options["uid_mode"] = uid_mode if uid_mode in UID_MODES else "new"
         options["new_series_uid"] = bool(form.get("new_series_uid"))
         options["confirm_overwrite"] = bool(form.get("confirm_overwrite"))
+        options["edit_record"] = bool(form.get("edit_record"))
         options["destination_remote_id"] = str(form.get("destination_remote_id") or "")
     else:
         options["patient_id"] = query["patient_id"]
