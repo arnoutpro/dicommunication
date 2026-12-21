@@ -143,7 +143,7 @@
         <span class="fld-label">Store as{{ tip("Uncompressed is the safest. The lossless options make the images smaller; each is decoded again and compared before it is sent, and an image that cannot be compressed (a very small one, for instance) is stored uncompressed. If the PACS does not accept the compressed form, the image is sent uncompressed. With only this chosen, nothing else is edited and the images are just re-encoded. Not used with Orientation tags only.") }}</span>
         <div class="fld-control">
           <div class="find-level-tabs plain-radios" role="radiogroup" aria-label="Store as">
-            {% for value, label in [("", "Uncompressed"), ("j2k", "JPEG 2000 Lossless")] + ([("htj2k", "HTJ2K Lossless")] if htj2k_available else []) + [("rle", "RLE Lossless")] %}
+            {% for value, label in [("", "Uncompressed")] + output_choices %}
             <label class="find-level-tab"><input type="radio" name="output" value="{{ value }}" {% if not value %}checked{% endif %}><span>{{ label }}</span></label>
             {% endfor %}
           </div>
