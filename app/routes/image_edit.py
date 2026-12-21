@@ -175,8 +175,6 @@ async def image_edit_preview_image(request: Request) -> HTMLResponse:
         ops = parse_ops(_edit_options(form))
     except ValueError as exc:
         return fail(str(exc))
-    if ops.is_empty():
-        return fail("Choose at least one edit to preview.")
     resolved = _resolve_local_remote(request, str(form.get("remote_id") or ""), str(form.get("identity_id") or ""))
     if isinstance(resolved, str):
         return fail(resolved)
@@ -190,9 +188,11 @@ async def image_edit_preview_image(request: Request) -> HTMLResponse:
         return fail(error or "Could not retrieve that image.")
     try:
         before = render_preview_png(ds)
-        edited = copy.deepcopy(ds)
-        report = apply_ops(edited, ops)
-        after = render_preview_png(edited)
+        after, report = None, None
+        if not ops.is_empty():
+            edited = copy.deepcopy(ds)
+            report = apply_ops(edited, ops)
+            after = render_preview_png(edited)
     except (PreviewError, EditError) as exc:
         return fail(str(exc))
     return templates.TemplateResponse(
@@ -200,8 +200,9 @@ async def image_edit_preview_image(request: Request) -> HTMLResponse:
         {
             "request": request,
             "before": base64.b64encode(before[0]).decode("ascii"),
-            "after": base64.b64encode(after[0]).decode("ascii"),
-            "before_size": f"{before[2]} × {before[1]}", "after_size": f"{after[2]} × {after[1]}",
-            "warnings": report.warnings, "description": report.description,
+            "after": base64.b64encode(after[0]).decode("ascii") if after else "",
+            "before_rows": before[1], "before_cols": before[2], "before_png_rows": before[3], "before_png_cols": before[4],
+            "before_size": f"{before[2]} × {before[1]}", "after_size": f"{after[2]} × {after[1]}" if after else "",
+            "warnings": report.warnings if report else [], "description": report.description if report else "",
         },
     )

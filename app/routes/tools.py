@@ -26,6 +26,7 @@ from app.pdf_dicom import (
 )
 from app.routes._shared import _as_bool, _first_error, _href, _hx, execute_tool, page, templates
 from app.routes.anonymize import _anonymize_page
+from app.routes.image_edit import _image_edit_page
 from app.routes.pixel_redact import _pixel_redact_page
 from app.routes.dicom_send import dicom_send_page
 from app.routes.send_image import _send_image_page
@@ -866,6 +867,8 @@ def tool_page(
         return _anonymize_page(request)
     if tool_id == "dicom-pixel-redact":
         return _pixel_redact_page(request)
+    if tool_id == "dicom-image-edit":
+        return _image_edit_page(request)
     if tool_id == "dicom-send":
         return dicom_send_page(request)
     if tool_id == "send-image":
