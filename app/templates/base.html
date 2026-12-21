@@ -129,6 +129,8 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"></path><path d="M22 2l-7 20-4-9-9-4 20-7z"></path></svg>
       {%- elif t == 'pixel-redact' -%}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"></path><path d="M18 22V8a2 2 0 0 0-2-2H2"></path></svg>
+      {%- elif t == 'image-edit' -%}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"></path><path d="M21 3v6h-6"></path></svg>
       {%- elif t == 'import' -%}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"></path><path d="M7 10l5 5 5-5"></path><path d="M12 15V3"></path></svg>
       {%- endif -%}
@@ -180,6 +182,9 @@
 
         {% elif tab == 'pixel-redact' %}
         <a href="{{ href('/tools/dicom-pixel-redact') }}" class="active">Query</a>
+
+        {% elif tab == 'image-edit' %}
+        <a href="{{ href('/tools/dicom-image-edit') }}" class="active">Query</a>
 
         {% elif tab == 'import' %}
         <a href="{{ href('/tools/dicom-import') }}" class="active">Import</a>

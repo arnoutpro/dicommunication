@@ -25,7 +25,7 @@ from app.modality_history import ModalityHistory
 from app.update_check import UpdateChecker
 from app.node_report import ReportStore
 from app.router_scheduler import RouterScheduler
-from app.routes import anonymize, api, auth_pages, pixel_redact, config, dicom_import, dicom_send, dicomweb, echo_board, health, lite, modality_history as modality_history_routes, logs, misc, route_rules, security_admin, send_image, settings_transfer, testbench, tools, updates, viewer, worklist
+from app.routes import anonymize, api, auth_pages, pixel_redact, image_edit, config, dicom_import, dicom_send, dicomweb, echo_board, health, lite, modality_history as modality_history_routes, logs, misc, route_rules, security_admin, send_image, settings_transfer, testbench, tools, updates, viewer, worklist
 from app.security import SecurityMiddleware
 from app.store import ConfigStore
 
@@ -189,6 +189,7 @@ def create_app(store: ConfigStore | None = None) -> FastAPI:
     # swallows every request without any of the options these tools need.
     app.include_router(anonymize.router)
     app.include_router(pixel_redact.router)
+    app.include_router(image_edit.router)
     app.include_router(viewer.router)
     app.include_router(dicom_send.router)
     app.include_router(send_image.router)

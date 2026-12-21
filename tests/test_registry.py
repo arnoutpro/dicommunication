@@ -57,6 +57,7 @@ def test_tools_grouped_by_category() -> None:
         "tag-editor",
         "anonymize",
         "dicom-pixel-redact",
+        "dicom-image-edit",
     ]
     assert [tool.id for tool in groups["HL7"]] == ["hl7-send", "hl7-analyzer"]
     assert [tool.id for tool in groups["FHIR"]] == ["fhir-analyzer"]

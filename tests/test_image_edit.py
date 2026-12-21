@@ -1,0 +1,102 @@
+from __future__ import annotations
+
+import numpy as np
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+from app.models import LocalAE, RemoteNode
+from app.store import ConfigStore
+from test_pixel_redact import _free_port, _make_instance, _start_find_move_store_scp
+
+
+def _setup(tmp_path, suffix: str):
+    find_port, local_port = _free_port(), _free_port()
+    study_uid = f"1.2.826.0.1.3680043.8.498.{suffix}1"
+    series_uid = f"1.2.826.0.1.3680043.8.498.{suffix}2"
+    sop_uid = f"1.2.826.0.1.3680043.8.498.{suffix}3"
+    instance = _make_instance(study_uid, series_uid, sop_uid, rows=8, cols=6)
+    server, received = _start_find_move_store_scp(find_port, local_port, study_uid, instance)
+    store = ConfigStore(tmp_path / "config")
+    store.save_local(LocalAE(ae_title="DICOMM", host="127.0.0.1", port=local_port, storage_scp_enabled=True))
+    remote = RemoteNode(name="pacs", ae_title="QR_SCP", host="127.0.0.1", port=find_port)
+    store.add_remote(remote)
+    return server, received, create_app(store), remote, study_uid, series_uid, sop_uid, instance
+
+
+def test_image_edit_has_its_own_tab_and_tool(client) -> None:
+    response = client.get("/tools/dicom-image-edit")
+    assert response.status_code == 200
+    assert "Dicom Image Edit" in response.text and 'class="tab-item active"' in response.text
+    assert "Testbench" not in response.text
+
+
+def test_image_edit_query_then_rotate_invert_and_send_back(tmp_path) -> None:
+    server, received, app, remote, study_uid, _series, sop_uid, instance = _setup(tmp_path, "5100")
+    original = instance.pixel_array.copy()
+    try:
+        with TestClient(app) as client:
+            query = client.post("/tools/dicom-image-edit/run", data={"action": "query", "remote_id": remote.id, "study_date": "2026-01-01"})
+            assert "DOE^JANE" in query.text and "/tools/dicom-image-edit/series" in query.text
+            run = client.post(
+                "/tools/dicom-image-edit/run",
+                data={"action": "run", "remote_id": remote.id, "level": "STUDY", "study_uid": [study_uid], "rotate": "90", "invert": "pixels", "uid_mode": "new"},
+            )
+            assert "Edited and sent 1 instance" in run.text, run.text
+            assert "the pixels match the edit" in run.text and "all 1 stored instance(s) are listed" in run.text
+            assert len(received) == 1
+            edited = received[0]
+            assert str(edited.SOPInstanceUID) != sop_uid
+            assert (edited.Rows, edited.Columns) == (6, 8)
+            assert np.array_equal(edited.pixel_array, 255 - np.rot90(original, k=-1))
+            assert list(edited.ImageType) == ["DERIVED", "SECONDARY"]
+            assert edited.SourceImageSequence[0].ReferencedSOPInstanceUID == sop_uid
+    finally:
+        server.shutdown()
+
+
+def test_image_edit_same_uid_needs_confirmation(tmp_path) -> None:
+    server, received, app, remote, study_uid, _series, sop_uid, _instance = _setup(tmp_path, "5200")
+    try:
+        with TestClient(app) as client:
+            data = {"action": "run", "remote_id": remote.id, "level": "STUDY", "study_uid": [study_uid], "flip_h": "on", "uid_mode": "same"}
+            refused = client.post("/tools/dicom-image-edit/run", data=data)
+            assert "overwrites the images" in refused.text and not received
+            allowed = client.post("/tools/dicom-image-edit/run", data={**data, "confirm_overwrite": "on"})
+            assert "Edited and sent 1 instance" in allowed.text, allowed.text
+            assert str(received[0].SOPInstanceUID) == sop_uid
+    finally:
+        server.shutdown()
+
+
+def test_image_edit_without_an_edit_is_refused_and_nothing_is_sent(tmp_path) -> None:
+    server, received, app, remote, study_uid, *_ = _setup(tmp_path, "5300")
+    try:
+        with TestClient(app) as client:
+            run = client.post("/tools/dicom-image-edit/run", data={"action": "run", "remote_id": remote.id, "level": "STUDY", "study_uid": [study_uid]})
+            assert "Choose at least one edit" in run.text and not received
+    finally:
+        server.shutdown()
+
+
+def test_image_edit_failed_instance_makes_the_run_a_fail(tmp_path) -> None:
+    server, received, app, remote, study_uid, *_ = _setup(tmp_path, "5400")
+    try:
+        with TestClient(app) as client:
+            # grayscale on a grayscale image cannot be done: reported, nothing stored
+            run = client.post("/tools/dicom-image-edit/run", data={"action": "run", "remote_id": remote.id, "level": "STUDY", "study_uid": [study_uid], "grayscale": "on"})
+            assert "already grayscale" in run.text and not received
+    finally:
+        server.shutdown()
+
+
+def test_image_edit_preview_shows_before_and_after(tmp_path) -> None:
+    server, _received, app, remote, study_uid, series_uid, sop_uid, _instance = _setup(tmp_path, "5500")
+    try:
+        with TestClient(app) as client:
+            preview = client.post(
+                "/tools/dicom-image-edit/preview-image",
+                data={"remote_id": remote.id, "study_uid": study_uid, "image": f"{series_uid}|{sop_uid}", "rotate": "90"},
+            )
+            assert "Before" in preview.text and "After" in preview.text and "8 × 6" in preview.text, preview.text
+    finally:
+        server.shutdown()
