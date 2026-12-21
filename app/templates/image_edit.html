@@ -149,6 +149,7 @@
           </div>
         </div>
       </div>
+      {{ check("Store an edit record (SR)", "image-edit-record", "edit_record", tip_text="Also stores a small structured report in each edited study: what was done, when, and which original image became which edited one. It is an extra series in the study, which some PACS show as a separate item. It holds no patient data beyond what the study already carries.") }}
       {% call field("Send to", "image-edit-destination") %}
       <select id="image-edit-destination" class="w-lg" name="destination_remote_id">
         <option value="">Same as the source node</option>

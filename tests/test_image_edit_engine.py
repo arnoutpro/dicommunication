@@ -352,3 +352,27 @@ def test_jpegls_choice_needs_the_package(monkeypatch):
     monkeypatch.setattr(engine, "jpegls_available", lambda: False)
     with pytest.raises(ValueError, match="not available"):
         parse_ops({"flip_h": "on", "output": "jls"})
+
+
+def test_edit_record_is_a_valid_basic_text_sr_that_survives_a_file_round_trip():
+    import io
+
+    from pydicom import dcmread, dcmwrite
+
+    from app.tools.image_edit_record import build_edit_record, referenced_sop_uids
+
+    image = make()
+    image.StudyInstanceUID, image.SeriesInstanceUID, image.SOPInstanceUID = "1.2.3", "1.2.3.4", "1.2.3.4.99"
+    image.PatientName, image.PatientID, image.StudyDate = "X^Y", "P1", "20260101"
+    record = build_edit_record("rotated 90 degrees clockwise", [(image, "1.2.3.4.1")])
+    buffer = io.BytesIO()
+    dcmwrite(buffer, record, enforce_file_format=True)
+    buffer.seek(0)
+    back = dcmread(buffer)
+    assert str(back.SOPClassUID) == "1.2.840.10008.5.1.4.1.1.88.11" and back.Modality == "SR"
+    assert back.StudyInstanceUID == "1.2.3" and back.SeriesInstanceUID != "1.2.3.4" and back.PatientID == "P1"
+    assert back.ValueType == "CONTAINER" and back.ConceptNameCodeSequence[0].CodingSchemeDesignator == "99DICOMM"
+    assert "1.2.3.4.1 -> 1.2.3.4.99" in back.ContentSequence[1].TextValue
+    assert referenced_sop_uids(back) == {"1.2.3.4.99"}
+    with pytest.raises(ValueError):
+        build_edit_record("x", [])

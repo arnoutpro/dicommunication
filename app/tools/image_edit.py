@@ -25,6 +25,7 @@ from app.retrieve import retrieve_gate
 from app.tools.anonymize import _method_suffix, _retrieve_selections, retrieve_summary
 from app.tools.base import elapsed_ms
 from app.tools.find_advanced import retrieve_storage_gate_message
+from app.tools.image_edit_record import build_edit_record, is_editable_image, referenced_sop_uids
 from app.tools.image_edit_engine import EditError, EditOps, apply_ops, parse_ops, verify_edit
 from app.tools.pixel_redact import (
     IMAGE_COLUMNS,
@@ -134,6 +135,52 @@ def _send_edited(local: LocalAE, destination: RemoteNode, datasets: list[Dataset
             except Exception:  # noqa: BLE001
                 pass
     return stored, error
+
+
+def _reference_warning(others: list[Dataset], edited_originals: set[str], geometry: bool, new_uids: bool) -> str:
+    """Say so when a report, presentation state or key object that came with the study points at an edited image."""
+    pointing = [ds for ds in others if referenced_sop_uids(ds) & edited_originals]
+    if not pointing:
+        return ""
+    kinds = ", ".join(sorted({str(getattr(ds, "Modality", "") or "?") for ds in pointing}))
+    count = len(pointing)
+    text = f"{count} object(s) in the selection ({kinds}) refer to images that were edited. They are not changed."
+    if new_uids:
+        text += " They still point at the original images, which stay where they are."
+    else:
+        text += " They now point at the edited images."
+    if geometry:
+        text += (
+            " Positions stored in them (measurements, annotations, markers) are in the coordinates of the image before"
+            " the crop, rotation or flip, so they will not line up with the edited image."
+        )
+    return text + " Only objects retrieved with this selection were checked."
+
+
+def _store_edit_record(
+    local: LocalAE, destination: RemoteNode, description: str, stored: list[Dataset], originals: dict[int, str]
+) -> ToolStep:
+    """Write an SR for each study that got edited images, store it, and say how that went."""
+    started = time.perf_counter()
+    by_study: dict[str, list[tuple[Dataset, str]]] = {}
+    for ds in stored:
+        by_study.setdefault(str(getattr(ds, "StudyInstanceUID", "")), []).append((ds, originals[id(ds)]))
+    records: list[Dataset] = []
+    try:
+        records = [build_edit_record(description, pairs) for pairs in by_study.values()]
+    except Exception as exc:  # noqa: BLE001
+        return ToolStep(name="Edit record", ok=False, message=f"Could not write the edit record: {type(exc).__name__}: {exc}")
+    count, error = _send_edited(local, destination, records)
+    missing: set[str] = set()
+    if count:
+        missing, _unchecked = _read_back(local, destination, records[:count])
+    ok = count == len(records) and not error and not missing
+    message = f"Stored {count} of {len(records)} edit record(s) (Basic Text SR) on {destination.name}"
+    if error:
+        message += f". Error: {error}"
+    elif missing:
+        message += f". {len(missing)} not listed by the PACS afterwards"
+    return ToolStep(name="Edit record", ok=ok, message=message + ".", duration_ms=elapsed_ms(started))
 
 
 class ImageEditTool(PixelRedactTool):
@@ -265,6 +312,27 @@ class ImageEditTool(PixelRedactTool):
                 duration_ms=elapsed_ms(move_started), details={"output": table},
             ))
 
+            # Reports, presentation states, key objects and segmentations travel with a study but hold no pixels to
+            # edit: they are left alone and said so, not counted as failures.
+            others = [ds for ds in datasets if not is_editable_image(ds)]
+            datasets = [ds for ds in datasets if is_editable_image(ds)]
+            for ds in others:
+                record(ds, "skipped", f"Not an image ({getattr(ds, 'Modality', '') or 'no modality'}); left as it is.")
+            if others:
+                kinds = ", ".join(sorted({str(getattr(ds, "Modality", "") or "?") for ds in others}))
+                steps.append(ToolStep(
+                    name="Skipped", ok=True,
+                    message=f"{len(others)} object(s) without editable pixels were left as they are ({kinds}).",
+                ))
+            if not datasets:
+                steps.append(ToolStep(name="Edit", ok=False, message="The selection holds no images to edit."))
+                return ToolResult(
+                    tool_id=self.id, tool_name=self.name, ok=False, summary="The selection holds no images to edit.",
+                    remote_id=remote.id, remote_name=remote.name, duration_ms=elapsed_ms(started), steps=steps,
+                    log=log_stream.getvalue().strip(), contexts=contexts, records=records,
+                )
+            originals: dict[int, str] = {id(ds): str(getattr(ds, "SOPInstanceUID", "")) for ds in datasets}
+
             edit_started = time.perf_counter()
             edited: list[Dataset] = []
             series_uid_map: dict[str, str] = {}
@@ -299,6 +367,9 @@ class ImageEditTool(PixelRedactTool):
             ))
             if warnings:
                 steps.append(ToolStep(name="Check", ok=True, message=" ".join(f"{text} ({count} instance(s))" for text, count in warnings.items())))
+            note = _reference_warning(others, {originals[id(ds)] for ds in edited}, ops.changes_geometry, new_uids)
+            if note:
+                steps.append(ToolStep(name="References", ok=True, message=note))
             if unverified:
                 steps.append(ToolStep(name="Verify", ok=False, message=f"{unverified} instance(s) did not match the edit when re-read and were NOT sent."))
             elif edited:
@@ -337,6 +408,9 @@ class ImageEditTool(PixelRedactTool):
                 else:
                     read_message = f"Read back from {destination.name}: all {stored} stored instance(s) are listed."
                 steps.append(ToolStep(name="Read back", ok=not missing, message=read_message, duration_ms=elapsed_ms(read_started)))
+            if stored and options.get("edit_record"):
+                sent_ok = [ds for ds in edited[:stored] if str(getattr(ds, "SOPInstanceUID", "")) not in missing]
+                steps.append(_store_edit_record(local, destination, description, sent_ok, originals))
             log = log_stream.getvalue().strip()
 
         ok = bool(steps) and all(step.ok for step in steps)
