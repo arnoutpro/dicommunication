@@ -146,13 +146,35 @@ def check_node(local: LocalAE, remote: RemoteNode) -> tuple[bool, float, str]:
     return False, ms, (failed.message if failed else result.summary)[:300]
 
 
+def is_teams_webhook(url: str) -> bool:
+    """A Microsoft Teams webhook: the Workflows ("When a Teams webhook request is received") or the older connector URL."""
+    host = (urlsplit(url).hostname or "").lower()
+    return host.endswith((".logic.azure.com", ".powerplatform.com", ".webhook.office.com", ".office.com")) or host == "webhook.office.com"
+
+
+def webhook_payload(url: str, text: str, **fields: Any) -> dict[str, Any]:
+    """Slack, Mattermost and similar tools read ``text``. Teams Workflows only accept a message with an Adaptive Card."""
+    if is_teams_webhook(url):
+        card = {
+            "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+            "type": "AdaptiveCard",
+            "version": "1.4",
+            "body": [{"type": "TextBlock", "text": text, "wrap": True}],
+        }
+        return {
+            "type": "message",
+            "attachments": [{"contentType": "application/vnd.microsoft.card.adaptive", "contentUrl": None, "content": card}],
+        }
+    return {"text": text, "source": "Dicommunication", **fields}
+
+
 def send_webhook(settings: HealthSettings, text: str, **fields: Any) -> str:
-    """POST the message as JSON (``text`` is what Slack, Teams and Mattermost show). Returns "" or the reason it failed."""
+    """POST the message as JSON (``text`` is what Slack and Mattermost show; Teams gets an Adaptive Card). Returns "" or the reason it failed."""
     from app.dicomweb_client import request
 
     if not settings.webhook_url:
         return "No webhook URL is set."
-    body = json.dumps({"text": text, "source": "Dicommunication", **fields}).encode()
+    body = json.dumps(webhook_payload(settings.webhook_url, text, **fields)).encode()
     reply = request(
         settings.webhook_url,
         method="POST",

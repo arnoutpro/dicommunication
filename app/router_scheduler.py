@@ -648,6 +648,7 @@ class RouterScheduler:
         local = config.local
         remote = config.get_remote(rule.source_remote_id)
         run = RouteRun(rule_id=rule.id, rule_name=rule.name, started_at=now)
+        studies: list[dict[str, str]] = []
         status_counts: dict[str, int] = {}
         modality_counts: dict[str, dict[str, int]] = {}
         day_counts: dict[str, dict[str, int]] = {}
@@ -753,6 +754,10 @@ class RouterScheduler:
                 if rule.export_dir and run.matches:
                     export_run_matches(rule, run, now)
 
+        if run.ok and run.status == "completed" and rule.alert_status and rule.status_key:
+            from app.rule_alerts import check_rule
+
+            check_rule(rule, studies, now, self.store.data_dir, getattr(self, "audit", None))
         run.duration_ms = (time.perf_counter() - started) * 1000
         run.status_counts = dict(sorted(status_counts.items()))
         run.day_counts = {day: dict(sorted(counts.items())) for day, counts in sorted(day_counts.items())}

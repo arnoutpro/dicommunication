@@ -361,6 +361,10 @@ class RouteRule(BaseModel):
     # one) rewrites <rule>.status.json there — counts only, no patient data —
     # for the Dicommunication Lite dashboard to read.
     status_key: str = ""
+    # Stuck-exam alert (needs status_key): when an exam has had this status for alert_after_minutes, a message goes to
+    # the webhook set under Configuration > Node health (see app/rule_alerts.py).
+    alert_status: str = ""
+    alert_after_minutes: int = Field(default=60, ge=1, le=10080)
 
     created_at: datetime = Field(default_factory=utc_now)
     updated_at: datetime = Field(default_factory=utc_now)
@@ -420,6 +424,11 @@ class RouteRule(BaseModel):
     @field_validator("status_key")
     @classmethod
     def _optional_status_key(cls, value: str) -> str:
+        return (value or "").strip()
+
+    @field_validator("alert_status")
+    @classmethod
+    def _optional_alert_status(cls, value: str) -> str:
         return (value or "").strip()
 
     @field_validator("modality")
