@@ -326,3 +326,29 @@ def test_htj2k_choice_needs_the_package(monkeypatch):
     monkeypatch.setattr(engine, "htj2k_available", lambda: False)
     with pytest.raises(ValueError, match="not available"):
         parse_ops({"flip_h": "on", "output": "htj2k"})
+
+
+def test_store_as_jpegls_is_lossless_for_every_pixel_layout_including_signed_extremes():
+    pytest.importorskip("imagecodecs")
+    for kw in (dict(bits=16), dict(bits=12), dict(bits=16, signed=True), dict(bits=12, signed=True), dict(bits=8, color=True), dict(bits=8, frames=3)):
+        for rows, cols in ((64, 64), (8, 6), (33, 17)):
+            ds = make(rows=rows, cols=cols, **kw)
+            if kw.get("signed"):
+                low = -(1 << (kw["bits"] - 1))
+                raw = ds.pixel_array.copy()
+                raw.flat[:4] = [-1, low, (1 << (kw["bits"] - 1)) - 1, -1000 if kw["bits"] == 16 else -1000]
+                ds.PixelData = raw.tobytes()
+            before = pixels(ds)
+            report = apply_ops(ds, EditOps(flip_h=True, output="jls"))
+            assert str(ds.file_meta.TransferSyntaxUID) == "1.2.840.10008.1.2.4.80", (kw, rows, cols, report.warnings)
+            assert report.warnings == []
+            assert np.array_equal(ds.pixel_array, np.flip(before, axis=-2 if kw.get("color") else -1))
+            assert verify_edit(ds, report) == ""
+
+
+def test_jpegls_choice_needs_the_package(monkeypatch):
+    import app.tools.image_edit_engine as engine
+
+    monkeypatch.setattr(engine, "jpegls_available", lambda: False)
+    with pytest.raises(ValueError, match="not available"):
+        parse_ops({"flip_h": "on", "output": "jls"})

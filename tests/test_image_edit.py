@@ -258,16 +258,56 @@ def test_image_edit_store_as_htj2k_offered_and_sent_through_a_pacs_that_takes_it
         server.shutdown()
 
 
-def test_store_as_offers_htj2k_only_where_it_can_be_written(tmp_path, monkeypatch) -> None:
-    import app.routes.image_edit as route
+def test_store_as_offers_htj2k_and_jpegls_only_where_they_can_be_written(tmp_path, monkeypatch) -> None:
+    import app.tools.image_edit_engine as engine
 
     server, _received, app, remote, *_ = _setup(tmp_path, "6100")
     try:
         with TestClient(app) as client:
             data = {"action": "query", "remote_id": remote.id, "study_date": "2026-01-01"}
-            monkeypatch.setattr(route, "htj2k_available", lambda: True)
-            assert 'value="htj2k"' in client.post("/tools/dicom-image-edit/run", data=data).text
-            monkeypatch.setattr(route, "htj2k_available", lambda: False)
-            assert 'value="htj2k"' not in client.post("/tools/dicom-image-edit/run", data=data).text
+            monkeypatch.setattr(engine, "htj2k_available", lambda: True)
+            monkeypatch.setattr(engine, "jpegls_available", lambda: True)
+            page = client.post("/tools/dicom-image-edit/run", data=data).text
+            assert 'value="htj2k"' in page and 'value="jls"' in page
+            monkeypatch.setattr(engine, "htj2k_available", lambda: False)
+            monkeypatch.setattr(engine, "jpegls_available", lambda: False)
+            page = client.post("/tools/dicom-image-edit/run", data=data).text
+            assert 'value="htj2k"' not in page and 'value="jls"' not in page and 'value="rle"' in page
+    finally:
+        server.shutdown()
+
+
+def test_image_edit_jpegls_sent_to_a_pacs_that_takes_it() -> None:
+    import pytest as _pytest
+
+    _pytest.importorskip("imagecodecs")
+    from pydicom.uid import ExplicitVRLittleEndian, JPEGLSLossless
+    from pynetdicom import AE, evt
+
+    from app.tools.image_edit import _send_edited
+    from app.tools.image_edit_engine import EditOps, apply_ops
+
+    port = _free_port()
+    got = []
+
+    def handle_store(event):
+        ds = event.dataset
+        ds.file_meta = event.file_meta
+        got.append((str(event.file_meta.TransferSyntaxUID), ds.pixel_array.copy()))
+        return 0x0000
+
+    instance = _make_instance("1.2.3.6", "1.2.3.6.1", "1.2.3.6.1.1", rows=16, cols=16)
+    ae = AE(ae_title="STORE_SCP")
+    ae.add_supported_context(str(instance.SOPClassUID), [JPEGLSLossless, ExplicitVRLittleEndian])
+    server = ae.start_server(("127.0.0.1", port), block=False, evt_handlers=[(evt.EVT_C_STORE, handle_store)])
+    try:
+        apply_ops(instance, EditOps(flip_v=True, output="jls"))
+        expected = instance.pixel_array.copy()
+        stored, error = _send_edited(
+            LocalAE(ae_title="DICOMM", host="127.0.0.1", port=_free_port()),
+            RemoteNode(name="x", ae_title="STORE_SCP", host="127.0.0.1", port=port), [instance],
+        )
+        assert (stored, error) == (1, "")
+        assert got[0][0] == str(JPEGLSLossless) and (got[0][1] == expected).all()
     finally:
         server.shutdown()
