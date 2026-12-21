@@ -17,9 +17,10 @@ from typing import Any
 from pydicom.dataset import Dataset
 from pydicom.uid import generate_uid
 
-from app.dicom_client import associate, capture_pynetdicom_log, context_rows, rejected_sop_message
+from app.dicom_client import associate, associate_store, capture_pynetdicom_log, context_rows, rejected_sop_message, send_fitted
 from app.models import LocalAE, RemoteNode, ToolResult, ToolStep
 from app.qido import use_qido
+from app.stow import stow_datasets, use_stow
 from app.retrieve import retrieve_gate
 from app.tools.anonymize import _method_suffix, _retrieve_selections, retrieve_summary
 from app.tools.base import elapsed_ms
@@ -37,7 +38,6 @@ from app.tools.pixel_redact import (
     _read_back,
     _renumber_for_new_series,
     _renumber_for_new_uid,
-    _send_back,
 )
 from app.tools.registry import register
 from pynetdicom.sop_class import StudyRootQueryRetrieveInformationModelFind
@@ -46,6 +46,8 @@ from pynetdicom.sop_class import StudyRootQueryRetrieveInformationModelFind
 def ops_code(ops: EditOps) -> str:
     """A short label for the audit log, e.g. ``rot90,fliph,inv``."""
     parts: list[str] = []
+    if ops.tags_only:
+        parts.append("tags")
     if ops.crop:
         parts.append("crop")
     if ops.rotate:
@@ -60,6 +62,8 @@ def ops_code(ops: EditOps) -> str:
         parts.append("win")
     if ops.invert:
         parts.append("inv" if ops.invert == "pixels" else "pol")
+    if ops.output:
+        parts.append(ops.output)
     return ",".join(parts)
 
 
@@ -92,6 +96,44 @@ def series_images(local: LocalAE, remote: RemoteNode, picked: list[dict[str, Any
             except Exception:  # noqa: BLE001
                 pass
     return rows[:MAX_BROWSE_RESULTS], (error if not rows else None)
+
+
+def _send_edited(local: LocalAE, destination: RemoteNode, datasets: list[Dataset]) -> tuple[int, str]:
+    """C-STORE (or STOW-RS) every edited dataset. Compressed ones go in their own transfer syntax when the
+    destination accepts it, and are decompressed for it when it does not."""
+    if not datasets:
+        return 0, ""
+    if use_stow(destination):
+        return stow_datasets(local, destination, datasets)
+    if not any(str(getattr(ds, "SOPClassUID", "") or "") for ds in datasets):
+        return 0, "Retrieved objects had no SOP Class UID."
+    assoc = None
+    stored = 0
+    error = ""
+    try:
+        _ae, assoc = associate_store(local, destination, datasets)
+        if not getattr(assoc, "is_established", False) or not assoc.accepted_contexts:
+            return 0, rejected_sop_message(context_rows(assoc), "Storage") or "Storage association was not accepted."
+        for ds in datasets:
+            status = send_fitted(assoc, ds)
+            if not status:
+                error = "No C-STORE response (timeout, abort, or invalid PDU)."
+                break
+            code = int(status.Status)
+            if code == 0x0000:
+                stored += 1
+            else:
+                error = f"C-STORE status 0x{code:04X}"
+                break
+    except Exception as exc:  # noqa: BLE001
+        error = f"{type(exc).__name__}: {exc}"
+    finally:
+        if assoc is not None and getattr(assoc, "is_established", False):
+            try:
+                assoc.release()
+            except Exception:  # noqa: BLE001
+                pass
+    return stored, error
 
 
 class ImageEditTool(PixelRedactTool):
@@ -263,7 +305,7 @@ class ImageEditTool(PixelRedactTool):
                 steps.append(ToolStep(name="Verify", ok=True, message=f"Re-read {len(edited)} edited instance(s): the pixels match the edit."))
 
             send_started = time.perf_counter()
-            stored, send_error = _send_back(local, destination, edited)
+            stored, send_error = _send_edited(local, destination, edited)
             send_ms = elapsed_ms(send_started)
             missing: set[str] = set()
             unchecked = ""

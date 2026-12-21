@@ -30,9 +30,9 @@ router = APIRouter()
 TOOL_ID = "dicom-image-edit"
 EDIT_FIELDS = (
     "rotate", "invert", "crop_x", "crop_y", "crop_width", "crop_height",
-    "window_mode", "window_center", "window_width",
+    "window_mode", "window_center", "window_width", "output",
 )
-EDIT_FLAGS = ("flip_h", "flip_v", "grayscale")
+EDIT_FLAGS = ("flip_h", "flip_v", "grayscale", "tags_only")
 
 
 def _edit_options(form) -> dict[str, Any]:
