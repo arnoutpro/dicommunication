@@ -580,6 +580,10 @@ The page has two parts:
 
 `INFO` records startup, configuration changes, tool runs, and MWL SCP start/stop. `DEBUG` also records HTTP requests (except health, static files, and the live tail poll). The console window on Windows shows the same stream.
 
+## UIDs created by Dicommunication
+
+Every UID this program makes (the SOP Instance, Series and Study UIDs of test images, PDFs, edited, redacted and anonymized copies, imported files and worklist entries) starts with its own root, **`1.3.6.1.4.1.68233.`**: the IANA Private Enterprise Number 68233 under `1.3.6.1.4.1`, registered to the author. Up to 0.26.0 they started with pydicom's root (`1.2.826.0.1.3680043.8.498.`). The Implementation Class UID in the file meta information of files this program writes is `1.3.6.1.4.1.68233.1`. UIDs that already exist are never rewritten; the PACS association itself still shows pynetdicom's implementation class UID. The root is in `app/uids.py`.
+
 ## Virtual local AE titles
 
 A modality does not query worklist as a generic workstation. It associates as `CT1` (calling AE) and asks for scheduled procedures for station `CT1`.

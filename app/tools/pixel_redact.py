@@ -22,7 +22,6 @@ import time
 from typing import Any
 
 from pydicom.dataset import Dataset
-from pydicom.uid import generate_uid
 from pynetdicom.sop_class import (
     StudyRootQueryRetrieveInformationModelFind,
 )
@@ -38,6 +37,7 @@ from app.tools.find_advanced import retrieve_storage_gate_message
 from app.tools.find_keys import build_identifier, normalize_da, record_from_dataset, study_filter_values
 from app.tools.redact_engine import RedactionError, parse_region, redact_pixels, verify_redaction
 from app.tools.registry import register
+from app.uids import new_uid
 
 PENDING = {0xFF00, 0xFF01}
 MAX_QUERY_RESULTS = 500
@@ -278,7 +278,7 @@ def _renumber_for_new_uid(ds: Dataset) -> None:
     object rather than colliding with the original; Study/Series UID are
     left alone so it lands next to the original instead of a new study.
     """
-    new_sop_uid = generate_uid()
+    new_sop_uid = new_uid()
     ds.SOPInstanceUID = new_sop_uid
     file_meta = getattr(ds, "file_meta", None)
     if file_meta is not None:
@@ -583,7 +583,7 @@ class PixelRedactTool(BaseTool):
                     continue
                 if new_series_uid:
                     original_series = str(getattr(ds, "SeriesInstanceUID", ""))
-                    new_series = series_uid_map.setdefault(original_series, generate_uid())
+                    new_series = series_uid_map.setdefault(original_series, new_uid())
                     _renumber_for_new_series(ds, new_series)
                 elif uid_mode == "new":
                     _renumber_for_new_uid(ds)

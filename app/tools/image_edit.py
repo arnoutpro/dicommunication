@@ -15,7 +15,6 @@ import time
 from typing import Any
 
 from pydicom.dataset import Dataset
-from pydicom.uid import generate_uid
 
 from app.dicom_client import associate, associate_store, capture_pynetdicom_log, context_rows, rejected_sop_message, send_fitted
 from app.models import LocalAE, RemoteNode, ToolResult, ToolStep
@@ -41,6 +40,7 @@ from app.tools.pixel_redact import (
     _renumber_for_new_uid,
 )
 from app.tools.registry import register
+from app.uids import new_uid
 from pynetdicom.sop_class import StudyRootQueryRetrieveInformationModelFind
 
 
@@ -354,7 +354,7 @@ class ImageEditTool(PixelRedactTool):
                 for warning in report.warnings:
                     warnings[warning] = warnings.get(warning, 0) + 1
                 if new_series_uid:
-                    _renumber_for_new_series(ds, series_uid_map.setdefault(str(getattr(ds, "SeriesInstanceUID", "")), generate_uid()))
+                    _renumber_for_new_series(ds, series_uid_map.setdefault(str(getattr(ds, "SeriesInstanceUID", "")), new_uid()))
                 elif uid_mode == "new":
                     _renumber_for_new_uid(ds)
                 edited.append(ds)

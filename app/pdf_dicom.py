@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.uids import IMPLEMENTATION_CLASS_UID, new_uid
 import base64
 import io
 import re
@@ -15,9 +16,7 @@ from typing import Any, Iterable
 from pydicom.dataset import Dataset, FileMetaDataset
 from pydicom.sequence import Sequence
 from pydicom.uid import (
-    PYDICOM_IMPLEMENTATION_UID,
     ExplicitVRLittleEndian,
-    generate_uid,
 )
 from pynetdicom.sop_class import EncapsulatedPDFStorage
 
@@ -415,7 +414,7 @@ def encapsulate_pdf(
     modality: str = DEFAULT_MODALITY,
 ) -> Dataset:
     now = datetime.now(timezone.utc)
-    sop_uid = generate_uid()
+    sop_uid = new_uid()
     title = _dicom_lo(document_title or Path(source.name).stem or "PDF")
     body = _even_bytes(source.data)
 
@@ -425,13 +424,13 @@ def encapsulate_pdf(
     ds.file_meta.MediaStorageSOPClassUID = EncapsulatedPDFStorage
     ds.file_meta.MediaStorageSOPInstanceUID = sop_uid
     ds.file_meta.TransferSyntaxUID = ExplicitVRLittleEndian
-    ds.file_meta.ImplementationClassUID = PYDICOM_IMPLEMENTATION_UID
+    ds.file_meta.ImplementationClassUID = IMPLEMENTATION_CLASS_UID
     ds.file_meta.ImplementationVersionName = "DICOMM"
 
     ds.SOPClassUID = EncapsulatedPDFStorage
     ds.SOPInstanceUID = sop_uid
-    ds.StudyInstanceUID = study_uid or generate_uid()
-    ds.SeriesInstanceUID = series_uid or generate_uid()
+    ds.StudyInstanceUID = study_uid or new_uid()
+    ds.SeriesInstanceUID = series_uid or new_uid()
     ds.PatientName = _dicom_lo(patient_name)
     ds.PatientID = _dicom_lo(patient_id, 64)
     ds.PatientBirthDate = ""
@@ -534,8 +533,8 @@ def encapsulate_sources(
     """Wrap each PDF. A typed value goes on every document as it is; a
     generated one is made per study (Accession Number, Study Description) or
     per document (Document Title, the PDF's file name)."""
-    study_uid = generate_uid() if same_study else None
-    series_uid = generate_uid() if same_study else None
+    study_uid = new_uid() if same_study else None
+    series_uid = new_uid() if same_study else None
     batch_accession = generated_accession_number() if generate_accession and same_study else accession_number
     batch_description = (
         f"PDF import {date.today():%Y-%m-%d}" if generate_study_description and same_study else study_description

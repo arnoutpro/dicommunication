@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from pydicom.dataset import Dataset, FileMetaDataset
-from pydicom.uid import PYDICOM_IMPLEMENTATION_UID, ImplicitVRLittleEndian, generate_uid
+from pydicom.uid import ImplicitVRLittleEndian
 from pynetdicom.sop_class import SecondaryCaptureImageStorage
 
 from app.dicom_client import (
@@ -20,22 +20,23 @@ from app.dicom_client import (
 from app.models import LocalAE, RemoteNode, ToolResult, ToolStep
 from app.tools.base import BaseTool, elapsed_ms
 from app.tools.registry import register
+from app.uids import IMPLEMENTATION_CLASS_UID, new_uid
 
 
 def build_test_instance() -> Dataset:
     now = datetime.now(timezone.utc)
-    sop_uid = generate_uid()
+    sop_uid = new_uid()
     ds = Dataset()
     ds.file_meta = FileMetaDataset()
     ds.file_meta.FileMetaInformationVersion = b"\x00\x01"
     ds.file_meta.MediaStorageSOPClassUID = SecondaryCaptureImageStorage
     ds.file_meta.MediaStorageSOPInstanceUID = sop_uid
     ds.file_meta.TransferSyntaxUID = ImplicitVRLittleEndian
-    ds.file_meta.ImplementationClassUID = PYDICOM_IMPLEMENTATION_UID
+    ds.file_meta.ImplementationClassUID = IMPLEMENTATION_CLASS_UID
     ds.SOPClassUID = SecondaryCaptureImageStorage
     ds.SOPInstanceUID = sop_uid
-    ds.StudyInstanceUID = generate_uid()
-    ds.SeriesInstanceUID = generate_uid()
+    ds.StudyInstanceUID = new_uid()
+    ds.SeriesInstanceUID = new_uid()
     ds.PatientName = "ARNPRO^TESTBENCH"
     ds.PatientID = "ARNPRO-TEST"
     ds.PatientBirthDate = "19700101"

@@ -7,7 +7,6 @@ import uuid
 from typing import Any
 
 from pydicom.dataset import Dataset
-from pydicom.uid import generate_uid
 from pynetdicom.sop_class import ModalityWorklistInformationFind
 
 from app.dicom_client import (
@@ -19,6 +18,7 @@ from app.dicom_client import (
 )
 from app.models import LocalAE, RemoteNode, WorklistEntry, WorklistQuery, WorklistQueryResult
 from app.store import ConfigStore
+from app.uids import new_uid
 
 PENDING = {0xFF00, 0xFF01}
 
@@ -74,7 +74,7 @@ def entry_to_dataset(entry: WorklistEntry) -> Dataset:
     ds.AccessionNumber = entry.accession_number
     ds.RequestedProcedureID = entry.requested_procedure_id
     ds.RequestedProcedureDescription = entry.requested_procedure_description
-    ds.StudyInstanceUID = entry.study_instance_uid or generate_uid()
+    ds.StudyInstanceUID = entry.study_instance_uid or new_uid()
     item = Dataset()
     item.Modality = entry.modality
     item.ScheduledStationAETitle = entry.station_ae_title

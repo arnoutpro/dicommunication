@@ -329,7 +329,7 @@ def test_by_default_the_study_folder_is_the_uid(tmp_path) -> None:
                       "remove_patient_action": "erase", "output_dir": str(out), "archive": "none"},
             )
         folders = {path.relative_to(out).parts[1] for path in out.rglob("*.dcm")}
-        assert len(folders) == 1 and next(iter(folders)).startswith("1.2.826.")
+        assert len(folders) == 1 and next(iter(folders)).startswith("1.3.6.1.4.1.68233.")
     finally:
         server.shutdown()
 
