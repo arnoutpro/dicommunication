@@ -22,9 +22,9 @@ from typing import Any
 
 from pydicom.datadict import dictionary_VR, tag_for_keyword
 from pydicom.dataset import Dataset
-from pydicom.uid import generate_uid
 
 from app.tools.anon_tags import IDENTIFYING_KEYWORDS, UID_KEYWORDS
+from app.uids import new_uid
 
 MODES: tuple[str, ...] = ("nuke", "fuzz", "remove_patient", "custom")
 MODE_LABELS: dict[str, str] = {
@@ -74,7 +74,7 @@ class UidMap:
         old_uid = str(old_uid)
         fresh = self._map.get(old_uid)
         if fresh is None:
-            fresh = generate_uid()
+            fresh = new_uid()
             self._map[old_uid] = fresh
         return fresh
 

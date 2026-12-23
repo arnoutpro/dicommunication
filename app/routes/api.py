@@ -7,7 +7,6 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from pydicom.uid import generate_uid
 
 from app.applog import log_path, read_tail
 from app.echo_board import run_all as run_echo_board
@@ -27,6 +26,7 @@ from app.models import (
 from app.mwl import query_worklist
 from app.routes._shared import apply_logging, execute_tool
 from app.tools import list_tools
+from app.uids import new_uid
 
 router = APIRouter()
 
@@ -66,7 +66,7 @@ def api_worklist_local(request: Request):
 def api_add_worklist_entry(request: Request, entry: WorklistEntry):
     updates: dict[str, Any] = {"id": new_record_id()}
     if not entry.study_instance_uid:
-        updates["study_instance_uid"] = str(generate_uid())
+        updates["study_instance_uid"] = str(new_uid())
     return request.app.state.store.add_worklist_entry(entry.model_copy(update=updates))
 
 

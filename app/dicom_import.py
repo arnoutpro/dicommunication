@@ -39,7 +39,6 @@ from pydicom.uid import (
     ExplicitVRLittleEndian,
     ImplicitVRLittleEndian,
     UID,
-    generate_uid,
 )
 
 try:  # 7z needs this; without it 7z files are reported, not read
@@ -50,6 +49,7 @@ except ImportError:  # pragma: no cover
 from app.dicom_client import connect, make_ae
 from app.stow import stow_datasets, use_stow
 from app.models import LocalAE, RemoteNode, WorklistEntry
+from app.uids import new_uid
 
 DICOMDIR_SOP_CLASS = "1.2.840.10008.1.3.10"
 MAX_FILES = 200_000
@@ -1062,7 +1062,7 @@ class UidMap:
 
     def get(self, uid: str) -> str:
         if uid not in self.old_to_new:
-            self.old_to_new[uid] = str(generate_uid())
+            self.old_to_new[uid] = str(new_uid())
         return self.old_to_new[uid]
 
 

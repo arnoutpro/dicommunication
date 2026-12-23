@@ -12,8 +12,9 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+from app.uids import IMPLEMENTATION_CLASS_UID, new_uid
 from pydicom.dataset import Dataset, FileMetaDataset
-from pydicom.uid import PYDICOM_IMPLEMENTATION_UID, ExplicitVRLittleEndian, generate_uid
+from pydicom.uid import ExplicitVRLittleEndian
 from pynetdicom.sop_class import SecondaryCaptureImageStorage
 
 IMAGE_SIZE = 256
@@ -36,7 +37,7 @@ def build_black_image_dataset(
     instance_number: int = 1,
 ) -> Dataset:
     now = datetime.now(timezone.utc)
-    sop_uid = generate_uid()
+    sop_uid = new_uid()
     pixels = bytes(IMAGE_SIZE * IMAGE_SIZE)  # all-zero bytes: a solid black frame.
 
     ds = Dataset()
@@ -45,13 +46,13 @@ def build_black_image_dataset(
     ds.file_meta.MediaStorageSOPClassUID = SecondaryCaptureImageStorage
     ds.file_meta.MediaStorageSOPInstanceUID = sop_uid
     ds.file_meta.TransferSyntaxUID = ExplicitVRLittleEndian
-    ds.file_meta.ImplementationClassUID = PYDICOM_IMPLEMENTATION_UID
+    ds.file_meta.ImplementationClassUID = IMPLEMENTATION_CLASS_UID
     ds.file_meta.ImplementationVersionName = "DICOMM"
 
     ds.SOPClassUID = SecondaryCaptureImageStorage
     ds.SOPInstanceUID = sop_uid
-    ds.StudyInstanceUID = study_instance_uid or generate_uid()
-    ds.SeriesInstanceUID = generate_uid()
+    ds.StudyInstanceUID = study_instance_uid or new_uid()
+    ds.SeriesInstanceUID = new_uid()
     ds.PatientName = _dicom_lo(patient_name)
     ds.PatientID = _dicom_lo(patient_id, 64)
     ds.PatientBirthDate = ""

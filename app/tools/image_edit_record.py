@@ -15,10 +15,11 @@ from collections.abc import Iterable
 
 from pydicom.dataset import Dataset, FileMetaDataset
 from pydicom.sequence import Sequence
-from pydicom.uid import BasicTextSRStorage, ExplicitVRLittleEndian, generate_uid
+from pydicom.uid import BasicTextSRStorage, ExplicitVRLittleEndian
 
 from app import __version__
 from app.viewer import NON_IMAGE_MODALITIES
+from app.uids import new_uid
 
 RECORD_CODING_SCHEME = "99DICOMM"  # "99" marks a private coding scheme
 RECORD_TITLE = ("IMAGE-EDIT", "Image edit record")
@@ -80,7 +81,7 @@ def build_edit_record(
         raise ValueError("No edited images to record.")
     first = pairs[0][0]
     when = when or dt.datetime.now()
-    sop_uid = generate_uid()
+    sop_uid = new_uid()
 
     ds = Dataset()
     for keyword in _COPIED:
@@ -89,7 +90,7 @@ def build_edit_record(
     ds.SOPClassUID = BasicTextSRStorage
     ds.SOPInstanceUID = sop_uid
     ds.Modality = "SR"
-    ds.SeriesInstanceUID = generate_uid()
+    ds.SeriesInstanceUID = new_uid()
     ds.SeriesNumber = "999"
     ds.SeriesDescription = RECORD_TITLE[1]
     ds.InstanceNumber = "1"

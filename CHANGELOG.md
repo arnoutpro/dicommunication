@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Own UID root.** New UIDs (SOP Instance, Series, Study) start with `1.3.6.1.4.1.68233.` (the author's IANA Private Enterprise Number) instead of pydicom's root, in every tool: Dicom Image Edit and its SR record, Pixel Redact, Anonymizer, Dicom Import, PDF to DICOM, C-STORE test images, MWL entries and the node test. The Implementation Class UID of files this program writes is `1.3.6.1.4.1.68233.1` (it was pydicom's). Existing UIDs are not changed.
+
 ## 0.26.0
 
 - **Dicom Image Edit: reports in the study, reference warnings and an edit record.** A study-level run no longer fails on the SR, PR, KO or SEG objects that come with the study: they have no pixels, so they are left alone and listed as skipped. When one of them refers to an image that was edited, a *References* note says what that means (still the original with new UIDs; the edited image with Same UID; coordinates out of date after a crop, rotation or flip). New tick box *Store an edit record (SR)*: a Basic Text SR in each edited study with what was done, when, and which original image became which edited one.

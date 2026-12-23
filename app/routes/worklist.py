@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from pydicom.uid import generate_uid
 from pydantic import ValidationError
 
 from app.models import WorklistEntry, WorklistQuery
 from app.mwl import query_worklist
 from app.routes._shared import _first_error, _hx, page, templates
+from app.uids import new_uid
 
 router = APIRouter()
 
@@ -100,7 +100,7 @@ def add_worklist_entry(
             scheduled_date=scheduled_date,
             scheduled_time=scheduled_time,
             scheduled_physician=scheduled_physician,
-            study_instance_uid=str(generate_uid()),
+            study_instance_uid=str(new_uid()),
         )
     except ValidationError as exc:
         return templates.TemplateResponse(

@@ -16,7 +16,6 @@ import time
 from dataclasses import dataclass, field
 
 from pydicom.dataset import Dataset
-from pydicom.uid import generate_uid
 from pynetdicom.sop_class import (
     StudyRootQueryRetrieveInformationModelFind,
     StudyRootQueryRetrieveInformationModelGet,
@@ -27,6 +26,7 @@ from pynetdicom.sop_class import (
 from app.dicom_client import associate, associate_get, reject_reason
 from app.models import LocalAE, RemoteNode
 from app.retrieve import AE_NOT_ALLOWED_HINT, C_GET, C_MOVE, METHOD_LABELS, WADO, remote_method
+from app.uids import new_uid
 
 OK, WARN, FAIL, INFO = "ok", "warn", "fail", "info"
 TEST_TIMEOUT_SECONDS = 6.0
@@ -73,7 +73,7 @@ def _probe_identifier() -> Dataset:
     """A Study level identifier for a study that cannot exist (a fresh UID)."""
     ds = Dataset()
     ds.QueryRetrieveLevel = "STUDY"
-    ds.StudyInstanceUID = generate_uid()
+    ds.StudyInstanceUID = new_uid()
     return ds
 
 
