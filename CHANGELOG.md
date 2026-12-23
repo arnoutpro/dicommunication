@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.26.1
 
 - **Own UID root.** New UIDs (SOP Instance, Series, Study) start with `1.3.6.1.4.1.68233.` (the author's IANA Private Enterprise Number) instead of pydicom's root, in every tool: Dicom Image Edit and its SR record, Pixel Redact, Anonymizer, Dicom Import, PDF to DICOM, C-STORE test images, MWL entries and the node test. The Implementation Class UID of files this program writes is `1.3.6.1.4.1.68233.1` (it was pydicom's). Existing UIDs are not changed.
 
